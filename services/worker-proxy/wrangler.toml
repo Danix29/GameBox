@@ -1,0 +1,8 @@
+name = "gamebox-proxy"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# Public configuration only. Secrets go through `wrangler secret put`, or
+# `.dev.vars` locally, which Git ignores.
+[vars]
+ALLOWED_ORIGINS = "http://localhost:3000,http://localhost:4173"
