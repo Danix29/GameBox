@@ -1,7 +1,7 @@
 # PHASE STATUS
 
 - **Fase actual:** 0 (fundación)
-- **Estado:** `BLOCKED: LIVE_MIGRATION_PENDING`. Pasará a `READY_FOR_AUDIT` cuando la migración esté aplicada y verificada en Supabase.
+- **Estado:** `READY_FOR_AUDIT` (2026-12-21).
 - **BGG_TOKEN_STATUS:** `REQUESTED` (2026-12-21). Solicitud no comercial "GameBox", en estado *pending* en <https://boardgamegeek.com/applications>. BGG avisa de una semana o más de espera.
 - **Rama:** `feat/phase-0-foundation`. No se mergea a `main` sin `PASS` de la auditoría.
 
@@ -16,15 +16,17 @@ Monorepo, dominio puro, auth, perfil, amigos, grupos, perfiles fantasma, shell P
 | Proyecto | `GameBox`, `eu-west-1`, Free Tier, activo |
 | Claves | `.env.local` (ignorado) y GitHub Secrets `SUPABASE_URL` y `SUPABASE_ANON_KEY` |
 | Migración en Postgres embebido (PGlite) | Aplicada; `RLS_VERIFY_OK` en cada `pnpm test` |
-| Migración en la BD viva | **Pendiente**: la confirmación interactiva caducó sin aplicar nada |
-| Test RLS en la BD viva | **Pendiente** de la migración |
+| Migración en la BD viva | Aplicada (`phase0_core_auth_social`, 2026-12-21) |
+| Test RLS en la BD viva | `RLS_VERIFY_OK`; `rollback` comprobado, 0 usuarios y 0 perfiles |
+| Paridad con el repo | Mismo hash en las 25 funciones y en todas las políticas |
+| API con la clave anónima | `keepalive` responde `"ok"`; tablas y demás RPC, 401 |
+| Avisos de rendimiento | 0 |
+| Avisos de seguridad | 19 WARN y 1 INFO, todos esperados |
 
-Pasos para desbloquear:
+- **19 WARN:** funciones `SECURITY DEFINER` ejecutables por `authenticated`. Son las RPC y helpers de `SCHEMA.md`.
+- **1 INFO:** `private.ghost_claim_codes` tiene RLS sin políticas. Es deliberado: ningún rol de la API accede a ella.
 
-1. Aplicar `supabase/migrations/0001_phase0_core_auth_social.sql`.
-2. Ejecutar `supabase/tests/0001_rls_verify.sql` y comprobar que devuelve `RLS_VERIFY_OK`.
-3. Revisar los avisos de seguridad de Supabase.
-4. Lanzar `supabase-keepalive.yml` a mano tras el merge: los `schedule` solo corren desde `main`.
+Tras el merge, lanzar `supabase-keepalive.yml` a mano una vez: los `schedule` solo corren desde `main`.
 
 ## Comandos verificados (2026-12-21, Windows 11, Node 26.8.1, pnpm 12.30.1)
 
