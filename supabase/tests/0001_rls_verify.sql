@@ -8,7 +8,7 @@ declare
   uc uuid := gen_random_uuid(); ud uuid := gen_random_uuid();
   a uuid; b uuid; c uuid; d uuid;
   s text := substr(replace(gen_random_uuid()::text, '-', ''), 1, 8);
-  g uuid; code text; g2 uuid; ghost uuid; orphan uuid; claim text; fid uuid;
+  g uuid; code text; g2 uuid; ghost uuid; orphan uuid; claim text; expelled_ghost uuid; fid uuid;
   n int; t text; j jsonb; failed boolean; stmt text;
 begin
   insert into auth.users (id, email, raw_user_meta_data) values
@@ -39,6 +39,11 @@ begin
     from pg_proc p
     where p.pronamespace = 'public'::regnamespace and has_function_privilege('anon', p.oid, 'execute')
   ), 'anon only executes keepalive';
+  execute 'create function public.rls_probe() returns int language sql as ''select 1''';
+  assert not has_function_privilege('anon', 'public.rls_probe()', 'execute')
+    and not has_function_privilege('authenticated', 'public.rls_probe()', 'execute'),
+    'future functions are closed by default';
+  execute 'drop function public.rls_probe()';
 
   -- anon --------------------------------------------------------------------
   perform set_config('request.jwt.claims', '{"role":"anon"}', true);
@@ -217,12 +222,77 @@ begin
   begin perform public.claim_ghost_profile(claim); exception when raise_exception then failed := true; end;
   assert failed, 'expired code rejected';
 
+  reset role;
+
+  -- Expelled ghost creator --------------------------------------------------
+  perform set_config('request.jwt.claims', json_build_object('sub', ud, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  perform public.join_group_by_code(code);
+  expelled_ghost := public.create_ghost_profile('Vecino', g);
+  update public.profiles set display_name = 'Vecina' where id = expelled_ghost;
+  get diagnostics n = row_count;
+  assert n = 1, 'member creator edits the ghost';
+  claim := public.create_ghost_claim_code(expelled_ghost);
+  reset role;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', ua, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  delete from public.group_members where group_id = g and profile_id = d;
+  get diagnostics n = row_count;
+  assert n = 1, 'owner expels D';
+  reset role;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', ud, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  failed := false;
+  begin perform public.claim_ghost_profile(claim); exception when raise_exception then failed := true; end;
+  assert failed, 'expelled creator cannot redeem an earlier code';
+  failed := false;
+  begin perform public.create_ghost_claim_code(expelled_ghost);
+  exception when raise_exception then failed := true; end;
+  assert failed, 'expelled creator cannot issue claim codes';
+  update public.profiles set display_name = 'hacked' where id = expelled_ghost;
+  get diagnostics n = row_count;
+  assert n = 0, 'expelled creator cannot edit the ghost';
+  delete from public.profiles where id = expelled_ghost;
+  get diagnostics n = row_count;
+  assert n = 0, 'expelled creator cannot delete the ghost';
+  select count(*) into n from public.groups where id = g;
+  assert n = 0, 'expelled creator stays out of the group';
+  reset role;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', uc, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  failed := false;
+  begin perform public.claim_ghost_profile(claim); exception when raise_exception then failed := true; end;
+  assert failed, 'nobody else can redeem the code of an expelled creator';
+  reset role;
+  assert (select display_name = 'Vecina' from public.profiles where id = expelled_ghost),
+    'ghost survives the expulsion untouched';
+
   -- Blocking ----------------------------------------------------------------
+  update public.profiles set avatar_url = 'https://rls.test/a.png' where id in (b, c);
+  perform set_config('request.jwt.claims', json_build_object('sub', uc, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  assert (select m.display_name = 'Bruno' and m.avatar_url is not null
+    from public.list_group_members(g) m where m.id = b), 'full card before the block';
   perform public.block_profile(b);
   assert not public.can_view_resource(b, 'group', g), 'block overrides group visibility';
+  assert (select m.display_name = m.username and m.avatar_url is null
+    from public.list_group_members(g) m where m.id = b), 'blocker sees a masked card';
+  assert (select m.display_name = 'Carla' and m.avatar_url is not null
+    from public.list_group_members(g) m where m.id = c), 'own card stays complete';
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', ua, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  assert (select count(*) = 2 from public.list_group_members(g) m
+    where m.id in (b, c) and m.display_name <> m.username and m.avatar_url is not null),
+    'third parties are unaffected by the block';
   reset role;
   perform set_config('request.jwt.claims', json_build_object('sub', ub, 'role', 'authenticated')::text, true);
   set local role authenticated;
+  assert (select m.display_name = m.username and m.avatar_url is null
+    from public.list_group_members(g) m where m.id = c), 'blocked person sees a masked card';
   select count(*) into n from public.list_my_connections() where id = c;
   assert n = 0, 'blocked person does not see the block';
   select count(*) into n from public.find_profile_by_username('c_' || s);
