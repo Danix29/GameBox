@@ -9,6 +9,7 @@
     type Group,
   } from '@gamebox/core';
   import { Action } from '../../lib/action.svelte.ts';
+  import BggCredit from '../../lib/components/BggCredit.svelte';
   import { UserError } from '../../lib/errors.ts';
   import { librarySync } from '../../lib/library-sync.svelte.ts';
   import { getBggCollection, getSteamLibrary, searchIgdb } from '../../lib/proxy.ts';
@@ -66,10 +67,13 @@
 
   const onprogress = (message: string) => (progress = message);
 
-  function describe({ added, repeated }: ImportSummary, skipped = 0): string {
+  function describe({ added, repeated }: ImportSummary, skipped = 0, isIncomplete = false): string {
     const parts = [added === 1 ? 'Hemos añadido 1 juego.' : `Hemos añadido ${added} juegos.`];
     if (repeated > 0) parts.push(repeated === 1 ? '1 ya estaba.' : `${repeated} ya estaban.`);
     if (skipped > 0) parts.push(skipped === 1 ? 'Una fila no tenía nombre.' : `${skipped} filas no tenían nombre.`);
+    if (isIncomplete) {
+      parts.push('No hemos podido leer todos los datos de BoardGameGeek. Impórtalo otra vez más tarde para completarlos.');
+    }
     return parts.join(' ');
   }
 
@@ -86,13 +90,15 @@
     });
   }
 
-  const importAccount = async ({ entries }: ExternalSyncResult) =>
+  const importAccount = async ({ entries, isIncomplete }: ExternalSyncResult & { isIncomplete?: boolean }) =>
     describe(
       await importEntries(
         entries.map(({ game, ...item }) => ({ game, item })),
         destination,
         onprogress,
       ),
+      0,
+      isIncomplete,
     );
 
   function importSteam(event: SubmitEvent) {
@@ -139,7 +145,8 @@
       progress = 'Leyendo el archivo…';
       try {
         const { rows, skipped } = parseLibraryFile(await file.text());
-        return describe(await importRows(rows, destination, onprogress), skipped.length);
+        const summary = await importRows(rows, destination, onprogress);
+        return describe(summary, skipped.length, summary.isIncomplete);
       } catch (error) {
         if (error instanceof ImportError) throw new UserError(FILE_ERRORS[error.reason]);
         throw error;
@@ -208,9 +215,7 @@
           <input class="input" bind:value={bggUser} autocomplete="off" autocapitalize="none" maxlength="40" required />
         </label>
         <button class="btn justify-self-start" disabled={action.busy}>Traer mi colección</button>
-        <p class="hint">
-          <a class="underline" href="https://boardgamegeek.com" target="_blank" rel="noopener noreferrer">Powered by BGG</a>
-        </p>
+        <BggCredit />
       </form>
     {:else if source === 'search'}
       <form class="grid grid-cols-1 gap-3" onsubmit={search}>
@@ -263,8 +268,9 @@
         <p class="hint">
           Sirven la exportación de Playnite, la descarga de tu colección de BoardGameGeek y cualquier
           CSV con una columna «Nombre». También entiende Plataforma, Estado, Idioma, Notas, y mínimo y
-          máximo de jugadores.
+          máximo de jugadores. Con una columna «BGG ID», completamos portada, edad y dificultad.
         </p>
+        <BggCredit />
       </div>
     {/if}
   </div>

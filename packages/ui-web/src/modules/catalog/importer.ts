@@ -201,36 +201,52 @@ export async function importEntries(
   }), destination);
 }
 
-/** The collection has names and players; difficulty, tags and base games need a second read. */
-export async function withBggDetails(
-  collection: ExternalSyncResult,
+interface BggDetails {
+  games: ReadonlyMap<string | undefined, ExternalGame>;
+  /** BGG failed halfway. Importing again asks for what is missing. */
+  isIncomplete: boolean;
+}
+
+/** Reads from BGG the games that this device only knows from a summary. */
+async function readBggDetails(
+  wanted: readonly ExternalIds[],
   onprogress: OnProgress,
-): Promise<ExternalSyncResult> {
-  // Without difficulty the second read failed last time, so importing again completes it.
-  const isDetailed = (game: Game) => game.weight !== null;
+): Promise<BggDetails> {
+  // Neither collections nor files bring these two, so having one means it was read in full.
+  const isDetailed = (game: Game) => game.min_age !== null || game.motivations.length > 0;
   const known = new Set((await db.games.toArray()).filter(isDetailed).map((game) => game.external_ids.bgg_id));
-  const ids = collection.entries.flatMap(({ game }) => {
-    const id = game.external_ids.bgg_id;
-    return id && !known.has(id) ? [id] : [];
-  });
-  const details = new Map<string | undefined, ExternalGame>();
+  const missing = wanted.flatMap(({ bgg_id }) => (bgg_id && !known.has(bgg_id) ? [bgg_id] : []));
+  const ids = [...new Set(missing)];
+  const games = new Map<string | undefined, ExternalGame>();
   try {
     for (let start = 0; start < ids.length; start += BGG_DETAILS_BATCH) {
-      onprogress(`Leyendo detalles, ${start} de ${ids.length}`);
+      onprogress(`Leyendo detalles de BoardGameGeek, ${start} de ${ids.length}`);
       for (const game of await getBggGames(ids.slice(start, start + BGG_DETAILS_BATCH))) {
-        details.set(game.external_ids.bgg_id, game);
+        games.set(game.external_ids.bgg_id, game);
       }
     }
   } catch (error) {
     // Better an import with fewer details than none.
     console.warn('BGG details incomplete', error);
+    return { games, isIncomplete: true };
   }
+  return { games, isIncomplete: false };
+}
+
+/** The collection has names and players; difficulty, tags and base games need a second read. */
+export async function withBggDetails(
+  collection: ExternalSyncResult,
+  onprogress: OnProgress,
+): Promise<ExternalSyncResult & Pick<BggDetails, 'isIncomplete'>> {
+  const wanted = collection.entries.map(({ game }) => game.external_ids);
+  const { games, isIncomplete } = await readBggDetails(wanted, onprogress);
   return {
     ...collection,
     entries: collection.entries.map((entry) => ({
       ...entry,
-      game: details.get(entry.game.external_ids.bgg_id) ?? entry.game,
+      game: games.get(entry.game.external_ids.bgg_id) ?? entry.game,
     })),
+    isIncomplete,
   };
 }
 
@@ -248,6 +264,25 @@ const toExternalGame = (row: ImportedRow): ExternalGame =>
     weight: row.weight,
     standalone_playable: !row.is_expansion,
   });
+
+/** BGG knows more than the file, except how this person calls the game and files it. */
+function completeGame(game: ExternalGame, details: ExternalGame | undefined): ExternalGame {
+  if (!details) return game;
+  // Taken from one side only: half of each could leave the minimum above the maximum.
+  const { min_players, max_players } =
+    details.min_players === null && details.max_players === null ? game : details;
+  return {
+    ...details,
+    kind: game.kind,
+    title: game.title,
+    external_ids: { ...details.external_ids, ...game.external_ids },
+    cover_url: details.cover_url ?? game.cover_url,
+    min_players,
+    max_players,
+    duration_min: details.duration_min ?? game.duration_min,
+    weight: details.weight ?? game.weight,
+  };
+}
 
 /** Rows without a known id reuse a game with the same name, or become a game of my own. */
 async function saveUnknownGames(rows: readonly ImportedRow[]): Promise<string[]> {
@@ -276,18 +311,22 @@ export async function importRows(
   rows: readonly ImportedRow[],
   destination: Destination,
   onprogress: OnProgress,
-): Promise<ImportSummary> {
+): Promise<ImportSummary & Pick<BggDetails, 'isIncomplete'>> {
   const identified = rows.filter(hasIdentity);
   const unknown = rows.filter((row) => !hasIdentity(row));
+  const details = await readBggDetails(identified.map((row) => row.external_ids), onprogress);
+  const games = identified.map((row) =>
+    completeGame(toExternalGame(row), details.games.get(row.external_ids.bgg_id)));
   const ids = [
-    ...(identified.length > 0 ? await saveExternalGames(identified.map(toExternalGame), onprogress) : []),
+    ...(games.length > 0 ? await saveExternalGames(games, onprogress) : []),
     ...(await saveUnknownGames(unknown)),
   ];
-  return addItems([...identified, ...unknown].flatMap((row, index) => {
+  const summary = await addItems([...identified, ...unknown].flatMap((row, index) => {
     const gameId = ids[index];
     const { platform_id, status, subscription_source, edition_language, personal_rating, notes } = row;
     return gameId
       ? [{ gameId, item: { platform_id, status, subscription_source, edition_language, personal_rating, notes } }]
       : [];
   }), destination);
+  return { ...summary, isIncomplete: details.isIncomplete };
 }
