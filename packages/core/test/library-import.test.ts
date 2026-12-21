@@ -131,6 +131,13 @@ describe('own format', () => {
   ])('platform %s', (source, platform) => {
     expect(one(`Name,Source\nX,${source}`)?.platform_id).toBe(platform);
   });
+  it('understands the names that the app itself shows', () => {
+    const statuses = ['Instalado', 'Prestado', 'Lo quiero', 'Vendido o perdido', 'Pendiente de jugar', 'Jugando ahora'];
+    const { rows } = parseLibraryFile(`Nombre,Estado\n${statuses.map((status) => `X,${status}`).join('\n')}`);
+    expect(rows.map((row) => row.status)).toEqual([
+      'installed', 'lent_out', 'wishlist', 'sold_lost', 'backlog', 'playing',
+    ]);
+  });
   it('understands other words for the same status', () => {
     const { rows } = parseLibraryFile('Name,CompletionStatus\nA,Beaten\nB,Jugando\nC,Pendiente\nD,Abandoned');
     expect(rows.map((row) => row.status)).toEqual(['completed', 'playing', 'backlog', 'owned_digital']);

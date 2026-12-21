@@ -1,14 +1,6 @@
-import { Dexie, type EntityTable } from 'dexie';
 import type { z } from 'zod';
+import { clearDatabase, db } from './db.ts';
 import { isNetworkError } from './errors.ts';
-
-interface Snapshot {
-  key: string;
-  value: unknown;
-}
-
-const db = new Dexie('gamebox') as Dexie & { snapshots: EntityTable<Snapshot, 'key'> };
-db.version(1).stores({ snapshots: 'key' });
 
 /** Storage failures (private mode, full disk) must never break an online session. */
 async function quietly<T>(task: () => PromiseLike<T>): Promise<T | undefined> {
@@ -18,6 +10,11 @@ async function quietly<T>(task: () => PromiseLike<T>): Promise<T | undefined> {
     console.warn('Local cache unavailable', error);
     return undefined;
   }
+}
+
+export async function readSnapshot<T>(key: string, schema: z.ZodType<T>): Promise<T | undefined> {
+  const snapshot = await quietly(() => db.snapshots.get(key));
+  return schema.safeParse(snapshot?.value).data;
 }
 
 /** Reads from the network and falls back to the last valid local copy when offline. */
@@ -31,9 +28,8 @@ export async function networkFirst<T>(
     raw = await fetcher();
   } catch (error) {
     if (!isNetworkError(error)) throw error;
-    const snapshot = await quietly(() => db.snapshots.get(key));
-    const cached = schema.safeParse(snapshot?.value);
-    if (cached.success) return cached.data;
+    const cached = await readSnapshot(key, schema);
+    if (cached !== undefined) return cached;
     throw error;
   }
   const value = schema.parse(raw);
@@ -41,4 +37,5 @@ export async function networkFirst<T>(
   return value;
 }
 
-export const clearCache = () => quietly(() => db.snapshots.clear());
+/** Everything this account left on the device, including the library. */
+export const clearLocalData = () => quietly(() => clearDatabase(db));

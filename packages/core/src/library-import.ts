@@ -120,6 +120,16 @@ const SUBSCRIPTION_PATTERNS: readonly (readonly [RegExp, SubscriptionSource])[] 
   [/steam family/, 'steam_family'],
 ];
 
+/** What Playnite writes and what a person would type, without accents or capitals. */
+const STATUS_WORDS: readonly (readonly [RegExp, LibraryStatus])[] = [
+  [/^(beaten|completado|terminado)$/, 'completed'],
+  [/^(jugando|jugando ahora)$/, 'playing'],
+  [/^(prestado|dejado)$/, 'lent_out'],
+  [/^(lo quiero|deseado|lista de deseos)$/, 'wishlist'],
+  [/^(vendido|perdido|vendido o perdido)$/, 'sold_lost'],
+  [/^(plan to play|on hold|backlog|pendiente|pendiente de jugar)$/, 'backlog'],
+];
+
 const isTrue = (value: string | undefined) =>
   /^(1|true|yes|si|sí|x|installed|instalado)$/i.test(value?.trim() ?? '');
 
@@ -130,10 +140,10 @@ function resolveStatus(cells: Cells, isBoard: boolean, subscription: Subscriptio
   if (cells.own !== undefined && !isTrue(cells.own)) {
     return isTrue(cells.previouslyOwned) ? 'sold_lost' : 'wishlist';
   }
-  if (/^(beaten|completado|terminado)$/.test(raw)) return 'completed';
-  if (/^jugando$/.test(raw)) return 'playing';
-  if (isTrue(cells.installed)) return 'installed';
-  if (/^(plan to play|on hold|backlog|pendiente)$/.test(raw)) return 'backlog';
+  const known = STATUS_WORDS.find(([pattern]) => pattern.test(raw))?.[1];
+  if (known && known !== 'backlog') return known;
+  if (isTrue(cells.installed) || /^(instalado|installed)$/.test(raw)) return 'installed';
+  if (known) return known;
   if (subscription) return subscription === 'steam_family' ? 'family_shared' : 'subscription';
   return isBoard ? 'owned_physical' : 'owned_digital';
 }
