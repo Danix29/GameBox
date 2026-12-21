@@ -1,6 +1,8 @@
-# SCHEMA: Fase 0
+# SCHEMA
 
-Implementado en `supabase/migrations/0001_phase0_core_auth_social.sql`, `0002_phase0_audit_fixes.sql` y `0003_phase0_rotate_invite_code.sql`, y verificado por `supabase/tests/0001_rls_verify.sql`.
+Fase 0: implementada en `supabase/migrations/0001_phase0_core_auth_social.sql`, `0002_phase0_audit_fixes.sql` y `0003_phase0_rotate_invite_code.sql`, y verificada por `supabase/tests/0001_rls_verify.sql`.
+
+Fase 1: implementada en `0004_phase1_catalog_library.sql` y verificada por `0002_phase1_rls_verify.sql`. Está al final de este documento.
 
 ## Tablas
 
@@ -100,11 +102,120 @@ La **tarjeta mínima** es `id`, `username`, `display_name`, `avatar_url` e `is_g
 11. Las funciones nuevas nacen sin `EXECUTE` para `PUBLIC`, `anon` y `authenticated`: cada migración debe concederlo de forma explícita.
 12. Expulsar a una persona cambia el `invite_code` del grupo (trigger en `group_members`). No cambia al salir por voluntad propia, al quitar un fantasma ni al borrar una cuenta.
 
-## Reserved Future Tables (Do NOT create in Phase 0)
+# Fase 1: catálogo y bibliotecas
+
+Ningún cliente escribe en estas tablas: toda escritura pasa por una RPC `SECURITY DEFINER`.
+
+## Tablas de la Fase 1
+
+### `public.platforms`
+
+`id text PK`, `name`, `family` (`pc`, `console`, `mobile`, `emulator`, `physical`, `other`), `sort_order`. La migración carga 16 filas; `PLATFORM_IDS` en `packages/core` es la misma lista.
+
+### `public.games`
+
+| Columna | Definición |
+|---|---|
+| `id` | `uuid PK` |
+| `kind` | `board`, `video`, `utility`, `party` |
+| `parent_game_id` | FK `games(id) ON DELETE SET NULL`; un solo nivel (trigger `games_prepare`) |
+| `standalone_playable` | `boolean DEFAULT true`; `false` en expansiones que necesitan el juego base |
+| `title`, `normalized_title` | 1-200 chars; el segundo lo calcula el trigger |
+| `cover_url` | Solo CDN de Steam, IGDB y BGG, o `manual-covers/<perfil>/<uuid>.webp` |
+| `external_ids` | `jsonb` con `bgg_id`, `igdb_id`, `steam_appid`, `android_pkg` y ninguna clave más |
+| `min_players`, `max_players`, `best_players` | Jugadores; el mínimo no supera al máximo |
+| `min_age`, `pegi_rating` | 0-21; 3, 7, 12, 16 o 18 |
+| `duration_min`, `setup_min`, `weight` | Minutos y dificultad de 1,00 a 5,00 |
+| `motivations` | `text[]` con las 10 etiquetas cerradas |
+| `table_space`, `noise_level`, `multiplayer_mode` | Enumerados |
+| `rules_pdf_url`, `tutorial_video_url` | Solo `https://` |
+| `quick_rules_md` | Hasta 4.000 chars; se muestra como texto plano |
+| `is_custom` | Juego inventado o privado; nunca lleva `external_ids` |
+| `created_by_profile_id` | FK `ON DELETE SET NULL`; no es legible por la API |
+| `created_at`, `updated_at` | `timestamptz` |
+
+Índices: únicos parciales por cada identificador externo; `normalized_title`, `parent_game_id`, `created_by_profile_id` y `cover_url`.
+
+### `public.game_translations`
+
+PK `(game_id, lang)`, `description`, `quick_rules_md`, `source_hash`, `translated_at`. La fila `en` guarda el original y su SHA-256; la fila `es`, la traducción compartida.
+
+### `public.game_crossplay_matrix`
+
+PK `(game_id, platform_id)`, `platform_group_id` (1-50). Dos plataformas juegan juntas si comparten `platform_group_id`. Índice en `platform_id`.
+
+### `public.user_library_items`
+
+| Columna | Definición |
+|---|---|
+| `id` | `uuid PK`, generado en el dispositivo |
+| `owner_user_id`, `owner_group_id` | Exactamente uno de los dos (`CHECK`); `ON DELETE CASCADE` |
+| `game_id`, `platform_id` | FK |
+| `status` | 12 estados: `installed`, `owned_digital`, `owned_physical`, `backlog`, `playing`, `completed`, `lent_out`, `wishlist`, `sold_lost`, `subscription`, `family_shared`, `unofficial_local` |
+| `subscription_source` | `gamepass`, `psplus`, `switch_online`, `ea_play`, `steam_family` |
+| `edition_language`, `text_dependency`, `knows_rules` | Edición y reglas |
+| `lent_to_profile_id`, `lent_to_name` | Préstamo a un perfil conocido o a un nombre libre |
+| `visibility` | `friends`, `group`, `private`; en una estantería de grupo siempre `group` |
+| `personal_rating`, `notes` | 1-5; hasta 2.000 chars |
+| `updated_at` | Reloj del servidor: cursor de la sincronización |
+| `client_updated_at` | Momento de la edición, para *last-write-wins*; nunca posterior a `now()` |
+| `deleted_at` | Borrado lógico |
+
+Índices: `(owner_user_id, updated_at)`, `(owner_group_id, updated_at)`, `game_id`, `platform_id` y `lent_to_profile_id`.
+
+### `public.game_community_overrides`
+
+PK `(group_id, game_id)`, `avg_duration_min`, `avg_weight`, `sample_count`, `updated_at`. Solo lectura para miembros; la rellenará el historial de la Fase 4.
+
+## RPC de la Fase 1
+
+Solo `authenticated` puede ejecutarlas.
+
+| RPC | Regla |
+|---|---|
+| `upsert_canonical_game(game)` | Busca por cualquier identificador externo o crea. Solo quien lo creó, o un admin, rellena campos vacíos; nunca sobrescribe. Los enlaces y las reglas rápidas de un juego compartido son solo de admin |
+| `upsert_canonical_games(games)` | Hasta 200, en el mismo orden |
+| `push_library_changes(games, items)` | Vacía la cola: hasta 500 cambios. Cada uno devuelve `ok`, `stale` o `rejected` con su motivo, sin bloquear a los demás |
+| `get_library_delta(since)` | Ítems propios y de mis grupos con `updated_at >= since`, incluidos los borrados, más sus juegos, matrices y traducciones. El cursor se solapa 10 s |
+| `list_profile_library(target_profile_id)` | Biblioteca ajena según su privacidad, sin notas ni préstamos |
+| `save_game_translation(game, text, hash)` | Exige el hash del original guardado; no sustituye una traducción vigente |
+| `set_crossplay_matrix(game, entries)` | Quien creó el juego, una sola vez si es compartido; después, solo admin |
+| `admin_update_game(game, patch)`, `admin_merge_games(source, target)` | Solo admin |
+
+`claim_ghost_profile` traslada además préstamos e ítems del fantasma. `export_my_data` pasa a `schema_version` 2 con `library_items` y `custom_games`. `delete_my_account` borra los juegos propios, salvo los que estén en la estantería de un grupo ajeno.
+
+## RLS de la Fase 1
+
+| Tabla | Lectura |
+|---|---|
+| `platforms` | Cualquier persona con sesión |
+| `user_library_items` | Propios, los de mis grupos y los que permita `can_view_resource(owner, visibility)` si no están borrados |
+| `games` | Los compartidos; un juego propio, solo quien lo creó y quien pueda ver un ítem no borrado que lo use |
+| `game_translations`, `game_crossplay_matrix` | Si se puede ver el juego |
+| `game_community_overrides` | Miembros del grupo |
+
+13. `notes`, `lent_to_*`, `client_updated_at` y `games.created_by_profile_id` no se pueden leer con `SELECT` directo. Sus dueños los reciben por `get_library_delta` (que sustituye la autoría por `is_mine`).
+14. Un ítem ajeno y uno inexistente dan el mismo error, `item_not_found`.
+15. Solo se puede prestar a amigos o a gente de un grupo común.
+16. Un juego propio solo puede apuntar a una portada de la carpeta de quien lo edita. De lo contrario, daría acceso al archivo de otra persona.
+17. Solo quien creó un juego propio puede añadirlo a una biblioteca o estantería, usarlo como juego base o recuperar un ítem borrado que lo use (`private.can_use_game`, 0005). Los demás lo ven mientras se comparta: al ocultarlo, retirarlo o bloquear a alguien, el acceso termina en ese momento.
+18. Una expansión compartida no revela su juego base si este es propio y privado.
+
+## Storage
+
+Bucket privado `manual-covers`: solo `image/webp` y 80 KB como máximo (el cliente comprime a 60 KB). Ruta `<profile_id>/<uuid>.webp`.
+
+| Operación | Política |
+|---|---|
+| Leer | Carpeta propia, o portada de un juego que se puede ver |
+| Subir | Solo en la carpeta propia y con ese formato de nombre |
+| Borrar | Solo en la carpeta propia |
+| Sobrescribir | Sin política: una portada nueva es un archivo nuevo |
+
+## Reserved Future Tables (no crear todavía)
 
 | Fase | Tablas previstas |
 |---|---|
-| 1 | `games`, `game_editions`, `user_games`, `external_accounts`, `metadata_cache` |
 | 3 | `tinder_rooms`, `tinder_room_members`, `tinder_votes` |
 | 4 | `matches`, `match_players`, `elo_ratings`, `achievements`, `profile_achievements` |
 | 6 | `utility_presets`, `party_packs`, `party_sessions` |

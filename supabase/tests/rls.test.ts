@@ -4,6 +4,10 @@ import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { expect, test } from 'vitest';
 
 const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8');
+const sqlFiles = (folder: string): string[] =>
+  readdirSync(new URL(folder, import.meta.url))
+    .filter((file) => file.endsWith('.sql'))
+    .sort();
 
 /** Minimal stand-in for what the Supabase platform provides before any migration runs. */
 const PLATFORM_STUB = `
@@ -21,23 +25,40 @@ const PLATFORM_STUB = `
   create function auth.uid() returns uuid language sql stable as $$
     select (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid
   $$;
-  grant usage on schema auth, extensions, public to anon, authenticated, service_role;
+  create schema storage;
+  create table storage.buckets (
+    id text primary key, name text not null, public boolean default false,
+    file_size_limit bigint, allowed_mime_types text[]
+  );
+  create table storage.objects (
+    id uuid primary key default gen_random_uuid(),
+    bucket_id text references storage.buckets (id), name text
+  );
+  alter table storage.objects enable row level security;
+  create function storage.foldername(name text) returns text[] language sql immutable as $$
+    select (string_to_array(name, '/'))[1:cardinality(string_to_array(name, '/')) - 1]
+  $$;
+  grant usage on schema auth, extensions, public, storage to anon, authenticated, service_role;
+  grant all on storage.objects, storage.buckets to anon, authenticated, service_role;
   -- Supabase grants everything on new public objects by default; the migration must undo it.
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
   alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
 `;
 
-test('phase 0 migration enforces the RLS contract', { timeout: 60_000 }, async () => {
+test.concurrent.each(sqlFiles('.'))('%s passes on a fresh database', { timeout: 60_000 }, async (file) => {
   const db = await PGlite.create({ extensions: { pgcrypto } });
   try {
     await db.exec(PLATFORM_STUB);
-    const migrations = readdirSync(new URL('../migrations/', import.meta.url)).sort();
-    for (const file of migrations) await db.exec(read(`../migrations/${file}`));
+    for (const migration of sqlFiles('../migrations/')) {
+      await db.exec(read(`../migrations/${migration}`));
+    }
 
-    const results = await db.exec(read('./0001_rls_verify.sql'));
+    const results = await db.exec(read(`./${file}`));
     expect(results.flatMap((result) => result.rows)).toContainEqual({ result: 'RLS_VERIFY_OK' });
 
-    const leftovers = await db.query('select id from public.profiles');
+    const leftovers = await db.query(
+      'select id from public.profiles union all select id from public.games',
+    );
     expect(leftovers.rows).toHaveLength(0);
   } finally {
     await db.close();

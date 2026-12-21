@@ -30,6 +30,9 @@ const MESSAGES: Readonly<Record<string, string>> = {
   invalid_display_name: 'El nombre debe tener entre 1 y 40 caracteres.',
   group_not_found: 'Ya no perteneces a ese grupo.',
   ghost_not_found: 'Solo quien creó este perfil puede generar su código.',
+  invalid_batch: 'Son demasiados juegos de una vez. Divídelos en varias partes.',
+  game_not_found: 'Ese juego ya no está disponible.',
+  game_not_editable: 'Solo puede cambiar esta ficha quien la creó.',
   invalid_claim_code: 'El código no es válido, ya se ha usado o ha caducado. Pide uno nuevo.',
 };
 

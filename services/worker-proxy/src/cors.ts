@@ -1,8 +1,9 @@
 import type { Env } from './env.ts';
+import { ProxyError } from './errors.ts';
 
 export type Handler = (request: Request, env: Env) => Response | Promise<Response>;
 
-const ALLOWED_METHODS = 'GET, OPTIONS';
+const ALLOWED_METHODS = 'GET, POST, OPTIONS';
 const ALLOWED_HEADERS = 'Authorization, Content-Type';
 const PREFLIGHT_MAX_AGE_SECONDS = '86400';
 
@@ -34,10 +35,7 @@ export function withCors(handler: Handler): Handler {
     if (origin === null) return withHeaders(await handler(request, env), { Vary: 'Origin' });
 
     if (!parseAllowedOrigins(env.ALLOWED_ORIGINS).has(origin)) {
-      return Response.json(
-        { error: 'origin_not_allowed' },
-        { status: 403, headers: { Vary: 'Origin' } },
-      );
+      return new ProxyError(403, 'FORBIDDEN_ORIGIN', { headers: { Vary: 'Origin' } }).toResponse();
     }
 
     const corsHeaders = { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' };
@@ -52,6 +50,9 @@ export function withCors(handler: Handler): Handler {
         },
       });
     }
-    return withHeaders(await handler(request, env), corsHeaders);
+    return withHeaders(await handler(request, env), {
+      ...corsHeaders,
+      'Access-Control-Expose-Headers': 'Retry-After',
+    });
   };
 }
