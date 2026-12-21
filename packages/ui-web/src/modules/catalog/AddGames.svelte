@@ -67,10 +67,13 @@
 
   const onprogress = (message: string) => (progress = message);
 
-  function describe({ added, repeated }: ImportSummary, skipped = 0): string {
+  function describe({ added, repeated }: ImportSummary, skipped = 0, isIncomplete = false): string {
     const parts = [added === 1 ? 'Hemos añadido 1 juego.' : `Hemos añadido ${added} juegos.`];
     if (repeated > 0) parts.push(repeated === 1 ? '1 ya estaba.' : `${repeated} ya estaban.`);
     if (skipped > 0) parts.push(skipped === 1 ? 'Una fila no tenía nombre.' : `${skipped} filas no tenían nombre.`);
+    if (isIncomplete) {
+      parts.push('No hemos podido leer todos los datos de BoardGameGeek. Impórtalo otra vez más tarde para completarlos.');
+    }
     return parts.join(' ');
   }
 
@@ -87,13 +90,15 @@
     });
   }
 
-  const importAccount = async ({ entries }: ExternalSyncResult) =>
+  const importAccount = async ({ entries, isIncomplete }: ExternalSyncResult & { isIncomplete?: boolean }) =>
     describe(
       await importEntries(
         entries.map(({ game, ...item }) => ({ game, item })),
         destination,
         onprogress,
       ),
+      0,
+      isIncomplete,
     );
 
   function importSteam(event: SubmitEvent) {
@@ -140,7 +145,8 @@
       progress = 'Leyendo el archivo…';
       try {
         const { rows, skipped } = parseLibraryFile(await file.text());
-        return describe(await importRows(rows, destination, onprogress), skipped.length);
+        const summary = await importRows(rows, destination, onprogress);
+        return describe(summary, skipped.length, summary.isIncomplete);
       } catch (error) {
         if (error instanceof ImportError) throw new UserError(FILE_ERRORS[error.reason]);
         throw error;
@@ -262,8 +268,9 @@
         <p class="hint">
           Sirven la exportación de Playnite, la descarga de tu colección de BoardGameGeek y cualquier
           CSV con una columna «Nombre». También entiende Plataforma, Estado, Idioma, Notas, y mínimo y
-          máximo de jugadores.
+          máximo de jugadores. Con una columna «BGG ID», completamos portada, edad y dificultad.
         </p>
+        <BggCredit />
       </div>
     {/if}
   </div>
