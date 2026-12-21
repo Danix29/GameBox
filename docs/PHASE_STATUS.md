@@ -1,7 +1,7 @@
 # PHASE STATUS
 
 - **Fase actual:** 1 (catálogo, cross-play, bibliotecas, sincronización e importación)
-- **Estado:** `READY_FOR_AUDIT` (2026-12-21). Migraciones 0001 a 0004 aplicadas y verificadas en la base viva. **La 0005 está probada en PGlite y pendiente de aplicar en vivo.**
+- **Estado:** `READY_FOR_AUDIT` (2026-12-21). Migraciones 0001 a 0005 aplicadas y verificadas en la base viva.
 - **BGG_TOKEN_STATUS:** `BGG_TOKEN_PENDING`. Solicitud no comercial "GameBox" enviada el 2026-12-21; estado en <https://boardgamegeek.com/applications>.
 - **Rama:** `feat/phase-1-catalog-sync`. No se mergea a `main` sin `PASS` de la auditoría.
 - **Fase 0:** cerrada. PR 1 mergeada el 2026-12-21 y `supabase-keepalive` ejecutado con éxito desde `main`.
@@ -15,18 +15,18 @@ Lo descrito en `SCHEMA.md` como Fase 1. No hay recomendador, Tinder, historial, 
 | Elemento | Estado |
 |---|---|
 | Migraciones 0001 a 0005 en Postgres embebido (PGlite) | `RLS_VERIFY_OK` en los tres ficheros de verificación |
-| Migraciones en la BD viva | 0001 a 0004 (`phase1_catalog_library`, 2026-12-21). Falta la 0005 |
-| Test RLS en la BD viva (hasta la 0004) | `RLS_VERIFY_OK` en `0001` y `0002`; `rollback` comprobado, 0 filas salvo las 16 plataformas |
-| Paridad con el repo (hasta la 0004) | Mismo hash en 45 funciones, 18 políticas, 100 columnas con sus permisos, 89 restricciones, 36 índices, 9 triggers, las plataformas y el bucket |
+| Migraciones en la BD viva | 0001 a 0005 (`phase1_custom_game_privacy`, 2026-12-21) |
+| Test RLS en la BD viva | `RLS_VERIFY_OK` en `0002` y `0003` tras la 0005, y en `0001` tras la 0004 (la 0005 no toca la Fase 0); `rollback` comprobado, 0 filas salvo las 16 plataformas |
+| Paridad con el repo | Mismo hash en 46 funciones, 18 políticas, 100 columnas con sus permisos, 89 restricciones, 36 índices, 9 triggers, las plataformas y el bucket |
 | API con la clave anónima | Las 6 tablas nuevas y las RPC probadas, 401; `keepalive`, 200; el listado de portadas, vacío |
 
-### Advisors en vivo (2026-12-21, tras la 0004)
+### Advisors en vivo (2026-12-21, tras la 0005)
 
 | `name` | `level` | Entidades |
 |---|---|---|
 | `rls_enabled_no_policy` | INFO | `private.ghost_claim_codes` |
 | `authenticated_security_definer_function_executable` | WARN | 28 funciones: las 19 de la Fase 0 y las 9 RPC nuevas (`admin_merge_games`, `admin_update_game`, `get_library_delta`, `list_profile_library`, `push_library_changes`, `save_game_translation`, `set_crossplay_matrix`, `upsert_canonical_game`, `upsert_canonical_games`) |
-| `unused_index` | INFO (rendimiento) | 11 índices de la 0004 |
+| `unused_index` | INFO (rendimiento) | 4 índices de la 0004: `games_normalized_title_idx`, `games_cover_idx`, `game_crossplay_platform_idx`, `user_library_items_platform_idx` |
 
 - **WARN, aceptados:** son las RPC de `SCHEMA.md`. Cada una fija `search_path` y comprueba la identidad; las `admin_*` exigen además `is_admin`.
 - **INFO de seguridad, aceptado:** ningún rol de la API accede a esa tabla.
