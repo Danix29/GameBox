@@ -33,6 +33,15 @@
   const load = () => loading.run(reload);
   void load();
 
+  const removalNotice = (member: GroupMemberCard) => {
+    if (member.is_my_ghost) {
+      return 'Se borrará este perfil fantasma de todos los grupos. No se puede deshacer.';
+    }
+    return member.is_ghost
+      ? 'Este perfil fantasma dejará de estar en el grupo.'
+      : 'Dejará de ver este grupo. El código para invitar cambiará y el anterior no servirá.';
+  };
+
   const describe = (member: GroupMemberCard) => {
     const kind = member.is_ghost ? 'Perfil fantasma' : `@${member.username}`;
     return preferences.uiMode === 'advanced' ? `${kind}, ${ROLES[member.role]}` : kind;
@@ -145,16 +154,15 @@
 {#each removing ? [removing] : [] as target (target.id)}
   <ConfirmDialog
     title="Quitar a {target.display_name}"
-    body={target.is_my_ghost
-      ? 'Se borrará este perfil fantasma de todos los grupos. No se puede deshacer.'
-      : 'Dejará de ver este grupo. Podrá volver si tiene el código.'}
+    body={removalNotice(target)}
     confirmLabel="Quitar"
     onconfirm={async () => {
       await (target.is_my_ghost
         ? api.deleteGhost(target.id)
         : api.removeGroupMember(group.id, target.id));
       claim = null;
-      await reload();
+      // The server rotates the invite code, so the group itself has to be read again.
+      await Promise.all([reload(), onchange()]);
     }}
     onclose={() => (removing = null)}
   />

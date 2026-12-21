@@ -9,6 +9,7 @@ declare
   a uuid; b uuid; c uuid; d uuid;
   s text := substr(replace(gen_random_uuid()::text, '-', ''), 1, 8);
   g uuid; code text; g2 uuid; ghost uuid; orphan uuid; claim text; expelled_ghost uuid; fid uuid;
+  fresh text;
   n int; t text; j jsonb; failed boolean; stmt text;
 begin
   insert into auth.users (id, email, raw_user_meta_data) values
@@ -240,6 +241,8 @@ begin
   delete from public.group_members where group_id = g and profile_id = d;
   get diagnostics n = row_count;
   assert n = 1, 'owner expels D';
+  select invite_code into fresh from public.groups where id = g;
+  assert fresh <> code and fresh ~ '^[A-HJ-NP-Z2-9]{10}$', 'expulsion rotates the invite code';
   reset role;
 
   perform set_config('request.jwt.claims', json_build_object('sub', ud, 'role', 'authenticated')::text, true);
@@ -259,6 +262,9 @@ begin
   assert n = 0, 'expelled creator cannot delete the ghost';
   select count(*) into n from public.groups where id = g;
   assert n = 0, 'expelled creator stays out of the group';
+  failed := false;
+  begin perform public.join_group_by_code(code); exception when raise_exception then failed := true; end;
+  assert failed, 'expelled member cannot rejoin with the old code';
   reset role;
 
   perform set_config('request.jwt.claims', json_build_object('sub', uc, 'role', 'authenticated')::text, true);
@@ -269,6 +275,23 @@ begin
   reset role;
   assert (select display_name = 'Vecina' from public.profiles where id = expelled_ghost),
     'ghost survives the expulsion untouched';
+
+  -- Only expelling a real member rotates the code ---------------------------
+  perform set_config('request.jwt.claims', json_build_object('sub', ud, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  assert public.join_group_by_code(fresh) = g, 'a new invitation still works';
+  delete from public.group_members where group_id = g and profile_id = d;
+  get diagnostics n = row_count;
+  assert n = 1, 'D leaves on their own';
+  reset role;
+  assert (select invite_code = fresh from public.groups where id = g), 'leaving keeps the code';
+  perform set_config('request.jwt.claims', json_build_object('sub', ua, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  delete from public.group_members where group_id = g and profile_id = expelled_ghost;
+  get diagnostics n = row_count;
+  assert n = 1, 'owner removes a ghost';
+  assert (select invite_code = fresh from public.groups where id = g), 'removing a ghost keeps the code';
+  reset role;
 
   -- Blocking ----------------------------------------------------------------
   update public.profiles set avatar_url = 'https://rls.test/a.png' where id in (b, c);
@@ -315,6 +338,7 @@ begin
   reset role;
   assert not exists (select 1 from auth.users where id = ub), 'auth user removed';
   assert not exists (select 1 from public.profiles where id = b), 'profile cascaded';
+  assert (select invite_code = fresh from public.groups where id = g), 'account removal keeps the code';
   assert not exists (select 1 from public.groups where id = g2), 'owned group cascaded';
   assert not exists (
     select 1 from public.friendships where b in (requester_id, addressee_id)

@@ -1,6 +1,6 @@
 # SCHEMA: Fase 0
 
-Implementado en `supabase/migrations/0001_phase0_core_auth_social.sql` y `0002_phase0_audit_fixes.sql`, y verificado por `supabase/tests/0001_rls_verify.sql`.
+Implementado en `supabase/migrations/0001_phase0_core_auth_social.sql`, `0002_phase0_audit_fixes.sql` y `0003_phase0_rotate_invite_code.sql`, y verificado por `supabase/tests/0001_rls_verify.sql`.
 
 ## Tablas
 
@@ -98,6 +98,7 @@ La **tarjeta mínima** es `id`, `username`, `display_name`, `avatar_url` e `is_g
 9. Al borrar una cuenta se borran sus fantasmas, salvo los que están en grupos de otra persona.
 10. Editar o borrar un fantasma exige haberlo creado **y** compartir grupo con él. Al salir del grupo se pierde ese control.
 11. Las funciones nuevas nacen sin `EXECUTE` para `PUBLIC`, `anon` y `authenticated`: cada migración debe concederlo de forma explícita.
+12. Expulsar a una persona cambia el `invite_code` del grupo (trigger en `group_members`). No cambia al salir por voluntad propia, al quitar un fantasma ni al borrar una cuenta.
 
 ## Reserved Future Tables (Do NOT create in Phase 0)
 
