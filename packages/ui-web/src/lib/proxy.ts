@@ -33,7 +33,7 @@ function describe(code: ProxyErrorCode, provider: string): string {
   switch (code) {
     case 'PROVIDER_NOT_CONFIGURED':
       return provider === 'BoardGameGeek'
-        ? 'BoardGameGeek todavía no ha aprobado nuestro acceso. Mientras tanto, descarga tu colección en CSV desde su web e impórtala aquí.'
+        ? 'La conexión con BoardGameGeek todavía no está activada. Mientras tanto, descarga tu colección en CSV desde su web e impórtala aquí.'
         : `La conexión con ${provider} todavía no está activada.`;
     case 'PROVIDER_BUSY':
       return `${provider} está preparando la respuesta. Prueba otra vez en un minuto.`;

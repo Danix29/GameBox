@@ -116,8 +116,9 @@ describe('BGG details', () => {
 
   it('asks for unknown games in groups of twenty', async () => {
     await db.games.bulkPut([
-      makeGame({ external_ids: { bgg_id: '1' }, weight: 2 }),
-      makeGame({ id: uuid(2), external_ids: { bgg_id: '2' }, weight: null }),
+      makeGame({ external_ids: { bgg_id: '1' }, min_age: 10 }),
+      // A file can know the difficulty of a game and nothing else.
+      makeGame({ id: uuid(2), external_ids: { bgg_id: '2' }, min_age: null, motivations: [], weight: 2 }),
     ]);
     server.details.mockImplementation((ids) => Promise.resolve(ids.map((id) => board(id, `Completo ${id}`))));
     const { entries } = await withBggDetails(collection(25), quiet);
@@ -129,7 +130,7 @@ describe('BGG details', () => {
   it('keeps the basic data when the details fail', async () => {
     vi.spyOn(console, 'warn').mockImplementation(quiet);
     server.details.mockRejectedValue(new Error('busy'));
-    expect(await withBggDetails(collection(2), quiet)).toEqual(collection(2));
+    expect(await withBggDetails(collection(2), quiet)).toEqual({ ...collection(2), isIncomplete: true });
   });
 });
 
@@ -138,12 +139,51 @@ describe('importing a file', () => {
     const { rows } = parseLibraryFile(
       'Name,Source,GameId,Platforms\nPortal 2,Steam,620,PC\nBaraja,,,\nBARAJA,,,Android',
     );
-    expect(await importRows(rows, mine, quiet)).toEqual({ added: 3, repeated: 0 });
+    expect(await importRows(rows, mine, quiet)).toEqual({ added: 3, repeated: 0, isIncomplete: false });
+    expect(server.details).not.toHaveBeenCalled();
     expect(server.upserts.flat()).toMatchObject([{ external_ids: { steam_appid: '620' } }]);
     const games = await db.games.toArray();
     expect(games.map((game) => [game.title, game.is_custom]).sort()).toEqual([['Baraja', true], ['Portal 2', false]]);
     expect(await db.sync_outbox.count()).toBe(4);
-    expect(await importRows(rows, mine, quiet)).toEqual({ added: 0, repeated: 3 });
+    expect(await importRows(rows, mine, quiet)).toEqual({ added: 0, repeated: 3, isIncomplete: false });
+  });
+  it('completes the games with a BGG id, keeping the name and the kind of the file', async () => {
+    server.details.mockResolvedValue([
+      board('178900', 'Codenames', {
+        cover_url: 'https://cf.geekdo-images.com/a/pic1.jpg',
+        min_age: 14, min_players: 2, max_players: 8, motivations: ['risas_caos'], weight: 1.3,
+      }),
+      board('325', 'Seafarers', { standalone_playable: false, parents: [{ external_ids: { bgg_id: '13' }, title: 'CATAN' }] }),
+    ]);
+    const { rows } = parseLibraryFile(
+      'Nombre,Tipo,BGG ID,Plataforma,Min jugadores,Max jugadores,Duracion\n' +
+        'Código secreto,fiesta,178900,,4,6,15\nCódigo secreto,fiesta,178900,iOS,,,\n' +
+        'Navegantes,,325,,3,4,90\nMus,mesa,,,4,4,',
+    );
+    expect(await importRows(rows, mine, quiet)).toEqual({ added: 4, repeated: 0, isIncomplete: false });
+    expect(server.details.mock.calls).toEqual([[['178900', '325']]]);
+    // The first of the two rows of the same game is the one with a duration.
+    const saved = new Map(server.upserts.flat().reverse().map((game) => [game.title, game]));
+    expect(saved.get('Código secreto')).toMatchObject({
+      kind: 'party', min_age: 14, min_players: 2, max_players: 8, duration_min: 15,
+      motivations: ['risas_caos'], cover_url: 'https://cf.geekdo-images.com/a/pic1.jpg',
+    });
+    // BGG did not say how many play, so the file does.
+    expect(saved.get('Navegantes')).toMatchObject({ standalone_playable: false, min_players: 3, max_players: 4 });
+    expect(saved.has('CATAN')).toBe(true);
+  });
+  it('never mixes the players of BGG with those of the file', async () => {
+    server.details.mockResolvedValue([board('9', 'Nueve', { min_players: 5 })]);
+    const { rows } = parseLibraryFile('Nombre,BGG ID,Min jugadores,Max jugadores\nNueve,9,2,4');
+    await importRows(rows, mine, quiet);
+    expect(server.upserts.flat()).toMatchObject([{ min_players: 5, max_players: null }]);
+  });
+  it('saves the file and says so when BGG fails', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(quiet);
+    server.details.mockRejectedValue(new Error('busy'));
+    const { rows } = parseLibraryFile('Nombre,BGG ID,Duracion\nCatan,13,90');
+    expect(await importRows(rows, mine, quiet)).toEqual({ added: 1, repeated: 0, isIncomplete: true });
+    expect(server.upserts.flat()).toMatchObject([{ title: 'Catan', duration_min: 90 }]);
   });
   it('never reuses a custom game of someone else, even with the same name', async () => {
     const foreign = makeGame({ title: 'Mus', external_ids: {}, is_custom: true, is_mine: false });
