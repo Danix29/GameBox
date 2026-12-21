@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<items termsofuse="https://boardgamegeek.com/xmlapi/termsofuse">
+  <item type="boardgame" id="13">
+    <thumbnail>//cf.geekdo-images.com/a__small/pic2419375.jpg</thumbnail>
+    <name type="primary" sortindex="1" value="CATAN"/>
+    <name type="alternate" sortindex="1" value="Los Colonos de Catán"/>
+    <description>Trade, build &amp;amp; settle.&amp;#10;&amp;#10;Roll &lt;b&gt;dice&lt;/b&gt; &amp;mdash; it&amp;#039;s fun.</description>
+    <yearpublished value="1995"/>
+    <minplayers value="3"/><maxplayers value="4"/>
+    <poll name="suggested_numplayers" title="User Suggested Number of Players" totalvotes="2000">
+      <results numplayers="3"><result value="Best" numvotes="400"/><result value="Recommended" numvotes="900"/><result value="Not Recommended" numvotes="50"/></results>
+      <results numplayers="4"><result value="Best" numvotes="1200"/><result value="Recommended" numvotes="400"/><result value="Not Recommended" numvotes="20"/></results>
+      <results numplayers="4+"><result value="Best" numvotes="900"/><result value="Recommended" numvotes="1"/><result value="Not Recommended" numvotes="1"/></results>
+    </poll>
+    <poll name="language_dependence" title="Language Dependence" totalvotes="400"><results><result level="1" value="No necessary in-game text" numvotes="390"/></results></poll>
+    <playingtime value="120"/><minplaytime value="60"/><maxplaytime value="120"/><minage value="10"/>
+    <link type="boardgamecategory" id="1021" value="Economic"/>
+    <link type="boardgamecategory" id="1026" value="Negotiation"/>
+    <link type="boardgamemechanic" id="2004" value="Set Collection"/>
+    <link type="boardgameexpansion" id="325" value="CATAN: Seafarers"/>
+    <statistics page="1"><ratings><usersrated value="130000"/><average value="7.09"/><averageweight value="2.2871"/></ratings></statistics>
+  </item>
+  <item type="boardgameexpansion" id="325">
+    <name type="primary" sortindex="1" value="CATAN: Seafarers"/>
+    <description></description>
+    <minplayers value="0"/><maxplayers value="6"/><playingtime value="15"/><minage value="0"/>
+    <link type="boardgameexpansion" id="13" value="CATAN" inbound="true"/>
+    <link type="boardgameexpansion" id="926" value="CATAN: Cities &amp;amp; Knights"/>
+    <statistics page="1"><ratings><averageweight value="0"/></ratings></statistics>
+  </item>
+</items>

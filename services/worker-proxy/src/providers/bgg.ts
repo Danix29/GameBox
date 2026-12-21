@@ -1,0 +1,251 @@
+import {
+  bggUsernameSchema,
+  coverUrlSchema,
+  createExternalGame,
+  externalGameSchema,
+  inferMotivationsFromTags,
+  intInRange,
+  TRANSLATE_TEXT_MAX,
+  type ExternalGame,
+  type ExternalGames,
+  type ExternalSyncResult,
+} from '@gamebox/core';
+import { XMLParser } from 'fast-xml-parser';
+import { z } from 'zod';
+import type { Deps } from '../env.ts';
+import { ProxyError, providerBusy } from '../errors.ts';
+import { decodeText } from '../text.ts';
+import { TtlCache } from '../ttl-cache.ts';
+import { callProvider, providerFailure, readProviderText } from '../upstream.ts';
+
+const API = 'https://boardgamegeek.com/xmlapi2';
+/** BGG asks for about one request every five seconds. */
+const INTERVAL_MS = 5000;
+const MAX_WAIT_MS = 20_000;
+/** Pauses after a 202 "your request is queued" or a 429. */
+const RETRY_DELAYS_MS = [5000, 10_000];
+const CACHE_TTL_MS = 10 * 60_000;
+const FILLER_MAX_MINUTES = 20;
+
+export const collectionQuerySchema = z.strictObject({ username: bggUsernameSchema.min(2) });
+export const thingQuerySchema = z.strictObject({
+  ids: z
+    .string()
+    .regex(/^[1-9][0-9]{0,9}(,[1-9][0-9]{0,9}){0,19}$/)
+    .transform((ids) => [...new Set(ids.split(','))].sort()),
+});
+
+const LISTS = new Set(['item', 'link', 'name', 'poll', 'results', 'result', 'error']);
+const parser = new XMLParser({
+  ignoreAttributes: false,
+  attributeNamePrefix: '',
+  parseTagValue: false,
+  parseAttributeValue: false,
+  htmlEntities: true,
+  isArray: (name, _path, _isLeaf, isAttribute) => !isAttribute && LISTS.has(name),
+});
+
+/** Elements with attributes come as objects, plain ones as text, repeated ones as lists. */
+const textSchema = z.union([z.string(), z.object({ '#text': z.string() }).transform((node) => node['#text'])]);
+const valueSchema = z.object({ value: z.string() }).transform((node) => node.value);
+const optionalText = textSchema.optional().catch(undefined);
+const optionalValue = valueSchema.optional().catch(undefined);
+const flag = z.string().optional().transform((value) => value === '1');
+
+const collectionItemSchema = z.object({
+  objectid: z.string(),
+  subtype: z.string().optional(),
+  name: z.array(textSchema).min(1),
+  thumbnail: optionalText,
+  stats: z
+    .object({
+      minplayers: z.string().optional(),
+      maxplayers: z.string().optional(),
+      playingtime: z.string().optional(),
+      rating: optionalValue,
+    })
+    .optional(),
+  status: z.object({ own: flag, wishlist: flag }),
+});
+
+const thingSchema = z.object({
+  type: z.string(),
+  id: z.string(),
+  name: z.array(z.object({ type: z.string(), value: z.string() })).min(1),
+  thumbnail: optionalText,
+  description: optionalText,
+  minplayers: optionalValue,
+  maxplayers: optionalValue,
+  playingtime: optionalValue,
+  minage: optionalValue,
+  poll: z
+    .array(
+      z.object({
+        name: z.string(),
+        results: z
+          .array(
+            z.object({
+              numplayers: z.string().optional(),
+              result: z.array(z.object({ value: z.string(), numvotes: z.string() })).default([]),
+            }),
+          )
+          .default([]),
+      }),
+    )
+    .default([])
+    .catch([]),
+  link: z
+    .array(z.object({ type: z.string(), id: z.string(), value: z.string(), inbound: z.string().optional() }))
+    .default([]),
+  statistics: z
+    .object({ ratings: z.object({ averageweight: optionalValue }) })
+    .optional()
+    .catch(undefined),
+});
+
+const documentSchema = z.object({
+  items: z.union([z.literal(''), z.object({ item: z.array(z.unknown()).default([]) })]).optional(),
+  errors: z.object({ error: z.array(z.object({ message: textSchema })) }).optional(),
+});
+
+function parseItems(xml: string, response: Response): unknown[] {
+  // BGG never sends a DTD. Refusing them removes entity expansion and external entities.
+  if (/<!(DOCTYPE|ENTITY)/i.test(xml)) throw providerFailure('bgg', response);
+  let parsed: unknown;
+  try {
+    parsed = parser.parse(xml);
+  } catch {
+    throw providerFailure('bgg', response);
+  }
+  const document = documentSchema.safeParse(parsed).data;
+  if (document?.errors?.error.some(({ message }) => /invalid username/i.test(message))) {
+    throw new ProxyError(404, 'ACCOUNT_NOT_FOUND', { provider: 'bgg' });
+  }
+  if (document?.items === undefined) throw providerFailure('bgg', response);
+  return document.items === '' ? [] : document.items.item;
+}
+
+const valid = <T>(schema: z.ZodType<T>, values: readonly unknown[]): T[] =>
+  values.flatMap((value) => schema.safeParse(value).data ?? []);
+
+const coverFrom = (url: string | undefined) =>
+  coverUrlSchema.safeParse(url?.trim().replace(/^\/\//, 'https://')).data ?? null;
+
+function playerRange(min: string | undefined, max: string | undefined) {
+  const min_players = intInRange(min, 1, 999);
+  const max_players = intInRange(max, 1, 999);
+  const inverted = min_players !== null && max_players !== null && min_players > max_players;
+  return { min_players, max_players: inverted ? null : max_players };
+}
+
+/** Player counts that more people voted "Best" than any other answer. "4+" is skipped. */
+function bestPlayers(polls: z.infer<typeof thingSchema>['poll']): number[] | null {
+  const results = polls.find((poll) => poll.name === 'suggested_numplayers')?.results ?? [];
+  const best = results.flatMap(({ numplayers, result }) => {
+    const votes = new Map(result.map(({ value, numvotes }) => [value, Number(numvotes)]));
+    const bestVotes = votes.get('Best') ?? 0;
+    const isBest =
+      bestVotes > (votes.get('Recommended') ?? 0) && bestVotes > (votes.get('Not Recommended') ?? 0);
+    return isBest ? (intInRange(numplayers, 1, 999) ?? []) : [];
+  });
+  return best.length > 0 ? best.slice(0, 20) : null;
+}
+
+function toGame(thing: z.infer<typeof thingSchema>): ExternalGame {
+  const duration = intInRange(thing.playingtime, 1, 10_000);
+  const weight = Number(thing.statistics?.ratings.averageweight);
+  const linked = (type: string) => thing.link.filter((link) => link.type === type);
+  const tags = [...linked('boardgamecategory'), ...linked('boardgamemechanic')].map((link) => link.value);
+  if (duration !== null && duration <= FILLER_MAX_MINUTES) tags.push('Filler');
+  const isExpansion = thing.type === 'boardgameexpansion';
+
+  return createExternalGame({
+    kind: 'board',
+    title: decodeText(thing.name.find((name) => name.type === 'primary')?.value ?? '').slice(0, 200),
+    external_ids: { bgg_id: thing.id },
+    cover_url: coverFrom(thing.thumbnail),
+    ...playerRange(thing.minplayers, thing.maxplayers),
+    best_players: bestPlayers(thing.poll),
+    min_age: intInRange(thing.minage, 1, 21),
+    duration_min: duration,
+    weight: weight >= 1 && weight <= 5 ? Math.round(weight * 100) / 100 : null,
+    motivations: inferMotivationsFromTags(tags),
+    description: decodeText(thing.description ?? '').slice(0, TRANSLATE_TEXT_MAX) || null,
+    standalone_playable: !isExpansion,
+    // On an expansion, "inbound" links point to the games it expands.
+    parents: isExpansion
+      ? linked('boardgameexpansion')
+          .filter((link) => link.inbound === 'true')
+          .map((link) => ({ external_ids: { bgg_id: link.id }, title: decodeText(link.value).slice(0, 200) }))
+      : [],
+  });
+}
+
+export function createBgg(deps: Deps) {
+  const cache = new TtlCache<unknown[]>(200, deps.now);
+  let nextSlot = 0;
+
+  /** Spaces out calls by reserving times, so requests never wait on each other's promises. */
+  async function waitForSlot(): Promise<void> {
+    const start = Math.max(deps.now(), nextSlot);
+    const wait = start - deps.now();
+    if (wait > MAX_WAIT_MS) throw providerBusy('bgg', Math.ceil(wait / 1000));
+    nextSlot = start + INTERVAL_MS;
+    if (wait > 0) await deps.sleep(wait);
+  }
+
+  async function load(path: string, token: string): Promise<unknown[]> {
+    const cached = cache.get(path);
+    if (cached) return cached;
+    for (const delay of [...RETRY_DELAYS_MS, null]) {
+      await waitForSlot();
+      const response = await callProvider(deps, 'bgg', `${API}${path}`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/xml' },
+      });
+      if (response.status === 200) {
+        const items = parseItems(await readProviderText('bgg', response), response);
+        cache.set(path, items, CACHE_TTL_MS);
+        return items;
+      }
+      if (response.status !== 202 && response.status !== 429) throw providerFailure('bgg', response);
+      if (delay !== null) await deps.sleep(delay);
+    }
+    throw providerBusy('bgg', 15);
+  }
+
+  return {
+    async collection(username: string, token: string): Promise<ExternalSyncResult> {
+      const query = new URLSearchParams({ username, stats: '1' });
+      const items = await load(`/collection?${query.toString()}`, token);
+      const entries = valid(collectionItemSchema, items).flatMap((item) => {
+        if (!item.status.own && !item.status.wishlist) return [];
+        const rating = Number(item.stats?.rating);
+        const game = externalGameSchema.safeParse(
+          createExternalGame({
+            kind: 'board',
+            title: decodeText(item.name[0] ?? '').slice(0, 200),
+            external_ids: { bgg_id: item.objectid },
+            cover_url: coverFrom(item.thumbnail),
+            ...playerRange(item.stats?.minplayers, item.stats?.maxplayers),
+            duration_min: intInRange(item.stats?.playingtime, 1, 10_000),
+            standalone_playable: item.subtype !== 'boardgameexpansion',
+          }),
+        );
+        if (!game.success) return [];
+        return {
+          game: game.data,
+          platform_id: 'physical_board',
+          status: item.status.own ? ('owned_physical' as const) : ('wishlist' as const),
+          // BGG rates from 1 to 10, GameBox from 1 to 5.
+          personal_rating: rating >= 1 && rating <= 10 ? Math.max(1, Math.round(rating / 2)) : null,
+        };
+      });
+      return { provider: 'bgg', entries };
+    },
+
+    async things(ids: readonly string[], token: string): Promise<ExternalGames> {
+      const items = await load(`/thing?id=${ids.join(',')}&stats=1`, token);
+      return { provider: 'bgg', games: valid(externalGameSchema, valid(thingSchema, items).map(toGame)) };
+    },
+  };
+}

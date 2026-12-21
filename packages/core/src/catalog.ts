@@ -243,6 +243,7 @@ export const PROXY_ERROR_CODES = [
   'PROVIDER_QUOTA',
   'ACCOUNT_NOT_FOUND',
   'ACCOUNT_PRIVATE',
+  'INTERNAL_ERROR',
 ] as const;
 export const proxyErrorSchema = z.object({
   code: z.enum(PROXY_ERROR_CODES),
