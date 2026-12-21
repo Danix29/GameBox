@@ -1,7 +1,7 @@
 # PHASE STATUS
 
 - **Fase actual:** 0 (fundación)
-- **Estado:** `READY_FOR_AUDIT` (2026-12-21).
+- **Estado:** `READY_FOR_AUDIT` (2026-12-21), segunda ronda con los hallazgos H1, H2, M1 y M2 corregidos.
 - **BGG_TOKEN_STATUS:** `REQUESTED` (2026-12-21). Solicitud no comercial "GameBox", en estado *pending* en <https://boardgamegeek.com/applications>. BGG avisa de una semana o más de espera.
 - **Rama:** `feat/phase-0-foundation`. No se mergea a `main` sin `PASS` de la auditoría.
 
@@ -15,16 +15,34 @@ Monorepo, dominio puro, auth, perfil, amigos, grupos, perfiles fantasma, shell P
 |---|---|
 | Proyecto | `GameBox`, `eu-west-1`, Free Tier, activo |
 | Claves | `.env.local` (ignorado) y GitHub Secrets `SUPABASE_URL` y `SUPABASE_ANON_KEY` |
-| Migración en Postgres embebido (PGlite) | Aplicada; `RLS_VERIFY_OK` en cada `pnpm test` |
-| Migración en la BD viva | Aplicada (`phase0_core_auth_social`, 2026-12-21) |
-| Test RLS en la BD viva | `RLS_VERIFY_OK`; `rollback` comprobado, 0 usuarios y 0 perfiles |
-| Paridad con el repo | Mismo hash en las 25 funciones y en todas las políticas |
+| Migraciones en Postgres embebido (PGlite) | Aplicadas en orden lexicográfico; `RLS_VERIFY_OK` en cada `pnpm test` |
+| Migraciones en la BD viva | `phase0_core_auth_social` y `phase0_audit_fixes` (2026-12-21) |
+| Test RLS en la BD viva | `RLS_VERIFY_OK`; `rollback` comprobado, 0 filas en todas las tablas |
+| Paridad con el repo | Mismo hash en las 26 funciones (con sus permisos) y en las 9 políticas |
 | API con la clave anónima | `keepalive` responde `"ok"`; tablas y demás RPC, 401 |
 | Avisos de rendimiento | 0 |
 | Avisos de seguridad | 19 WARN y 1 INFO, todos esperados |
 
-- **19 WARN:** funciones `SECURITY DEFINER` ejecutables por `authenticated`. Son las RPC y helpers de `SCHEMA.md`.
-- **1 INFO:** `private.ghost_claim_codes` tiene RLS sin políticas. Es deliberado: ningún rol de la API accede a ella.
+### Security Advisors en vivo (H2, 2026-12-21, tras la 0002)
+
+| `name` | `level` | Entidades |
+|---|---|---|
+| `rls_enabled_no_policy` | INFO | `private.ghost_claim_codes` |
+| `authenticated_security_definer_function_executable` | WARN | 19 funciones de `public`: `accept_friendship`, `are_friends`, `block_profile`, `can_view_resource`, `claim_ghost_profile`, `create_ghost_claim_code`, `create_ghost_profile`, `create_group`, `current_profile_id`, `delete_my_account`, `export_my_data`, `find_profile_by_username`, `get_my_profile`, `is_group_member`, `join_group_by_code`, `list_group_members`, `list_my_connections`, `request_friendship`, `share_group` |
+
+- **WARN, aceptados:** son las RPC y helpers de `SCHEMA.md`. Cada una fija `search_path` y comprueba la identidad de quien llama; `anon` no puede ejecutarlas.
+- **INFO, aceptado:** ningún rol de la API accede a esa tabla, así que no necesita políticas.
+
+## Correcciones de la auditoría (migración 0002)
+
+| Hallazgo | Corrección |
+|---|---|
+| H1 | Generar o canjear un código, editar y borrar un fantasma exigen que quien lo creó siga en el grupo |
+| H2 | Listado exacto de avisos, arriba |
+| M1 | `alter default privileges revoke execute on functions from public`, **sin** `in schema public` |
+| M2 | `list_group_members` enmascara nombre y avatar si hay bloqueo en cualquier sentido |
+
+En M1, la variante `in schema public` no tiene efecto: Postgres concede `EXECUTE` a `PUBLIC` de forma global y un `REVOKE` por esquema no lo anula. Comprobado: con ella, `anon` puede ejecutar una función recién creada.
 
 Tras el merge, lanzar `supabase-keepalive.yml` a mano una vez: los `schedule` solo corren desde `main`.
 
@@ -39,16 +57,18 @@ Tras el merge, lanzar `supabase-keepalive.yml` a mano una vez: los `schedule` so
 | `pnpm build` | OK, incluido `wrangler deploy --dry-run` |
 | `pnpm check:bundle` | OK, **24,95 KB gzip** de JS inicial (límite 60 KB) |
 
-El test RLS se validó con cinco mutaciones de la migración; detectó las cinco.
+El test RLS se validó con cinco mutaciones de la 0001 y siete de la 0002; detectó todas.
 
 ## Prueba en navegador
 
-Chromium contra un backend local que ejecuta la migración real sobre PGlite. 28 comprobaciones correctas: registro, entrada y salida, persistencia de sesión, amistad, bloqueo, grupos, perfil fantasma y reclamación, privacidad, exportación, borrado en cascada, lectura sin conexión, `oled` en `rgb(0, 0, 0)`, tema aplicado antes de `<body>`, sin scroll horizontal a 375 px y sin avisos de CSP.
+Hecha con la 0001; no se ha repetido tras la 0002, que no cambia la firma de ninguna RPC. Chromium contra un backend local que ejecuta la migración real sobre PGlite. 28 comprobaciones correctas: registro, entrada y salida, persistencia de sesión, amistad, bloqueo, grupos, perfil fantasma y reclamación, privacidad, exportación, borrado en cascada, lectura sin conexión, `oled` en `rgb(0, 0, 0)`, tema aplicado antes de `<body>`, sin scroll horizontal a 375 px y sin avisos de CSP.
 
 No probado: Supabase Auth real, envío de correos, instalación de la PWA y el service worker.
 
 ## Limitaciones conocidas
 
+- **Reingreso tras una expulsión.** El `invite_code` no cambia al expulsar a alguien: quien lo conserve puede volver a entrar y recupera el control de sus fantasmas.
+- **Fantasmas sin grupo.** Si se expulsa a un fantasma o se borra su grupo, quien lo creó ya no puede editarlo ni borrarlo; se elimina al borrar su cuenta.
 - **Correos de confirmación.** El SMTP de serie de Supabase solo escribe a miembros de la organización y con un límite por hora muy bajo. Antes de invitar a nadie hay que configurar un SMTP propio o desactivar "Confirm email". Es una decisión del propietario.
 - **Site URL.** El valor de serie, `http://localhost:3000`, coincide con `pnpm dev`. Al desplegar hay que cambiarlo en Auth.
 - **Filtro parental.** Se guarda y sincroniza, pero aún no hay contenido que filtrar.
@@ -64,6 +84,6 @@ No probado: Supabase Auth real, envío de correos, instalación de la PWA y el s
 | `packages/ui-web/src/modules` | `account`, `social`, `catalog`, `tinder`, `utilities` |
 | `packages/ui-web/public/theme-init.js` | Tema previo al primer paint |
 | `services/worker-proxy/src` | `/health`, CORS estricto y tipo `Env` |
-| `supabase/migrations`, `supabase/tests` | Migración 0001 y verificación RLS |
+| `supabase/migrations`, `supabase/tests` | Migraciones 0001 y 0002, y verificación RLS |
 | `scripts/check-bundle.mjs` | Presupuesto de JS inicial |
 | `.github/workflows` | `ci.yml` y `supabase-keepalive.yml` |

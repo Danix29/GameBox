@@ -1,6 +1,6 @@
 # SCHEMA: Fase 0
 
-Implementado en `supabase/migrations/0001_phase0_core_auth_social.sql` y verificado por `supabase/tests/0001_rls_verify.sql`.
+Implementado en `supabase/migrations/0001_phase0_core_auth_social.sql` y `0002_phase0_audit_fixes.sql`, y verificado por `supabase/tests/0001_rls_verify.sql`.
 
 ## Tablas
 
@@ -61,6 +61,8 @@ Todas `SECURITY DEFINER` con `SET search_path = public` y tablas cualificadas.
 
 `can_view_resource`: el dueño siempre ve lo suyo; un bloqueo en cualquier sentido deniega; `private` deniega; `friends` exige amistad; `group` exige pertenecer ambos al grupo indicado o, sin grupo indicado, compartir alguno.
 
+`private.creator_controls_ghost(ghost_id)` es interna: `true` si quien creó el fantasma sigue en todos sus grupos (y hay al menos uno). Hace falta porque quien reclama no es quien creó el fantasma, y `share_group` solo responde sobre el usuario actual.
+
 ## RPC
 
 | RPC | Regla |
@@ -68,15 +70,15 @@ Todas `SECURITY DEFINER` con `SET search_path = public` y tablas cualificadas.
 | `get_my_profile()` | Única vía para leer las columnas privadas propias |
 | `find_profile_by_username(lookup_username)` | Coincidencia exacta; tarjeta mínima; oculta bloqueos |
 | `list_my_connections()` | Amistades con tarjeta mínima |
-| `list_group_members(target_group_id)` | Solo para miembros |
+| `list_group_members(target_group_id)` | Solo para miembros; un bloqueo en cualquier sentido reduce la tarjeta como en `private` |
 | `request_friendship(target_profile_id)` | Una solicitud cruzada pendiente se acepta |
 | `accept_friendship(friendship_id)` | Solo la persona destinataria |
 | `block_profile(target_profile_id)` | Crea o convierte la relación en bloqueo |
 | `create_group(group_name)` | Grupo y miembro `owner` en una transacción |
 | `join_group_by_code(code)` | Única vía de entrada a un grupo ajeno |
 | `create_ghost_profile(ghost_display_name, target_group_id)` | Exige pertenecer al grupo |
-| `create_ghost_claim_code(ghost_id)` | Solo quien creó el fantasma; caduca en 7 días |
-| `claim_ghost_profile(claim_code)` | Un solo uso; traslada los grupos al perfil real y borra el fantasma |
+| `create_ghost_claim_code(ghost_id)` | Solo quien creó el fantasma y sigue en sus grupos; caduca en 7 días |
+| `claim_ghost_profile(claim_code)` | Un solo uso; exige que quien creó el fantasma siga en sus grupos; traslada los grupos al perfil real y borra el fantasma |
 | `export_my_data()` | JSON completo de la cuenta |
 | `delete_my_account()` | Borra `auth.users` y cascada |
 | `keepalive()` | Única función accesible para `anon`; no expone datos |
@@ -94,6 +96,8 @@ La **tarjeta mínima** es `id`, `username`, `display_name`, `avatar_url` e `is_g
 7. El dueño no puede abandonar su grupo; debe borrarlo.
 8. Al registrarse, un trigger crea el perfil. Si el `username` pedido no es válido o está ocupado, asigna uno provisional.
 9. Al borrar una cuenta se borran sus fantasmas, salvo los que están en grupos de otra persona.
+10. Editar o borrar un fantasma exige haberlo creado **y** compartir grupo con él. Al salir del grupo se pierde ese control.
+11. Las funciones nuevas nacen sin `EXECUTE` para `PUBLIC`, `anon` y `authenticated`: cada migración debe concederlo de forma explícita.
 
 ## Reserved Future Tables (Do NOT create in Phase 0)
 
