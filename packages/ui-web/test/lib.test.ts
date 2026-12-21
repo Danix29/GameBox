@@ -1,3 +1,4 @@
+import { coverUrlSchema } from '@gamebox/core';
 import { describe, expect, it } from 'vitest';
 import { buildCsp } from '../build/csp.ts';
 import { AUTH_STORAGE_KEY, mayHaveSession } from '../src/lib/auth-storage.ts';
@@ -62,11 +63,19 @@ describe('mayHaveSession', () => {
 
 describe('buildCsp', () => {
   it('allows only the app and its Supabase project', () => {
-    const csp = buildCsp('https://ref.supabase.co');
+    const csp = buildCsp({ supabaseUrl: 'https://ref.supabase.co', proxyUrl: 'https://proxy.example/x' });
     expect(csp).toContain("script-src 'self';");
-    expect(csp).toContain("connect-src 'self' https://ref.supabase.co wss://ref.supabase.co");
+    expect(csp).toContain("connect-src 'self' https://ref.supabase.co wss://ref.supabase.co https://proxy.example;");
+  });
+  it('shows covers from the hosts the database accepts, and no others', () => {
+    const sources = /img-src ([^;]+);/.exec(buildCsp({ supabaseUrl: undefined, proxyUrl: undefined }))?.[1];
+    const hosts = sources?.split(' ').filter((source) => source.startsWith('https://')) ?? [];
+    expect(hosts).toHaveLength(7);
+    for (const host of hosts) expect(coverUrlSchema.safeParse(`${host}/a.jpg`).success, host).toBe(true);
   });
   it('stays closed without configuration', () => {
-    expect(buildCsp(undefined)).toContain("connect-src 'self';");
+    const csp = buildCsp({ supabaseUrl: undefined, proxyUrl: '' });
+    expect(csp).toContain("connect-src 'self';");
+    expect(csp).not.toContain('*');
   });
 });

@@ -1,0 +1,53 @@
+<script lang="ts">
+  import type { LibraryEntry } from '@gamebox/core';
+  import { preferences } from '../../lib/preferences.svelte.ts';
+  import Cover from './Cover.svelte';
+  import { playersLabel, STATUSES, SUBSCRIPTIONS } from './labels.ts';
+  import { library } from './library.svelte.ts';
+
+  const { entry, onopen }: { entry: LibraryEntry; onopen: () => void } = $props();
+
+  const { item, game, specs, expansions } = $derived(entry);
+  const players = $derived(playersLabel(specs.min_players, specs.max_players));
+  const status = $derived(
+    item.subscription_source ? SUBSCRIPTIONS[item.subscription_source] : STATUSES[item.status],
+  );
+</script>
+
+<button type="button" class="card" onclick={onopen}>
+  <Cover {game} />
+  <span class="mt-2.5 line-clamp-2 font-display leading-tight font-semibold">{game.title}</span>
+  {#if players}<span class="hint">{players}</span>{/if}
+  {#if expansions.length > 0}
+    <span class="hint">{expansions.length === 1 ? 'Con 1 expansión' : `Con ${expansions.length} expansiones`}</span>
+  {/if}
+  {#if preferences.uiMode === 'advanced'}
+    <span class="hint">{library.platformName(item.platform_id)}</span>
+    <span class="hint">{status}</span>
+    {#if specs.duration_min}<span class="hint">{specs.duration_min} min</span>{/if}
+    {#if specs.weight}<span class="hint">Dificultad {specs.weight.toLocaleString('es')} de 5</span>{/if}
+  {/if}
+</button>
+
+<style>
+  .card {
+    display: grid;
+    align-content: start;
+    width: 100%;
+    height: 100%;
+    text-align: left;
+    cursor: pointer;
+    transition: transform 160ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+    /* Skips the work of cards that are off screen in long libraries. */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 18rem;
+  }
+
+  .card:hover {
+    transform: translateY(-0.25rem);
+  }
+
+  .card:active {
+    transform: translateY(0.125rem);
+  }
+</style>

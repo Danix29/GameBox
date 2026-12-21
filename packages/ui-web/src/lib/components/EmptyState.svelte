@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import type { IconName } from '../icons.ts';
   import Icon from './Icon.svelte';
 
@@ -9,6 +10,7 @@
     ink = '#ffffff',
     heading,
     body,
+    children,
   }: {
     title: string;
     icon: IconName;
@@ -16,6 +18,7 @@
     ink?: string;
     heading: string;
     body: string;
+    children?: Snippet;
   } = $props();
 </script>
 
@@ -27,6 +30,7 @@
   <div class="grid gap-1.5">
     <h2>{heading}</h2>
     <p class="text-muted">{body}</p>
+    {#if children}<div class="mt-2 flex flex-wrap gap-3">{@render children()}</div>{/if}
   </div>
 </section>
 

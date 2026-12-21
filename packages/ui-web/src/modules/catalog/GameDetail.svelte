@@ -1,0 +1,330 @@
+<script lang="ts">
+  import {
+    arePlatformsCompatible,
+    resolveEffectiveGameSpecs,
+    type CrossplayEntry,
+    type LibraryItem,
+  } from '@gamebox/core';
+  import { Action } from '../../lib/action.svelte.ts';
+  import { UserError } from '../../lib/errors.ts';
+  import { setCrossplay, upsertGames } from '../../lib/library-api.ts';
+  import { librarySync } from '../../lib/library-sync.svelte.ts';
+  import { preferences } from '../../lib/preferences.svelte.ts';
+  import { hasProxy, searchIgdb } from '../../lib/proxy.ts';
+  import type { Catalog } from './catalog-index.ts';
+  import Cover from './Cover.svelte';
+  import CrossplayEditor from './CrossplayEditor.svelte';
+  import ItemForm from './ItemForm.svelte';
+  import {
+    KINDS,
+    MODES,
+    MOTIVATION_LABELS,
+    NOISE_LABELS,
+    playersLabel,
+    STATUSES,
+    SUBSCRIPTIONS,
+    TABLE_SPACE_LABELS,
+    TEXT_DEPENDENCY_LABELS,
+  } from './labels.ts';
+  import { library } from './library.svelte.ts';
+  import Modal from './Modal.svelte';
+  import { pickDescription, translateDescription } from './translation.ts';
+
+  const {
+    item,
+    items,
+    catalog,
+    canEdit,
+    onopen,
+    onclose,
+  }: {
+    item: LibraryItem;
+    items: readonly LibraryItem[];
+    catalog: Catalog;
+    canEdit: boolean;
+    onopen: (itemId: string) => void;
+    onclose: () => void;
+  } = $props();
+
+  let isEditing = $state(false);
+  let translated = $state('');
+  let translationNote = $state('');
+  let newMatrix = $state.raw<Omit<CrossplayEntry, 'game_id'>[]>([]);
+  /** Text already tried, so that a failure is not repeated on every local change. */
+  let attempted = '';
+  const completing = new Action();
+  const savingMatrix = new Action();
+
+  const game = $derived(catalog.games.get(item.game_id));
+  const parent = $derived(catalog.games.get(game?.parent_game_id ?? ''));
+  const matrix = $derived(catalog.crossplay.get(item.game_id) ?? []);
+  const translations = $derived(catalog.translations.get(item.game_id) ?? []);
+  const description = $derived(pickDescription(translations));
+  const expansions = $derived(
+    items.flatMap((other) => {
+      const expansion = catalog.games.get(other.game_id);
+      return expansion?.parent_game_id === item.game_id && other.deleted_at === null
+        ? [{ item: other, game: expansion }]
+        : [];
+    }),
+  );
+  const specs = $derived(
+    game && resolveEffectiveGameSpecs(game, expansions.map((expansion) => expansion.game)),
+  );
+  const isAdvanced = $derived(preferences.uiMode === 'advanced');
+
+  const facts = $derived.by((): [string, string][] => {
+    if (!game || !specs) return [];
+    const all: [string, string | null | undefined, boolean][] = [
+      ['Jugadores', playersLabel(specs.min_players, specs.max_players), true],
+      ['Mejor con', game.best_players?.join(', '), true],
+      ['Duración', specs.duration_min && `${specs.duration_min} minutos`, true],
+      ['Preparación', game.setup_min && `${game.setup_min} minutos`, isAdvanced],
+      ['Dificultad', specs.weight && `${specs.weight.toLocaleString('es')} de 5`, true],
+      ['Edad', game.min_age === null ? null : `Desde ${game.min_age} años`, true],
+      ['PEGI', game.pegi_rating && String(game.pegi_rating), true],
+      ['Cómo se juega', MODES[game.multiplayer_mode], true],
+      ['Mesa', game.table_space && TABLE_SPACE_LABELS[game.table_space], isAdvanced],
+      ['Ruido', game.noise_level && NOISE_LABELS[game.noise_level], isAdvanced],
+    ].map(([label, value, isShown]) => [String(label), value ? String(value) : null, Boolean(isShown)]);
+    return all.flatMap(([label, value, isShown]) => (value && isShown ? [[label, value]] : []));
+  });
+
+  const links = $derived.by((): [string, string][] => {
+    if (!game) return [];
+    const { bgg_id, steam_appid } = game.external_ids;
+    const tutorial = `https://www.youtube.com/results?${new URLSearchParams({ search_query: `cómo jugar ${game.title}` }).toString()}`;
+    return [
+      ...(game.rules_pdf_url ? [['Reglas en PDF', game.rules_pdf_url] as [string, string]] : []),
+      game.tutorial_video_url
+        ? ['Vídeo tutorial', game.tutorial_video_url]
+        : ['Buscar un tutorial en YouTube', tutorial],
+      ...(bgg_id ? [['Ver en BoardGameGeek', `https://boardgamegeek.com/boardgame/${bgg_id}`] as [string, string]] : []),
+      ...(steam_appid ? [['Ver en Steam', `https://store.steampowered.com/app/${steam_appid}`] as [string, string]] : []),
+    ];
+  });
+
+  /** Platforms by who can play together, with the one of this copy first. */
+  const crossplayGroups = $derived.by(() => {
+    const ids = [...new Set(matrix.map((row) => row.platform_group_id))];
+    return ids
+      .map((id) => matrix.filter((row) => row.platform_group_id === id).map((row) => row.platform_id))
+      .sort((a, b) => Number(b.includes(item.platform_id)) - Number(a.includes(item.platform_id)));
+  });
+  const playsWith = $derived(
+    matrix
+      .map((row) => row.platform_id)
+      .filter((id) => id !== item.platform_id && arePlatformsCompatible(matrix, item.platform_id, id)),
+  );
+
+  const isIncomplete = $derived(
+    game?.kind === 'video' && !game.is_custom && !game.external_ids.igdb_id && hasProxy() && canEdit,
+  );
+
+  $effect(() => {
+    if (!game || !description?.isOriginal || attempted === description.text) return;
+    attempted = description.text;
+    translationNote = 'Traduciendo…';
+    translateDescription(game, translations).then(
+      (text) => {
+        translated = text ?? '';
+        translationNote = text ? '' : 'Este texto solo está en inglés por ahora.';
+      },
+      () => {
+        translationNote = 'No se ha podido traducir ahora. Este es el texto en inglés.';
+      },
+    );
+  });
+
+  const completeFromIgdb = () =>
+    completing.run(async () => {
+      if (!game) return;
+      const found = await searchIgdb(game.title);
+      const match = found.find(
+        ({ external_ids }) => external_ids.steam_appid === game.external_ids.steam_appid,
+      );
+      if (!match) throw new UserError('IGDB no tiene datos de este juego.');
+      await upsertGames([{ ...match, parent_game_id: null }]);
+      await librarySync.request();
+    });
+
+  const saveMatrix = () =>
+    savingMatrix.run(async () => {
+      await setCrossplay(item.game_id, newMatrix);
+      await librarySync.request();
+    });
+
+  const closeEditor = () => (isEditing = false);
+</script>
+
+{#if game && isEditing}
+  {#await import('./GameEditor.svelte') then { default: GameEditor }}
+    <Modal title="Editar {game.title}" onclose={closeEditor}>
+      <GameEditor {game} ondone={closeEditor} />
+    </Modal>
+  {/await}
+{:else if game}
+  <Modal title={game.title} {onclose}>
+    <div class="grid grid-cols-1 gap-6">
+      <div class="grid grid-cols-1 items-start gap-5 sm:grid-cols-[11rem_1fr]">
+        <div class="w-36 sm:w-full"><Cover {game} /></div>
+        <div class="grid grid-cols-1 gap-3">
+          <p class="text-muted">
+            {parent ? `Expansión de ${parent.title}` : KINDS[game.kind]}
+          </p>
+          <dl class="facts">
+            {#each facts as [label, value] (label)}
+              <div><dt>{label}</dt><dd>{value}</dd></div>
+            {/each}
+          </dl>
+          {#if game.motivations.length > 0}
+            <ul class="flex flex-wrap gap-2" aria-label="Qué ofrece">
+              {#each game.motivations as motivation (motivation)}
+                <li class="chip">{MOTIVATION_LABELS[motivation]}</li>
+              {/each}
+            </ul>
+          {/if}
+          {#if game.is_mine && game.is_custom && canEdit}
+            <button class="btn btn-quiet justify-self-start" onclick={() => (isEditing = true)}>
+              Editar ficha
+            </button>
+          {/if}
+          {#if isIncomplete && game.is_mine}
+            <button class="btn btn-quiet justify-self-start" disabled={completing.busy} onclick={completeFromIgdb}>
+              Completar datos con IGDB
+            </button>
+            {#if completing.error}<p class="text-danger" role="alert">{completing.error}</p>{/if}
+          {/if}
+        </div>
+      </div>
+
+      {#if game.quick_rules_md}
+        <section>
+          <h3>Reglas en 30 segundos</h3>
+          <p class="mt-1 whitespace-pre-line">{game.quick_rules_md}</p>
+        </section>
+      {/if}
+
+      {#if description}
+        <section>
+          <h3>De qué va</h3>
+          <p class="mt-1 whitespace-pre-line" lang={description.isOriginal && !translated ? 'en' : 'es'}>
+            {translated || description.text}
+          </p>
+          <p class="hint" role="status">{description.isOriginal && !translated ? translationNote : ''}</p>
+        </section>
+      {/if}
+
+      <ul class="flex flex-wrap gap-x-5 gap-y-1">
+        {#each links as [label, href] (href)}
+          <li>
+            <a class="font-semibold underline underline-offset-4" {href} target="_blank" rel="noopener noreferrer">
+              {label}
+            </a>
+          </li>
+        {/each}
+      </ul>
+
+      {#if expansions.length > 0}
+        <section>
+          <h3>Expansiones</h3>
+          <ul class="mt-2 flex flex-wrap gap-2">
+            {#each expansions as expansion (expansion.item.id)}
+              <li>
+                <button class="btn btn-quiet" onclick={() => onopen(expansion.item.id)}>
+                  {expansion.game.title}
+                </button>
+              </li>
+            {/each}
+          </ul>
+        </section>
+      {/if}
+
+      {#if game.kind !== 'board' && (matrix.length > 0 || (canEdit && game.is_mine && !game.is_custom))}
+        <section>
+          <h3>Quién puede jugar con quién</h3>
+          {#if matrix.length > 0}
+            <p class="mt-1">
+              {playsWith.length > 0
+                ? `Desde ${library.platformName(item.platform_id)} juegas con ${playsWith.map((id) => library.platformName(id)).join(', ')}.`
+                : `Desde ${library.platformName(item.platform_id)} solo juegas con gente en la misma plataforma.`}
+            </p>
+            {#if isAdvanced}
+              <ul class="mt-2 grid grid-cols-1 gap-1">
+                {#each crossplayGroups as group, index (index)}
+                  <li class="hint">{group.map((id) => library.platformName(id)).join(' + ')}</li>
+                {/each}
+              </ul>
+            {/if}
+          {:else}
+            <details class="mt-1">
+              <summary class="w-fit cursor-pointer py-1 font-semibold">Indicar el juego cruzado</summary>
+              <CrossplayEditor bind:rows={newMatrix} />
+              <button class="btn mt-3" disabled={savingMatrix.busy || newMatrix.length === 0} onclick={saveMatrix}>
+                Guardar juego cruzado
+              </button>
+              <p class="hint mt-2">Lo verá todo el mundo y solo se puede rellenar una vez.</p>
+              {#if savingMatrix.error}<p class="text-danger" role="alert">{savingMatrix.error}</p>{/if}
+            </details>
+          {/if}
+        </section>
+      {/if}
+
+      <section class="mine">
+        <h3 class="mb-3">{canEdit ? 'Tu copia' : 'Su copia'}</h3>
+        {#if canEdit}
+          <ItemForm {item} ondone={onclose} />
+        {:else}
+          <dl class="facts">
+            <div><dt>Estado</dt><dd>{STATUSES[item.status]}</dd></div>
+            <div><dt>Plataforma</dt><dd>{library.platformName(item.platform_id)}</dd></div>
+            {#if item.subscription_source}
+              <div><dt>Suscripción</dt><dd>{SUBSCRIPTIONS[item.subscription_source]}</dd></div>
+            {/if}
+            <div><dt>Reglas</dt><dd>{item.knows_rules ? 'Se las sabe' : 'No se las sabe'}</dd></div>
+            {#if item.edition_language}<div><dt>Idioma</dt><dd>{item.edition_language}</dd></div>{/if}
+            {#if item.text_dependency}
+              <div><dt>Lectura</dt><dd>{TEXT_DEPENDENCY_LABELS[item.text_dependency]}</dd></div>
+            {/if}
+          </dl>
+        {/if}
+      </section>
+
+      {#if game.external_ids.bgg_id}
+        <p class="hint">
+          <a class="underline" href="https://boardgamegeek.com" target="_blank" rel="noopener noreferrer">Powered by BGG</a>
+        </p>
+      {/if}
+    </div>
+  </Modal>
+{/if}
+
+<style>
+  .facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+    gap: 0.625rem 1rem;
+  }
+
+  dt {
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
+  dd {
+    font-weight: 600;
+  }
+
+  .chip {
+    padding: 0.125rem 0.75rem;
+    border: 2px solid var(--line);
+    border-radius: 999px;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .mine {
+    padding-top: 1.25rem;
+    border-top: 2px solid var(--line);
+  }
+</style>

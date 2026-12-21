@@ -2,7 +2,13 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, loadEnv } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { CORS_COVER_ORIGINS, OPAQUE_COVER_ORIGIN } from './build/cover-hosts.ts';
 import { cspPlugin } from './build/csp.ts';
+
+const DAY = 24 * 60 * 60;
+/** Workbox only matches other origins when the pattern covers the start of the address. */
+const startsWith = (origins: readonly string[]) =>
+  new RegExp(`^(${origins.map((origin) => origin.replaceAll('.', '\\.')).join('|')})/`);
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, import.meta.dirname, 'VITE_');
@@ -14,7 +20,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       tailwindcss(),
       svelte({ compilerOptions: { runes: true } }),
-      cspPlugin(env['VITE_SUPABASE_URL']),
+      cspPlugin({ supabaseUrl: env['VITE_SUPABASE_URL'], proxyUrl: env['VITE_PROXY_URL'] }),
       VitePWA({
         registerType: 'autoUpdate',
         injectRegister: 'script-defer',
@@ -33,7 +39,30 @@ export default defineConfig(({ mode }) => {
             { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
           ],
         },
-        workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], globIgnores: ['**/*hebrew*'] },
+        workbox: {
+          globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+          globIgnores: ['**/*hebrew*'],
+          runtimeCaching: [
+            {
+              urlPattern: startsWith(CORS_COVER_ORIGINS),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'covers',
+                cacheableResponse: { statuses: [200] },
+                expiration: { maxEntries: 800, maxAgeSeconds: 60 * DAY, purgeOnQuotaError: true },
+              },
+            },
+            {
+              urlPattern: startsWith([OPAQUE_COVER_ORIGIN]),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'covers-opaque',
+                cacheableResponse: { statuses: [0, 200] },
+                expiration: { maxEntries: 60, maxAgeSeconds: 30 * DAY, purgeOnQuotaError: true },
+              },
+            },
+          ],
+        },
       }),
     ],
   };

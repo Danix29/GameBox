@@ -1,0 +1,271 @@
+<script lang="ts">
+  import {
+    bggUsernameSchema,
+    ImportError,
+    parseLibraryFile,
+    steamIdSchema,
+    type ExternalGame,
+    type ExternalSyncResult,
+    type Group,
+  } from '@gamebox/core';
+  import { Action } from '../../lib/action.svelte.ts';
+  import { UserError } from '../../lib/errors.ts';
+  import { librarySync } from '../../lib/library-sync.svelte.ts';
+  import { getBggCollection, getSteamLibrary, searchIgdb } from '../../lib/proxy.ts';
+  import { session } from '../../lib/session.svelte.ts';
+  import Cover from './Cover.svelte';
+  import GameEditor from './GameEditor.svelte';
+  import {
+    importEntries,
+    importRows,
+    withBggDetails,
+    type Destination,
+    type ImportSummary,
+    type Owner,
+  } from './importer.ts';
+  import { library } from './library.svelte.ts';
+  import Modal from './Modal.svelte';
+
+  const { owner, groups, onclose }: { owner: Owner; groups: readonly Group[]; onclose: () => void } =
+    $props();
+
+  const SOURCES = [
+    { id: 'manual', label: 'Escribirlo yo' },
+    { id: 'search', label: 'Buscar videojuego' },
+    { id: 'steam', label: 'Steam' },
+    { id: 'bgg', label: 'BoardGameGeek' },
+    { id: 'file', label: 'Archivo CSV o Playnite' },
+  ] as const;
+  const FILE_ERRORS: Record<ImportError['reason'], string> = {
+    too_large: 'El archivo es demasiado grande. El máximo son 5 millones de caracteres.',
+    too_many_rows: 'El archivo tiene más de 5.000 juegos. Divídelo en varios.',
+    no_title_column: 'No encontramos la columna con el nombre del juego. Llámala «Nombre» o «Name».',
+    invalid_json: 'El archivo JSON está mal formado.',
+    empty: 'El archivo está vacío.',
+  };
+
+  let source = $state<(typeof SOURCES)[number]['id']>('manual');
+  // svelte-ignore state_referenced_locally
+  let shelf = $state(owner.owner_group_id ?? '');
+  let steamId = $state('');
+  let bggUser = $state('');
+  let searchText = $state('');
+  let searchPlatform = $state('steam');
+  let results = $state.raw<ExternalGame[] | null>(null);
+  let progress = $state('');
+  let notice = $state('');
+  let editorKey = $state(0);
+  const action = new Action();
+
+  const destination = $derived<Destination>({
+    owner: shelf
+      ? { owner_user_id: null, owner_group_id: shelf }
+      : { owner_user_id: session.profile?.id ?? '', owner_group_id: null },
+    visibility: session.profile?.privacy_default ?? 'friends',
+  });
+
+  const onprogress = (message: string) => (progress = message);
+
+  function describe({ added, repeated }: ImportSummary, skipped = 0): string {
+    const parts = [added === 1 ? 'Hemos añadido 1 juego.' : `Hemos añadido ${added} juegos.`];
+    if (repeated > 0) parts.push(repeated === 1 ? '1 ya estaba.' : `${repeated} ya estaban.`);
+    if (skipped > 0) parts.push(skipped === 1 ? 'Una fila no tenía nombre.' : `${skipped} filas no tenían nombre.`);
+    return parts.join(' ');
+  }
+
+  async function run(task: () => Promise<string>) {
+    notice = '';
+    await action.run(async () => {
+      try {
+        const message = await task();
+        void librarySync.request();
+        notice = message;
+      } finally {
+        progress = '';
+      }
+    });
+  }
+
+  const importAccount = async ({ entries }: ExternalSyncResult) =>
+    describe(
+      await importEntries(
+        entries.map(({ game, ...item }) => ({ game, item })),
+        destination,
+        onprogress,
+      ),
+    );
+
+  function importSteam(event: SubmitEvent) {
+    event.preventDefault();
+    void run(async () => {
+      // People paste the whole address of their profile.
+      const id = steamIdSchema.safeParse(/\d{17}/.exec(steamId)?.[0]);
+      if (!id.success) {
+        throw new UserError('El identificador de Steam tiene 17 cifras y empieza por 7656119.');
+      }
+      progress = 'Leyendo tu biblioteca de Steam…';
+      return importAccount(await getSteamLibrary(id.data));
+    });
+  }
+
+  function importBgg(event: SubmitEvent) {
+    event.preventDefault();
+    void run(async () => {
+      const user = bggUsernameSchema.safeParse(bggUser);
+      if (!user.success) throw new UserError('Ese nombre de usuario no es válido.');
+      progress = 'Leyendo tu colección. BoardGameGeek puede tardar un poco…';
+      return importAccount(await withBggDetails(await getBggCollection(user.data), onprogress));
+    });
+  }
+
+  function search(event: SubmitEvent) {
+    event.preventDefault();
+    void run(async () => {
+      results = await searchIgdb(searchText);
+      return '';
+    });
+  }
+
+  const addResult = (game: ExternalGame) =>
+    run(async () => {
+      const item = { platform_id: searchPlatform, status: 'owned_digital' as const };
+      const { added } = await importEntries([{ game, item }], destination);
+      return added > 0 ? `${game.title} ya está en la biblioteca.` : `${game.title} ya estaba.`;
+    });
+
+  const importFile = (file: File | undefined) =>
+    run(async () => {
+      if (!file) return '';
+      progress = 'Leyendo el archivo…';
+      try {
+        const { rows, skipped } = parseLibraryFile(await file.text());
+        return describe(await importRows(rows, destination, onprogress), skipped.length);
+      } catch (error) {
+        if (error instanceof ImportError) throw new UserError(FILE_ERRORS[error.reason]);
+        throw error;
+      }
+    });
+</script>
+
+<Modal title="Añadir juegos" {onclose}>
+  <div class="grid grid-cols-1 gap-5">
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <label class="field">
+        De dónde
+        <select
+          class="input"
+          bind:value={source}
+          disabled={action.busy}
+          onchange={() => {
+            notice = '';
+            action.error = '';
+          }}
+        >
+          {#each SOURCES as { id, label } (id)}<option value={id}>{label}</option>{/each}
+        </select>
+      </label>
+      <label class="field">
+        Dónde se guarda
+        <select class="input" bind:value={shelf} disabled={action.busy}>
+          <option value="">Mi biblioteca</option>
+          {#each groups as group (group.id)}<option value={group.id}>Estantería de {group.name}</option>{/each}
+        </select>
+      </label>
+    </div>
+
+    <div role="status" class="empty:hidden">
+      {#if progress}<p>{progress}</p>{:else if notice}<p class="font-semibold">{notice}</p>{/if}
+    </div>
+    {#if action.error}<p class="text-danger" role="alert">{action.error}</p>{/if}
+
+    {#if source === 'manual'}
+      {#key editorKey}
+        <GameEditor
+          {destination}
+          ondone={(title) => {
+            notice = `${title} ya está en la biblioteca.`;
+            editorKey += 1;
+          }}
+        />
+      {/key}
+    {:else if source === 'steam'}
+      <form class="grid grid-cols-1 gap-3" onsubmit={importSteam}>
+        <label class="field">
+          Tu identificador de Steam
+          <input class="input" bind:value={steamId} autocomplete="off" inputmode="url" required />
+          <span class="hint">
+            Son 17 cifras. En Steam, pulsa tu nombre arriba a la derecha y entra en «Detalles de la
+            cuenta».
+          </span>
+        </label>
+        <p class="hint">Tu perfil tiene que mostrar los juegos en público mientras los traemos.</p>
+        <button class="btn justify-self-start" disabled={action.busy}>Traer mis juegos</button>
+      </form>
+    {:else if source === 'bgg'}
+      <form class="grid grid-cols-1 gap-3" onsubmit={importBgg}>
+        <label class="field">
+          Tu usuario de BoardGameGeek
+          <input class="input" bind:value={bggUser} autocomplete="off" autocapitalize="none" maxlength="40" required />
+        </label>
+        <button class="btn justify-self-start" disabled={action.busy}>Traer mi colección</button>
+        <p class="hint">
+          <a class="underline" href="https://boardgamegeek.com" target="_blank" rel="noopener noreferrer">Powered by BGG</a>
+        </p>
+      </form>
+    {:else if source === 'search'}
+      <form class="grid grid-cols-1 gap-3" onsubmit={search}>
+        <label class="field">
+          Nombre del videojuego
+          <input class="input" type="search" bind:value={searchText} minlength="2" maxlength="80" required />
+        </label>
+        <label class="field">
+          Dónde lo tienes
+          <select class="input" bind:value={searchPlatform}>
+            {#each library.platforms.filter(({ family }) => family !== 'physical') as { id, name } (id)}
+              <option value={id}>{name}</option>
+            {/each}
+          </select>
+        </label>
+        <button class="btn justify-self-start" disabled={action.busy}>Buscar</button>
+      </form>
+      {#if results?.length === 0}
+        <p>No hay resultados. Puedes escribirlo tú eligiendo «Escribirlo yo».</p>
+      {:else if results}
+        <ul class="grid grid-cols-1 gap-3">
+          {#each results as game (game.external_ids.igdb_id)}
+            <li class="grid grid-cols-[4rem_1fr_auto] items-center gap-3">
+              <Cover game={{ ...game, normalized_title: game.title }} />
+              <span class="min-w-0 font-semibold break-words">{game.title}</span>
+              <button class="btn btn-quiet" disabled={action.busy} aria-label="Añadir {game.title}" onclick={() => addResult(game)}>
+                Añadir
+              </button>
+            </li>
+          {/each}
+        </ul>
+        <p class="hint">Datos de IGDB.</p>
+      {/if}
+    {:else}
+      <div class="grid grid-cols-1 gap-3">
+        <label class="field">
+          Elige el archivo
+          <input
+            type="file"
+            accept=".csv,.json,.txt,.tsv"
+            class="max-w-full font-normal"
+            disabled={action.busy}
+            onchange={(event) => {
+              const input = event.currentTarget;
+              // Emptied afterwards so the same file can be chosen again once fixed.
+              void importFile(input.files?.[0]).then(() => (input.value = ''));
+            }}
+          />
+        </label>
+        <p class="hint">
+          Sirven la exportación de Playnite, la descarga de tu colección de BoardGameGeek y cualquier
+          CSV con una columna «Nombre». También entiende Plataforma, Estado, Idioma, Notas, y mínimo y
+          máximo de jugadores.
+        </p>
+      </div>
+    {/if}
+  </div>
+</Modal>
