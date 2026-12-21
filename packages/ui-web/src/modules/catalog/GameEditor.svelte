@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { customGameInputSchema, type Game } from '@gamebox/core';
+  import { canReuseGame, customGameInputSchema, type Game } from '@gamebox/core';
   import { PEGI_RATINGS, type GameKind, type LibraryStatus } from '@gamebox/core/constants';
   import { Action } from '../../lib/action.svelte.ts';
   import { db } from '../../lib/db.ts';
@@ -80,7 +80,8 @@
   /** Only one level: an expansion cannot hang from another expansion. */
   const possibleParents = $derived(
     [...library.catalog.games.values()]
-      .filter((other) => other.id !== draft.id && other.parent_game_id === null && other.kind === draft.kind)
+      .filter((other) =>
+        other.id !== draft.id && other.parent_game_id === null && other.kind === draft.kind && canReuseGame(other))
       .sort((a, b) => a.normalized_title.localeCompare(b.normalized_title, 'es')),
   );
 

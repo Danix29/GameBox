@@ -27,6 +27,10 @@ export interface LibraryEntry extends OwnedGame {
 export const isMature = (game: Pick<Game, 'pegi_rating' | 'min_age'>): boolean =>
   (game.pegi_rating ?? 0) >= MATURE_AGE || (game.min_age ?? 0) >= MATURE_AGE;
 
+/** The server only accepts someone's custom game in the libraries where its creator puts it. */
+export const canReuseGame = (game: Pick<Game, 'is_custom' | 'is_mine'>): boolean =>
+  !game.is_custom || game.is_mine;
+
 const needsBaseGame = (game: Game) => game.parent_game_id !== null && !game.standalone_playable;
 
 function createMatcher(filters: LibraryFilters): (owned: OwnedGame) => boolean {

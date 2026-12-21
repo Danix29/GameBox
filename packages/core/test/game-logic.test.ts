@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   arePlatformsCompatible,
   buildLibraryEntries,
+  canReuseGame,
   findSharedCrossplayGroup,
   inferMotivationsFromTags,
   isMature,
@@ -99,6 +100,17 @@ describe('inferMotivationsFromTags', () => {
     expect(inferMotivationsFromTags(['Filler', 'party', 'Party Game', 'Trains', ''])).toEqual(['risas_caos', 'rapido_filler']);
     expect(inferMotivationsFromTags(['Party Game', 'Filler'])).toEqual(inferMotivationsFromTags(['Filler', 'Party Game']));
     expect(inferMotivationsFromTags([])).toEqual([]);
+  });
+});
+
+describe('canReuseGame', () => {
+  it.each([
+    [false, false, true],
+    [false, true, true],
+    [true, true, true],
+    [true, false, false],
+  ])('custom %s, mine %s: %s', (is_custom, is_mine, expected) => {
+    expect(canReuseGame(makeGame({ is_custom, is_mine }))).toBe(expected);
   });
 });
 

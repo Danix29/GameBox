@@ -1,4 +1,5 @@
 import {
+  canReuseGame,
   createExternalGame,
   gameSchema,
   normalizeTitle,
@@ -252,7 +253,9 @@ const toExternalGame = (row: ImportedRow): ExternalGame =>
 async function saveUnknownGames(rows: readonly ImportedRow[]): Promise<string[]> {
   return db.transaction('rw', db.games, db.sync_outbox, async () => {
     const byName = new Map<string, string>();
-    await db.games.each((game) => { byName.set(`${game.kind} ${game.normalized_title}`, game.id); });
+    await db.games.each((game) => {
+      if (canReuseGame(game)) byName.set(`${game.kind} ${game.normalized_title}`, game.id);
+    });
     const created: CustomGameInput[] = [];
     const ids = rows.map((row) => {
       const name = `${row.kind} ${normalizeTitle(row.title)}`;
