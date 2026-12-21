@@ -34,4 +34,4 @@ The external providers are optional: set `VITE_PROXY_URL` and the Worker secrets
 
 ## Board game data
 
-Board game data will come from the [BoardGameGeek](https://boardgamegeek.com) XML API2 once access is granted. GameBox is not affiliated with BoardGameGeek.
+Board game data comes from the [BoardGameGeek](https://boardgamegeek.com) XML API2, under a non-commercial license. GameBox is not affiliated with BoardGameGeek.

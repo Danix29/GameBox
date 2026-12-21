@@ -7,6 +7,7 @@
     type LibraryItem,
   } from '@gamebox/core';
   import { Action } from '../../lib/action.svelte.ts';
+  import BggCredit from '../../lib/components/BggCredit.svelte';
   import { UserError } from '../../lib/errors.ts';
   import { setCrossplay, upsertGames } from '../../lib/library-api.ts';
   import { librarySync } from '../../lib/library-sync.svelte.ts';
@@ -290,9 +291,7 @@
       </section>
 
       {#if game.external_ids.bgg_id}
-        <p class="hint">
-          <a class="underline" href="https://boardgamegeek.com" target="_blank" rel="noopener noreferrer">Powered by BGG</a>
-        </p>
+        <BggCredit />
       {/if}
     </div>
   </Modal>

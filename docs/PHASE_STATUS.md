@@ -114,7 +114,7 @@ Chromium contra un backend local que ejecuta las migraciones 0001 a 0005 sobre P
 - **Traducciones.** Gana la primera que se guarda. Cualquiera con sesión puede enviarla, y corregirla exige un admin.
 - **Juegos compartidos incompletos.** Solo quien creó la ficha o un admin puede completarla. Si BGG falla al leer los detalles, quien importó puede repetir la importación.
 - **Filtro parental.** Oculta PEGI 16 o más y edad mínima de 16 o más. Los juegos sin clasificar se muestran, y la interfaz lo dice.
-- **Logo "Powered by BGG".** Hoy hay un enlace de texto. El logo oficial debe estar antes de activar el token (`CONTRACT.md`).
+- **Datos de BGG.** El logo oficial está en la ficha y en la importación. Sus condiciones prohíben modificar los datos: falta aclarar con BGG si traducir las descripciones cuenta como modificarlas.
 - **Portadas de BGG.** Su CDN no envía CORS, así que usan una caché aparte de 60 imágenes. Las de Steam e IGDB, 800.
 - **Correos de confirmación.** El SMTP de serie de Supabase solo escribe a la organización. Hay que configurar otro o desactivar "Confirm email".
 - **Site URL.** Sigue en `http://localhost:3000`; hay que cambiarla al desplegar.

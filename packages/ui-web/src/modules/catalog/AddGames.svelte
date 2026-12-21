@@ -9,6 +9,7 @@
     type Group,
   } from '@gamebox/core';
   import { Action } from '../../lib/action.svelte.ts';
+  import BggCredit from '../../lib/components/BggCredit.svelte';
   import { UserError } from '../../lib/errors.ts';
   import { librarySync } from '../../lib/library-sync.svelte.ts';
   import { getBggCollection, getSteamLibrary, searchIgdb } from '../../lib/proxy.ts';
@@ -208,9 +209,7 @@
           <input class="input" bind:value={bggUser} autocomplete="off" autocapitalize="none" maxlength="40" required />
         </label>
         <button class="btn justify-self-start" disabled={action.busy}>Traer mi colección</button>
-        <p class="hint">
-          <a class="underline" href="https://boardgamegeek.com" target="_blank" rel="noopener noreferrer">Powered by BGG</a>
-        </p>
+        <BggCredit />
       </form>
     {:else if source === 'search'}
       <form class="grid grid-cols-1 gap-3" onsubmit={search}>
