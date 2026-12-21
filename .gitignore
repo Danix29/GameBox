@@ -1,0 +1,32 @@
+# Secrets
+.env*
+!.env.example
+**/.env*
+!**/.env.example
+.dev.vars*
+*.jks
+*.keystore
+*.pem
+*.key
+*.p12
+
+# Build and dependencies
+node_modules/
+dist/
+dev-dist/
+coverage/
+.wrangler/
+.svelte-kit/
+*.tsbuildinfo
+
+# Local data
+*.sqlite*
+.supabase/
+supabase/.temp/
+supabase/.branches/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+*.log
+.claude/settings.local.json
