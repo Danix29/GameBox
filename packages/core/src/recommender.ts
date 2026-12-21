@@ -76,8 +76,11 @@ export function ageTierFromBirthYear(birthYear: number | null, now: Date): AgeTi
 const ageOf = (participant: RecommenderParticipant) =>
   participant.age ?? TIER_AGES[participant.ageTier];
 
+export const isMinor = (participant: RecommenderParticipant): boolean =>
+  (ageOf(participant) ?? MATURE_AGE) < MATURE_AGE;
+
 export const hasMinor = (participants: readonly RecommenderParticipant[]): boolean =>
-  participants.some((participant) => (ageOf(participant) ?? MATURE_AGE) < MATURE_AGE);
+  participants.some(isMinor);
 
 const nameList = new Intl.ListFormat('es', { type: 'conjunction' });
 

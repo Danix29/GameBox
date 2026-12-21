@@ -37,7 +37,7 @@ export const SECTIONS: readonly Route[] = [
     color: 'var(--yellow)',
     ink: NAVY,
     requiresAccount: false,
-    load: () => import('../modules/catalog/RecommenderPage.svelte'),
+    load: () => import('../modules/recommender/RecommenderPage.svelte'),
   },
   {
     path: '/tinder',

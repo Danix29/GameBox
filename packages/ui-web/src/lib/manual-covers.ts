@@ -1,5 +1,5 @@
-import { db } from '../../lib/db.ts';
-import { downloadCover } from '../../lib/library-api.ts';
+import { db } from './db.ts';
+import { downloadCover } from './library-api.ts';
 
 const urls = new Map<string, Promise<string>>();
 

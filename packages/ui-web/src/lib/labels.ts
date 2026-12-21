@@ -1,4 +1,5 @@
 import type {
+  AgeTier,
   GameKind,
   LibraryStatus,
   MultiplayerMode,
@@ -71,6 +72,17 @@ export const NOISE_LABELS = {
   talkative: 'Se habla mucho',
   loud: 'Ruidoso',
 } as const;
+
+export const AGE_TIER_LABELS: Record<AgeTier, string> = {
+  adult_18_plus: '18 o más',
+  teen_16_17: '16 o 17',
+  teen_12_15: 'De 12 a 15',
+  kid_7_11: 'De 7 a 11',
+  child_under_7: 'Menos de 7',
+  unknown: 'No lo sé',
+};
+
+export const EXPERIENCE_LABELS = ['Empieza ahora', 'Juega a veces', 'Normal', 'Juega mucho', 'Lo ha jugado todo'];
 
 /** Entries of a label table with their keys still typed. */
 export const options = <K extends string>(labels: Record<K, string>): [K, string][] =>

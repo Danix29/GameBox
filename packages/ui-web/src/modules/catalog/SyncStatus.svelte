@@ -1,6 +1,6 @@
 <script lang="ts">
   import { librarySync } from '../../lib/library-sync.svelte.ts';
-  import { library } from './library.svelte.ts';
+  import { library } from '../../lib/library.svelte.ts';
 
   const pending = $derived(
     library.pending === 1 ? 'Hay 1 cambio' : `Hay ${library.pending} cambios`,
