@@ -1,11 +1,12 @@
 import type {
   GameKind,
   LibraryStatus,
-  Motivation,
   MultiplayerMode,
   SubscriptionSource,
   Visibility,
 } from '@gamebox/core/constants';
+
+export { MOTIVATION_LABELS } from '@gamebox/core/constants';
 
 export const KINDS: Record<GameKind, string> = {
   board: 'Juego de mesa',
@@ -43,19 +44,6 @@ export const MODES: Record<MultiplayerMode, string> = {
   online_each_copy: 'En línea, una copia por persona',
   online_remote_play: 'En línea con una sola copia',
   physical_one_copy: 'Una caja para todos',
-};
-
-export const MOTIVATION_LABELS: Record<Motivation, string> = {
-  risas_caos: 'Risas y caos',
-  estrategia_cerebro: 'Estrategia',
-  cooperativo_equipo: 'Cooperativo',
-  historia_inmersion: 'Historia',
-  cozy_relax: 'Tranquilo',
-  tension_competitiva: 'Competitivo',
-  reflejos_accion: 'Reflejos',
-  deduccion_faroleo: 'Deducción y faroleo',
-  creatividad_dibujo: 'Creatividad',
-  rapido_filler: 'Rápido',
 };
 
 export const VISIBILITY_LABELS: Record<Visibility, string> = {

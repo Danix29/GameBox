@@ -1,0 +1,194 @@
+import { z } from 'zod';
+import {
+  crossplayEntrySchema,
+  gameKindSchema,
+  gameSchema,
+  libraryItemSchema,
+  motivationSchema,
+  type Game,
+  type LibraryItem,
+} from './catalog.ts';
+import { AGE_TIERS, NOISE_LEVELS, TABLE_SPACES, TEXT_DEPENDENCIES } from './constants.ts';
+import type { CrossplayMatrix } from './crossplay.ts';
+import { experienceLevelSchema } from './schemas.ts';
+import type { GameSpecs } from './specs.ts';
+
+const minutesSchema = z.number().int().min(0).max(10_000);
+
+export const ageTierSchema = z.enum(AGE_TIERS);
+
+/** Result of get_participants_recommender_meta(). */
+export const participantMetaSchema = z.object({
+  profile_id: z.uuid(),
+  experience_level: experienceLevelSchema,
+  age_tier: ageTierSchema,
+});
+
+export const communityOverrideSchema = z.object({
+  group_id: z.uuid(),
+  game_id: z.uuid(),
+  avg_duration_min: z.number().int().min(1).nullable(),
+  avg_weight: z.number().min(1).max(5).nullable(),
+  sample_count: z.number().int().min(0),
+});
+
+/** Result of get_recommender_pool(). */
+export const recommenderPoolSchema = z.object({
+  items: z.array(libraryItemSchema),
+  games: z.array(gameSchema),
+  crossplay: z.array(crossplayEntrySchema),
+  overrides: z.array(communityOverrideSchema),
+});
+
+/** Someone who plays today: with an account, a ghost or a guest typed by hand. */
+export const recommenderParticipantSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  ageTier: ageTierSchema,
+  /** Exact age when someone typed it. Wins over the tier. */
+  age: z.number().int().min(0).max(120).nullable(),
+  experienceLevel: experienceLevelSchema.nullable(),
+  /** Whether their library is part of the pool, so a missing copy means something. */
+  hasLibrary: z.boolean(),
+});
+
+export const recommenderFiltersSchema = z.object({
+  /** Players at the table. Null counts the participants. */
+  playerCount: z.number().int().min(1).max(999).nullable(),
+  motivations: z.array(motivationSchema),
+  /** Null turns it on when a minor plays. */
+  parentalFilter: z.boolean().nullable(),
+  /** Empty means any kind. */
+  kinds: z.array(gameKindSchema),
+  maxDurationMin: minutesSchema.nullable(),
+  maxSetupMin: minutesSchema.nullable(),
+  /** The table there is: games that need a larger one are left out. */
+  tableSpace: z.enum(TABLE_SPACES).nullable(),
+  /** The most noise that is fine here. */
+  noiseLevel: z.enum(NOISE_LEVELS).nullable(),
+  maxTextDependency: z.enum(TEXT_DEPENDENCIES).nullable(),
+  includeSubscriptions: z.boolean(),
+  includeFamilyShared: z.boolean(),
+  includeUnofficialLocal: z.boolean(),
+  requireKnowsRules: z.boolean(),
+  onlyCompleteCopies: z.boolean(),
+  missingCopyPenalty: z.number().min(0).max(100),
+  /** Replaces the experience of every participant. */
+  experienceLevel: experienceLevelSchema.nullable(),
+  showOutOfRange: z.boolean(),
+  pileOfShameMode: z.boolean(),
+});
+
+/** What a group has done with a game. Phase 4 will fill it from the match history. */
+export const gamePlaySummarySchema = z.object({
+  playCount: z.number().int().min(0),
+  avgFunRating: z.number().min(1).max(5).nullable(),
+  lastPlayedAt: z.iso.datetime({ offset: true }).nullable(),
+});
+
+export type ParticipantMeta = z.infer<typeof participantMetaSchema>;
+export type CommunityOverride = z.infer<typeof communityOverrideSchema>;
+export type RecommenderPool = z.infer<typeof recommenderPoolSchema>;
+export type RecommenderParticipant = z.infer<typeof recommenderParticipantSchema>;
+export type RecommenderFilters = z.infer<typeof recommenderFiltersSchema>;
+export type GamePlaySummary = z.infer<typeof gamePlaySummarySchema>;
+
+export const DEFAULT_RECOMMENDER_FILTERS: Readonly<RecommenderFilters> = {
+  playerCount: null,
+  motivations: [],
+  parentalFilter: null,
+  kinds: ['board', 'video', 'party'],
+  maxDurationMin: null,
+  maxSetupMin: null,
+  tableSpace: null,
+  noiseLevel: null,
+  maxTextDependency: null,
+  includeSubscriptions: true,
+  includeFamilyShared: true,
+  includeUnofficialLocal: true,
+  requireKnowsRules: false,
+  onlyCompleteCopies: false,
+  missingCopyPenalty: 10,
+  experienceLevel: null,
+  showOutOfRange: false,
+  pileOfShameMode: false,
+};
+
+/** One game with every copy that the chosen libraries hold. */
+export interface GameCopies {
+  game: Game;
+  copies: LibraryItem[];
+}
+
+export interface RecommenderCandidate extends GameCopies {
+  /** Expansions in the pool that need this game. */
+  expansions: GameCopies[];
+  crossplay: CrossplayMatrix;
+  override: Pick<CommunityOverride, 'avg_duration_min' | 'avg_weight' | 'sample_count'> | null;
+  /** Null while nobody has recorded a match. */
+  plays: GamePlaySummary | null;
+}
+
+export type ReasonCode =
+  | 'motivations'
+  | 'best_players'
+  | 'duration_fit'
+  | 'quick_setup'
+  | 'knows_rules'
+  | 'expansion'
+  | 'unplayed'
+  | 'second_chance'
+  | 'group_favorite'
+  | 'group_data';
+
+export type WarningCode =
+  | 'missing_copy'
+  | 'age_stretch'
+  | 'complexity_stretch'
+  | 'out_of_range'
+  | 'flopped'
+  | 'played_recently'
+  | 'unknown_players'
+  | 'unknown_duration';
+
+export interface RecommendationReason {
+  code: ReasonCode;
+  message: string;
+}
+
+export interface RecommendationWarning {
+  code: WarningCode;
+  message: string;
+  /** Who it is about: who lacks a copy, or who will find the game hard. */
+  participantIds: string[];
+  /** With a missing copy, the platforms that would work. Empty when any would. */
+  platformIds: string[];
+}
+
+/** Points by concept. Their sum, rounded and kept within 0 and 100, is the score. */
+export interface ScoreBreakdown {
+  /** Everyone fits and the game passes every filter. */
+  fit: number;
+  novelty: number;
+  motivations: number;
+  bestPlayers: number;
+  duration: number;
+  setup: number;
+  knowsRules: number;
+  cooldown: number;
+  age: number;
+  complexity: number;
+  copies: number;
+}
+
+export interface RecommendationResult {
+  game: Game;
+  /** With the expansions available today and the averages of the group. */
+  specs: GameSpecs;
+  score: number;
+  playCount: number;
+  breakdown: ScoreBreakdown;
+  reasons: RecommendationReason[];
+  warnings: RecommendationWarning[];
+  isOutOfRange: boolean;
+}
