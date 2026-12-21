@@ -68,36 +68,36 @@ Al publicar la web hay que añadir su dominio a `ALLOWED_ORIGINS` y definir `VIT
 |---|---|
 | `pnpm typecheck` | OK, 0 errores y 0 avisos |
 | `pnpm lint` | OK, 0 avisos |
-| `pnpm test` | OK, 312 tests: core 114 (cobertura 100 %), worker-proxy 105, ui-web 90, RLS 3 |
+| `pnpm test` | OK, 317 tests: core 119 (cobertura 100 %), worker-proxy 105, ui-web 90, RLS 3 |
 | `pnpm build` | OK, incluido `wrangler deploy --dry-run` |
-| `pnpm check:bundle` | OK, **26,27 KB gzip** de JS inicial (entrada 25,75 KB; límite 60 KB) |
+| `pnpm check:bundle` | OK, **26,28 KB gzip** de JS inicial (entrada 25,75 KB; límite 60 KB) |
 
 ### Chunks bajo demanda (gzip)
 
 | Chunk | Tamaño | Se carga |
 |---|---|---|
-| `LibraryPage` | 1,11 KB | Al abrir Biblioteca |
-| `LibraryShelves` | 7,69 KB | Con sesión iniciada |
+| `LibraryPage` | 1,09 KB | Al abrir Biblioteca |
+| `LibraryShelves` | 7,72 KB | Con sesión iniciada |
 | `GameDetail` | 6,16 KB | Al abrir un juego |
-| `AddGames` | 5,99 KB | Al pulsar "Añadir juegos" |
-| `GameEditor` (editor y compresor WebP) | 6,43 KB | Con "Añadir juegos" o al editar |
-| `Modal` y proxy | 3,06 KB | Con cualquiera de los tres anteriores |
-| `library-sync` | 2,33 KB | Con sesión iniciada |
-| `library-api` (Dexie, Zod y supabase-js) | 112,21 KB | Al entrar en una cuenta |
+| `AddGames` | 6,12 KB | Al pulsar "Añadir juegos" |
+| `GameEditor` (editor y compresor WebP) | 6,41 KB | Con "Añadir juegos" o al editar |
+| `Modal` y proxy | 3,08 KB | Con cualquiera de los tres anteriores |
+| `library-sync` | 2,30 KB | Con sesión iniciada |
+| `library-api` (Dexie, Zod y supabase-js) | 112,00 KB | Al entrar en una cuenta |
 
 ## Prueba en navegador
 
-Hecha antes de la 0005 y no repetida después. Chromium contra un backend local que ejecuta las migraciones 0001 a 0004 sobre PGlite, y el Worker real en `workerd`. Todas las comprobaciones correctas:
+Chromium contra un backend local que ejecuta las migraciones 0001 a 0005 sobre PGlite, y el Worker real en `workerd`. Todas las comprobaciones correctas. Las marcadas con (*) se hicieron antes de la 0005 y no se han repetido:
 
 - Sin sesión no se descarga código del catálogo.
 - Juego manual con portada: PNG de 2,1 MB reducido a un WebP de 55 KB.
 - CSV con repetidos y filas vacías, JSON roto, Steam, BGG e IGDB; reimportar no duplica.
-- Expansiones dentro de su juego base, búsqueda, filtros y filtro parental.
+- Expansiones dentro de su juego base, búsqueda, filtros y filtro parental. Una expansión en «Lo quiero» o «Vendido o perdido» no cambia los datos del juego base.
 - Traducción bajo demanda una sola vez; se conserva al volver a abrir.
 - Un amigo no ve los juegos privados ni las notas, y no puede editar. Otro miembro sí edita la estantería del grupo.
 - Recarga sin conexión con portadas, alta sin conexión, aviso al cerrar sesión con cambios pendientes y envío automático al reconectar.
-- Segundo dispositivo recibe altas y borrados. Cerrar sesión vacía el dispositivo.
-- 1.500 juegos importados en 2,4 s; buscar entre 1.501 tarda unos 50 ms.
+- Segundo dispositivo recibe altas y borrados. Cerrar sesión vacía el dispositivo (*).
+- 1.500 juegos importados en 2,4 s; buscar entre 1.501 tarda unos 50 ms (*).
 - Sin desbordamiento a 375 px, `oled`, modo avanzado, títulos con HTML mostrados como texto y ningún aviso de CSP.
 
 **Con respuestas simuladas:** Steam, BGG, IGDB y DeepL, tanto en los tests como en el navegador. Ninguno se ha probado con su servicio real.
@@ -108,7 +108,6 @@ Hecha antes de la 0005 y no repetida después. Chromium contra un backend local 
 
 - **Safari.** Puede no saber crear WebP desde un canvas. La app lo detecta y pide otro navegador; el resto funciona.
 - **Límites del Worker.** El límite de peticiones se cuenta por ubicación de Cloudflare, y la caché y la cola de BGG, por instancia.
-- **Expansiones que no se tienen.** Una expansión en «Lo quiero» o «Vendido o perdido» amplía los jugadores, la duración y la dificultad del juego base. Hay que decidirlo antes del recomendador (Fase 2).
 - **Datos falsos en juegos compartidos.** Quien registra primero un identificador externo escribe la ficha; corregirla exige un admin.
 - **Cuota de DeepL.** El límite es de 10 traducciones por minuto y persona, sin tope diario: una sola cuenta puede agotar la cuota mensual.
 - **Portadas.** No hay máximo por persona. La app las borra antes de eliminar la cuenta; quien llame directamente a `delete_my_account` las deja en Storage.

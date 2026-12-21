@@ -18,7 +18,7 @@ export interface OwnedGame {
 }
 
 export interface LibraryEntry extends OwnedGame {
-  /** Owned expansions that cannot be played without this game. */
+  /** Expansions in the library that cannot be played without this game, also the wanted ones. */
   expansions: OwnedGame[];
   specs: GameSpecs;
 }
@@ -30,6 +30,14 @@ export const isMature = (game: Pick<Game, 'pegi_rating' | 'min_age'>): boolean =
 /** The server only accepts someone's custom game in the libraries where its creator puts it. */
 export const canReuseGame = (game: Pick<Game, 'is_custom' | 'is_mine'>): boolean =>
   !game.is_custom || game.is_mine;
+
+/** Wanted, sold and lost games are listed, but nobody can play with them. */
+export const isHeld = (item: Pick<LibraryItem, 'status'>): boolean =>
+  item.status !== 'wishlist' && item.status !== 'sold_lost';
+
+/** Players, duration and difficulty of a game with the expansions this library really has. */
+export const resolveOwnedSpecs = (game: Game, expansions: readonly OwnedGame[]): GameSpecs =>
+  resolveEffectiveGameSpecs(game, expansions.filter(({ item }) => isHeld(item)).map((owned) => owned.game));
 
 const needsBaseGame = (game: Game) => game.parent_game_id !== null && !game.standalone_playable;
 
@@ -73,8 +81,7 @@ export function buildLibraryEntries(
   return roots
     .map((root) => {
       const children = expansions.get(root.game.id) ?? [];
-      const specs = resolveEffectiveGameSpecs(root.game, children.map(({ game }) => game));
-      return { ...root, expansions: children, specs };
+      return { ...root, expansions: children, specs: resolveOwnedSpecs(root.game, children) };
     })
     .filter((entry) => matches(entry) || entry.expansions.some(matches))
     .sort((a, b) => a.game.normalized_title.localeCompare(b.game.normalized_title, 'es'));

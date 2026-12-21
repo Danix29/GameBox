@@ -1,7 +1,8 @@
 <script lang="ts">
   import {
     arePlatformsCompatible,
-    resolveEffectiveGameSpecs,
+    isHeld,
+    resolveOwnedSpecs,
     type CrossplayEntry,
     type LibraryItem,
   } from '@gamebox/core';
@@ -68,9 +69,7 @@
         : [];
     }),
   );
-  const specs = $derived(
-    game && resolveEffectiveGameSpecs(game, expansions.map((expansion) => expansion.game)),
-  );
+  const specs = $derived(game && resolveOwnedSpecs(game, expansions));
   const isAdvanced = $derived(preferences.uiMode === 'advanced');
 
   const facts = $derived.by((): [string, string][] => {
@@ -232,7 +231,7 @@
             {#each expansions as expansion (expansion.item.id)}
               <li>
                 <button class="btn btn-quiet" onclick={() => onopen(expansion.item.id)}>
-                  {expansion.game.title}
+                  {expansion.game.title}{isHeld(expansion.item) ? '' : ` (${STATUSES[expansion.item.status]})`}
                 </button>
               </li>
             {/each}

@@ -146,6 +146,22 @@ describe('buildLibraryEntries', () => {
     const [entry] = buildLibraryEntries([own(3, catan), own(2, seafarers), own(5, seafarers)], games, all);
     expect(entry?.expansions).toHaveLength(2);
   });
+  it.each([
+    ['owned_physical', 6],
+    ['lent_out', 6],
+    ['wishlist', 4],
+    ['sold_lost', 4],
+  ] as const)('with an expansion in %s the base game reaches %i players', (status, max) => {
+    const [entry] = buildLibraryEntries([own(3, catan), own(2, seafarers, { status })], games, all);
+    expect(entry?.specs.max_players).toBe(max);
+    expect(entry?.expansions).toHaveLength(1);
+  });
+  it('counts an expansion that is wanted on one platform and owned on another', () => {
+    const [entry] = buildLibraryEntries(
+      [own(3, catan), own(2, seafarers, { status: 'wishlist' }), own(5, seafarers)], games, all,
+    );
+    expect(entry?.specs.max_players).toBe(6);
+  });
   it('filters, also through the expansions', () => {
     expect(titles({ text: 'NAVEG catan' })).toEqual(['Catan']);
     expect(titles({ text: 'andara' })).toEqual(['Ándara']);

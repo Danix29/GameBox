@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { LibraryEntry } from '@gamebox/core';
+  import { isHeld, type LibraryEntry } from '@gamebox/core';
   import { preferences } from '../../lib/preferences.svelte.ts';
   import Cover from './Cover.svelte';
   import { playersLabel, STATUSES, SUBSCRIPTIONS } from './labels.ts';
@@ -8,6 +8,7 @@
   const { entry, onopen }: { entry: LibraryEntry; onopen: () => void } = $props();
 
   const { item, game, specs, expansions } = $derived(entry);
+  const held = $derived(expansions.filter((expansion) => isHeld(expansion.item)).length);
   const players = $derived(playersLabel(specs.min_players, specs.max_players));
   const status = $derived(
     item.subscription_source ? SUBSCRIPTIONS[item.subscription_source] : STATUSES[item.status],
@@ -18,8 +19,8 @@
   <Cover {game} />
   <span class="mt-2.5 line-clamp-2 font-display leading-tight font-semibold">{game.title}</span>
   {#if players}<span class="hint">{players}</span>{/if}
-  {#if expansions.length > 0}
-    <span class="hint">{expansions.length === 1 ? 'Con 1 expansión' : `Con ${expansions.length} expansiones`}</span>
+  {#if held > 0}
+    <span class="hint">{held === 1 ? 'Con 1 expansión' : `Con ${held} expansiones`}</span>
   {/if}
   {#if preferences.uiMode === 'advanced'}
     <span class="hint">{library.platformName(item.platform_id)}</span>
