@@ -1,50 +1,77 @@
 # PHASE STATUS
 
-- **Fase actual:** 1 (catálogo, cross-play, bibliotecas, sincronización e importación)
-- **Estado:** `READY_FOR_AUDIT` (2026-12-21). Migraciones 0001 a 0005 aplicadas y verificadas en la base viva.
+- **Fase actual:** 2 (motor recomendador explicable y su interfaz)
+- **Estado:** `READY_FOR_AUDIT` (2026-12-21). Migraciones 0001 a 0006 aplicadas en la base viva.
 - **BGG_TOKEN_STATUS:** `BGG_TOKEN_PENDING`. Solicitud no comercial "GameBox" enviada el 2026-12-21; estado en <https://boardgamegeek.com/applications>.
-- **Rama:** `feat/phase-1-catalog-sync`. No se mergea a `main` sin `PASS` de la auditoría.
-- **Fase 0:** cerrada. PR 1 mergeada el 2026-12-21 y `supabase-keepalive` ejecutado con éxito desde `main`.
+- **Rama:** `feat/phase-2-recommender`. No se mergea a `main` sin `PASS` de la auditoría.
+- **Fase 1:** cerrada. PR 2 mergeada el 2026-12-21 (`3fe178a`) por orden de quien dirige el proyecto; el repositorio no guarda un `PASS` escrito.
+- **Fase 0:** cerrada. PR 1 mergeada el 2026-12-21.
 
 ## Alcance permitido
 
-Lo descrito en `SCHEMA.md` como Fase 1. No hay recomendador, Tinder, historial, Elo, logros, APK, agente de PC ni utilitarios.
+Lo descrito en `SCHEMA.md` como Fase 2. No hay salas Tinder, historial de partidas, Elo, logros, APK, agente de PC, utilitarios ni party games.
+
+## Rendimiento del motor
+
+Media de 100 llamadas a `recommendGames` tras 100 de calentamiento, con 2.000 juegos (200 son expansiones), 6.000 copias y 6 personas. Portátil i7-14700HX.
+
+| Caso | Media | Límite del test |
+|---|---|---|
+| Biblioteca mixta (1.800 candidatos, 1.100 resultados) | **2,04 ms** | 5 ms |
+| Todo en línea, una copia por persona y sin filtros (1.800 resultados) | 3,58 ms | 10 ms |
+| Unir bibliotecas (`buildRecommenderCandidates`) | 0,56-0,62 ms | sin límite |
+
+- **Depende de la máquina.** El mismo código dio entre 4,56 y 5,32 ms en ese portátil mientras el procesador iba a menos velocidad. El test lo reintenta hasta 2 veces.
+- **Medición aparte.** `vitest.speed.config.ts` no mide cobertura y carga los módulos sin la envoltura de Vitest, que multiplicaban el tiempo.
+
+## Reglas del motor
+
+| Regla | Puntos |
+|---|---|
+| Pasa los filtros | 15 |
+| Sin partidas / una sola / repetido según nota | 35 (+5 en modo rescate) / 25 / de 10 a 22 |
+| Nota media menor de 3 con dos partidas o más | -50 |
+| Ánimo / número ideal / aprovecha el tiempo / se prepara rápido / alguien sabe las reglas | hasta 20 / 10 / hasta 7 / 3 / 5 |
+| Jugado hace 48 h o menos / 7 días o menos | -25 / -10 |
+| Edad o dificultad: reto dentro de la media / hasta la tolerancia / fuera de rango | -5 / -10 / -30 |
+| Falta una copia compatible | -10, configurable |
+
+Los positivos suman 100 y el resultado se limita a 0-100. Decisiones que conviene auditar:
+
+- **Base de 15 puntos.** No venía en el encargo; sin ella el máximo sería 85.
+- **Tolerancias.** 2 años y 0,5 de dificultad por encima de la media del grupo.
+- **Datos desconocidos.** El juego pasa el filtro con un aviso (jugadores y duración). Un juego de un jugador sin máximo cuenta como de 1.
+- **Copias.** Las estanterías de grupo no cubren la copia de nadie. Una biblioteca vacía o privada no genera aviso.
+- **Privacidad en pantalla.** Mis juegos «Solo yo» solo entran si juego a solas.
+- **Menores.** El filtro parental se activa si juega alguien de menos de 16 años y se puede quitar, con aviso. Añadir otro menor lo reactiva.
+
+Las reglas de partidas están probadas, pero en la app todos los juegos figuran «Sin partidas apuntadas» hasta que exista el historial (Fase 4).
 
 ## Supabase
 
 | Elemento | Estado |
 |---|---|
-| Migraciones 0001 a 0005 en Postgres embebido (PGlite) | `RLS_VERIFY_OK` en los tres ficheros de verificación |
-| Migraciones en la BD viva | 0001 a 0005 (`phase1_custom_game_privacy`, 2026-12-21) |
-| Test RLS en la BD viva | `RLS_VERIFY_OK` en `0002` y `0003` tras la 0005, y en `0001` tras la 0004 (la 0005 no toca la Fase 0); `rollback` comprobado, 0 filas salvo las 16 plataformas |
-| Paridad con el repo | Mismo hash en 46 funciones, 18 políticas, 100 columnas con sus permisos, 89 restricciones, 36 índices, 9 triggers, las plataformas y el bucket |
-| API con la clave anónima | Las 6 tablas nuevas y las RPC probadas, 401; `keepalive`, 200; el listado de portadas, vacío |
+| Migraciones 0001 a 0006 en Postgres embebido (PGlite) | `RLS_VERIFY_OK` en los cuatro ficheros de verificación |
+| Migraciones en la BD viva | 0001 a 0006 (`phase2_recommender_helpers`, 2026-12-21) |
+| Test RLS en la BD viva | `RLS_VERIFY_OK` en `0004` tras la 0006, con `rollback` y 0 filas después. `0001` a `0003` no se han repetido: la 0006 solo añade tres funciones |
+| Paridad con el repo | Mismo hash en las 49 funciones (código y permisos) y en las 15 políticas de `public` |
 
-### Advisors en vivo (2026-12-21, tras la 0005)
+### Advisors en vivo (2026-12-21, tras la 0006)
 
 | `name` | `level` | Entidades |
 |---|---|---|
 | `rls_enabled_no_policy` | INFO | `private.ghost_claim_codes` |
-| `authenticated_security_definer_function_executable` | WARN | 28 funciones: las 19 de la Fase 0 y las 9 RPC nuevas (`admin_merge_games`, `admin_update_game`, `get_library_delta`, `list_profile_library`, `push_library_changes`, `save_game_translation`, `set_crossplay_matrix`, `upsert_canonical_game`, `upsert_canonical_games`) |
+| `authenticated_security_definer_function_executable` | WARN | 30 funciones: las 28 de las Fases 0 y 1, más `get_participants_recommender_meta` y `get_recommender_pool` |
 | `unused_index` | INFO (rendimiento) | 4 índices de la 0004: `games_normalized_title_idx`, `games_cover_idx`, `game_crossplay_platform_idx`, `user_library_items_platform_idx` |
 
-- **WARN, aceptados:** son las RPC de `SCHEMA.md`. Cada una fija `search_path` y comprueba la identidad; las `admin_*` exigen además `is_admin`.
+- **WARN, aceptados:** son las RPC de `SCHEMA.md`. Cada una fija `search_path` y comprueba la identidad.
 - **INFO de seguridad, aceptado:** ningún rol de la API accede a esa tabla.
-- **INFO de rendimiento, esperados:** las tablas están vacías. Revisar cuando haya uso real.
+- **INFO de rendimiento, esperados:** las tablas están vacías.
 
-El test RLS de la Fase 1 se validó con 26 mutaciones de la 0004. Detectó 24 a la primera; las otras dos (borrados visibles para amigos y `game_community_overrides` abierta) motivaron pruebas nuevas que ya las detectan.
+## Pruebas por mutación
 
-## Correcciones de la autoauditoría (2026-12-21)
-
-La hizo el mismo agente que escribió el código; no sustituye a la de Antigravity.
-
-| Hallazgo | Causa raíz | Corrección |
-|---|---|---|
-| CRITICAL: un juego propio seguía visible tras ocultarlo o bloquear a alguien | Bastaba con *ver* un juego propio ajeno para añadirlo a una biblioteca o usarlo como juego base, y eso daba acceso permanente y lo extendía a terceros | Migración 0005: solo lo reutiliza quien lo creó. El importador y el editor aplican la misma regla (`canReuseGame`) |
-| Relacionado: al retirar un juego de la estantería, el grupo seguía leyéndolo y podía recuperarlo | La política de `games` contaba los ítems borrados | Migración 0005 |
-| HIGH: el importador no entendía varios textos de la propia app | Las etiquetas y las palabras del importador eran listas separadas, sin una prueba que las uniera | Listas completas y un test que recorre todas las etiquetas de `labels.ts` |
-
-`0003_custom_game_privacy_verify.sql` se validó con 9 mutaciones de la 0005. Detecta 8; la novena, quitar el `revoke`, no cambia nada porque desde la 0002 las funciones nuevas nacen cerradas.
+- `0004_phase2_rls_verify.sql`: detecta las 17 mutaciones válidas de la 0006.
+- Motor: 25 mutaciones. Detectó 24 a la primera; la otra (el desempate por número de partidas) mostró un test flojo, ya corregido.
 
 ## Secretos del Worker
 
@@ -68,44 +95,40 @@ Al publicar la web hay que añadir su dominio a `ALLOWED_ORIGINS` y definir `VIT
 |---|---|
 | `pnpm typecheck` | OK, 0 errores y 0 avisos |
 | `pnpm lint` | OK, 0 avisos |
-| `pnpm test` | OK, 317 tests: core 119 (cobertura 100 %), worker-proxy 105, ui-web 90, RLS 3 |
+| `pnpm test` | OK, 441 tests: core 223 (cobertura 100 %) y 2 de velocidad, worker-proxy 105, ui-web 107, RLS 4 |
 | `pnpm build` | OK, incluido `wrangler deploy --dry-run` |
-| `pnpm check:bundle` | OK, **26,28 KB gzip** de JS inicial (entrada 25,75 KB; límite 60 KB) |
+| `pnpm check:bundle` | OK, **27,07 KB gzip** de JS inicial (entrada 26,55 KB; límite 60 KB) |
 
-### Chunks bajo demanda (gzip)
+### Chunks del recomendador (gzip)
 
-| Chunk | Tamaño | Se carga |
-|---|---|---|
-| `LibraryPage` | 1,09 KB | Al abrir Biblioteca |
-| `LibraryShelves` | 7,72 KB | Con sesión iniciada |
-| `GameDetail` | 6,16 KB | Al abrir un juego |
-| `AddGames` | 6,12 KB | Al pulsar "Añadir juegos" |
-| `GameEditor` (editor y compresor WebP) | 6,41 KB | Con "Añadir juegos" o al editar |
-| `Modal` y proxy | 3,08 KB | Con cualquiera de los tres anteriores |
-| `library-sync` | 2,30 KB | Con sesión iniciada |
-| `library-api` (Dexie, Zod y supabase-js) | 112,00 KB | Al entrar en una cuenta |
+| Chunk | JS | CSS | Se carga |
+|---|---|---|---|
+| `RecommenderPage` | 1,17 KB | | Al abrir Recomendador |
+| `Recommender` (incluye el motor) | 14,43 KB | 0,71 KB | Con sesión iniciada |
+| `Tiebreak` (ruleta y descarte) | 2,96 KB | 0,58 KB | Al abrir «¿No os decidís?» |
+
+Comparte con la biblioteca `library-api` (112,48 KB), `people` (3,11 KB) y `library-sync` (2,18 KB).
 
 ## Prueba en navegador
 
-Chromium contra un backend local que ejecuta las migraciones 0001 a 0005 sobre PGlite, y el Worker real en `workerd`. Todas las comprobaciones correctas. Las marcadas con (*) se hicieron antes de la 0005 y no se han repetido:
+Chromium a 375 px y 1440 px, contra un backend local que ejecuta las migraciones 0001 a 0006 sobre PGlite. Todas las comprobaciones correctas:
 
-- Sin sesión no se descarga código del catálogo.
-- Juego manual con portada: PNG de 2,1 MB reducido a un WebP de 55 KB.
-- CSV con repetidos y filas vacías, JSON roto, Steam, BGG e IGDB; reimportar no duplica.
-- Expansiones dentro de su juego base, búsqueda, filtros y filtro parental. Una expansión en «Lo quiero» o «Vendido o perdido» no cambia los datos del juego base.
-- Traducción bajo demanda una sola vez; se conserva al volver a abrir.
-- Un amigo no ve los juegos privados ni las notas, y no puede editar. Otro miembro sí edita la estantería del grupo.
-- Recarga sin conexión con portadas, alta sin conexión, aviso al cerrar sesión con cambios pendientes y envío automático al reconectar.
-- Segundo dispositivo recibe altas y borrados. Cerrar sesión vacía el dispositivo (*).
-- 1.500 juegos importados en 2,4 s; buscar entre 1.501 tarda unos 50 ms (*).
-- Sin desbordamiento a 375 px, `oled`, modo avanzado, títulos con HTML mostrados como texto y ningún aviso de CSP.
+- **Simple:** quién juega, invitados, tiempo y ánimo. Se conserva al recargar.
+- **Avanzado:** filtro de mesa, fuera de rango al final, copias completas, modo rescate y desglose de puntos.
+- **Privacidad:** los juegos privados o prestados no salen y ningún año de nacimiento llega a la pantalla.
+- **Cross-play:** el aviso nombra a quien le falta la copia y la plataforma.
+- **Sin conexión:** misma respuesta, otra combinación de personas y ruleta.
+- **Desempate:** el puntero acaba sobre el ganador en cada giro, no repite el anterior, y el descarte se puede deshacer.
+- **Consola:** 0 errores de la app y 0 avisos de CSP. Los únicos mensajes son los 7 fallos de red del paso sin conexión.
+- **Animación:** solo `transform`. Mediana de 16,7 ms por fotograma en una pantalla de 60 Hz; 120 Hz no se ha podido medir. Con `prefers-reduced-motion` no gira.
 
-**Con respuestas simuladas:** Steam, BGG, IGDB y DeepL, tanto en los tests como en el navegador. Ninguno se ha probado con su servicio real.
-
-**No probado:** el registro y la subida de portadas contra Supabase Auth y Storage reales, Safari, Firefox y la instalación de la PWA.
+**No probado:** la app contra Supabase real con dos cuentas, Safari, Firefox y la instalación de la PWA.
 
 ## Limitaciones conocidas
 
+- **Primera vez con conexión.** Sin red, las bibliotecas de amigos salen de la última copia guardada en el dispositivo.
+- **Tramos de edad.** Límite descrito en `SCHEMA.md`: consultados durante años, delatan cuándo cambia alguien de tramo.
+- **Medias del grupo.** `game_community_overrides` sigue vacía hasta la Fase 4; el motor ya la usa a partir de 2 partidas.
 - **Safari.** Puede no saber crear WebP desde un canvas. La app lo detecta y pide otro navegador; el resto funciona.
 - **Límites del Worker.** El límite de peticiones se cuenta por ubicación de Cloudflare, y la caché y la cola de BGG, por instancia.
 - **Datos falsos en juegos compartidos.** Quien registra primero un identificador externo escribe la ficha; corregirla exige un admin.
@@ -124,15 +147,14 @@ Chromium contra un backend local que ejecuta las migraciones 0001 a 0005 sobre P
 
 ## Dependencias nuevas
 
-`fast-xml-parser` (Worker, respuestas XML de BGG), `fake-indexeddb` y `@vitest/coverage-v8` (solo desarrollo).
+Ninguna en la Fase 2.
 
 ## Archivos
 
 | Ruta | Contenido |
 |---|---|
-| `packages/core/src` | Esquemas, visibilidad, cross-play, vista de biblioteca e importador |
-| `packages/ui-web/src/lib` | Sesión, API, base local, sincronización, cliente del proxy |
-| `packages/ui-web/src/modules/catalog` | Biblioteca, ficha, editor, importación y portadas |
-| `packages/ui-web/build` | CSP y hosts de portadas |
-| `services/worker-proxy/src` | Autenticación, límites, caché y proveedores |
-| `supabase/migrations`, `supabase/tests` | Migraciones 0001 a 0005 y verificación RLS |
+| `packages/core/src/recommender*.ts` | Motor, contratos y unión de bibliotecas |
+| `packages/core/bench` | Prueba de velocidad |
+| `packages/ui-web/src/modules/recommender` | Interfaz, desempate y carga de bibliotecas ajenas |
+| `packages/ui-web/src/lib` | Lo que comparten catálogo y recomendador: portadas, ventanas, etiquetas, réplica local y personas |
+| `supabase/migrations`, `supabase/tests` | Migraciones 0001 a 0006 y verificación RLS |

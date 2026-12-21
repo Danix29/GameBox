@@ -19,7 +19,12 @@ export function pickIndex(count: number, draw: () => number = randomUint32): num
  * Where the wheel must stop, in degrees and always forwards, for the pointer at the top to end
  * inside that slice. `position` goes from 0 to 1 within the slice.
  */
-export function landingRotation(from: number, index: number, count: number, position = 0.5): number {
+export function landingRotation(
+  from: number,
+  index: number,
+  count: number,
+  position = 0.5,
+): number {
   const point = ((index + position) * TURN) / count;
   const remaining = (((-point - from) % TURN) + TURN) % TURN;
   return from + FULL_TURNS * TURN + remaining;

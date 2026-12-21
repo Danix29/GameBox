@@ -89,7 +89,8 @@ export class GameNight {
   );
   readonly candidates = $derived.by(() => {
     const { skippedGroupIds, usesTheirs, personIds } = this.setup;
-    const isUsed = (groupId: string | null) => groupId !== null && !skippedGroupIds.includes(groupId);
+    const isUsed = (groupId: string | null) =>
+      groupId !== null && !skippedGroupIds.includes(groupId);
     return gatherCandidates({
       mine: this.#mine,
       shelves: (library.items ?? []).filter((item) => isUsed(item.owner_group_id)),
@@ -104,14 +105,14 @@ export class GameNight {
     const chosen = this.setup.filters;
     const { motivations, maxDurationMin } = chosen;
     return {
-      ...(this.isAdvanced ? chosen : { ...DEFAULT_RECOMMENDER_FILTERS, motivations, maxDurationMin }),
+      ...(this.isAdvanced
+        ? chosen
+        : { ...DEFAULT_RECOMMENDER_FILTERS, motivations, maxDurationMin }),
       parentalFilter: this.hidesMature,
       playerCount: this.players,
     };
   });
-  readonly results = $derived(
-    rankForToday(this.candidates, this.participants, this.filters),
-  );
+  readonly results = $derived(rankForToday(this.candidates, this.participants, this.filters));
 
   // Changes -------------------------------------------------------------------
 
@@ -218,4 +219,3 @@ export class GameNight {
     if (received > 0) await this.loadMissingPools();
   }
 }
-
