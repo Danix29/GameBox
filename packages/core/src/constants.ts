@@ -86,6 +86,18 @@ export const MOTIVATIONS = [
   'creatividad_dibujo',
   'rapido_filler',
 ] as const;
+export const MOTIVATION_LABELS: Record<Motivation, string> = {
+  risas_caos: 'Risas y caos',
+  estrategia_cerebro: 'Estrategia',
+  cooperativo_equipo: 'Cooperativo',
+  historia_inmersion: 'Historia',
+  cozy_relax: 'Tranquilo',
+  tension_competitiva: 'Competitivo',
+  reflejos_accion: 'Reflejos',
+  deduccion_faroleo: 'Deducción y faroleo',
+  creatividad_dibujo: 'Creatividad',
+  rapido_filler: 'Rápido',
+};
 export const TABLE_SPACES = ['none', 'small', 'medium', 'large'] as const;
 export const NOISE_LEVELS = ['quiet', 'talkative', 'loud'] as const;
 export const TEXT_DEPENDENCIES = ['none', 'low', 'medium', 'high'] as const;
@@ -100,6 +112,17 @@ export type MultiplayerMode = (typeof MULTIPLAYER_MODES)[number];
 export type Motivation = (typeof MOTIVATIONS)[number];
 export type ExternalIdKey = (typeof EXTERNAL_ID_KEYS)[number];
 export type PegiRating = (typeof PEGI_RATINGS)[number];
+
+/** Coarse ages: nobody's exact age or birth year leaves the server. */
+export const AGE_TIERS = [
+  'child_under_7',
+  'kid_7_11',
+  'teen_12_15',
+  'teen_16_17',
+  'adult_18_plus',
+  'unknown',
+] as const;
+export type AgeTier = (typeof AGE_TIERS)[number];
 
 /** Games rated from this age are hidden by the parental filter. */
 export const MATURE_AGE = 16;

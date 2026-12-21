@@ -17,6 +17,9 @@ export async function readSnapshot<T>(key: string, schema: z.ZodType<T>): Promis
   return schema.safeParse(snapshot?.value).data;
 }
 
+export const writeSnapshot = (key: string, value: unknown) =>
+  quietly(() => db.snapshots.put({ key, value }));
+
 /** Reads from the network and falls back to the last valid local copy when offline. */
 export async function networkFirst<T>(
   key: string,
@@ -33,7 +36,7 @@ export async function networkFirst<T>(
     throw error;
   }
   const value = schema.parse(raw);
-  await quietly(() => db.snapshots.put({ key, value }));
+  await writeSnapshot(key, value);
   return value;
 }
 

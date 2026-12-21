@@ -3,9 +3,9 @@
   import { toUserMessage } from '../../lib/errors.ts';
   import { listProfileLibrary } from '../../lib/library-api.ts';
   import { session } from '../../lib/session.svelte.ts';
-  import { indexCatalog, type Catalog } from './catalog-index.ts';
+  import { indexCatalog, type Catalog } from '../../lib/catalog-index.ts';
   import LibraryView from './LibraryView.svelte';
-  import { loadPeople, type Person } from './people.ts';
+  import { loadPeople, type Person } from '../../lib/people.ts';
 
   let people = $state.raw<Person[] | null>(null);
   let personId = $state('');

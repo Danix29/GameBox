@@ -18,9 +18,9 @@
     options,
     STATUSES,
     TABLE_SPACE_LABELS,
-  } from './labels.ts';
-  import { library } from './library.svelte.ts';
-  import { manualCoverUrl } from './manual-covers.ts';
+  } from '../../lib/labels.ts';
+  import { library } from '../../lib/library.svelte.ts';
+  import { manualCoverUrl } from '../../lib/manual-covers.ts';
 
   const {
     game,

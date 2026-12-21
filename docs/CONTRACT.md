@@ -34,7 +34,7 @@ flowchart LR
 ```
 
 - `core` no importa de ningún otro paquete.
-- Módulos de dominio en `packages/ui-web/src/modules/`: `catalog`, `tinder`, `stats`, `utilities` y `party`, más los transversales `account` y `social`. **Ningún módulo importa de otro**; lo compartido vive en `src/lib`. ESLint lo hace cumplir.
+- Módulos de dominio en `packages/ui-web/src/modules/`: `catalog`, `recommender`, `tinder`, `stats`, `utilities` y `party`, más los transversales `account` y `social`. **Ningún módulo importa de otro**; lo compartido vive en `src/lib`. ESLint lo hace cumplir.
 - `stats` y `party` se crean cuando llegue su fase.
 
 ## Seguridad (repositorio público)
@@ -59,7 +59,7 @@ flowchart LR
 
 - JS inicial **<= 60 KB gzip**: entrada + imports estáticos + scripts bloqueantes de `index.html`. Lo comprueba `pnpm check:bundle`.
 - `supabase-js`, Zod y Dexie se cargan bajo demanda.
-- Recomendador (Fase 2): < 5 ms para 2.000 juegos, O(n).
+- Recomendador: < 5 ms de media para 2.000 juegos y 6 personas, O(n) más la ordenación final. Lo comprueba `pnpm --filter @gamebox/core test:speed`.
 - Animaciones a 120 Hz solo con `transform` y `opacity`, respetando `prefers-reduced-motion`.
 
 ## UX

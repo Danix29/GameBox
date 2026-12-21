@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Game } from '@gamebox/core';
-  import { manualCoverUrl } from './manual-covers.ts';
+  import { manualCoverUrl } from '../manual-covers.ts';
 
   const { game }: { game: Pick<Game, 'title' | 'normalized_title' | 'cover_url'> } = $props();
 
