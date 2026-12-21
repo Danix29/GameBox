@@ -30,6 +30,7 @@ flowchart LR
   UI -->|JWT de usuario + RLS| DB[(Supabase)]
   UI -->|Fase 1+| W[services/worker-proxy]
   W -->|Bearer secreto| BGG[BGG XML API2]
+  W -->|claves secretas| EXT[Steam, IGDB y DeepL]
 ```
 
 - `core` no importa de ningún otro paquete.
@@ -74,7 +75,7 @@ flowchart LR
 | Fase | Alcance |
 |---|---|
 | 0 | Monorepo, auth, perfil, amigos, grupos, shell PWA, proxy esqueleto, CI |
-| 1 | Catálogo y sincronización BGG |
+| 1 | Catálogo, cross-play, bibliotecas, sincronización sin conexión e importación (BGG, Steam, IGDB, CSV) |
 | 2 | Recomendador ponderado |
 | 3 | Tinder en tiempo real |
 | 4 | Historial, Elo y logros |

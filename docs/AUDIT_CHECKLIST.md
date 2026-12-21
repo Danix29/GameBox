@@ -10,6 +10,7 @@ Lista para el agente auditor (Antigravity). Un fallo **BLOQUEANTE** impide el `P
 - [ ] `SUPABASE_SERVICE_ROLE_KEY` no aparece en código, workflows ni GitHub Secrets (`gh secret list`).
 - [ ] El Worker rechaza con `403` los `Origin` fuera de `ALLOWED_ORIGINS` y nunca responde `*`.
 - [ ] `wrangler.toml` no contiene secretos.
+- [ ] Las rutas `/api/*` del Worker exigen una sesión válida de Supabase y tienen límite de peticiones.
 - [ ] Cero `{@html}`, `innerHTML` y `eval`.
 - [ ] El `index.html` del build lleva CSP con `script-src 'self'`.
 - [ ] Los workflows declaran `permissions` mínimos.
@@ -19,8 +20,8 @@ Lista para el agente auditor (Antigravity). Un fallo **BLOQUEANTE** impide el `P
 Comprobar en la migración **y** en la base de datos viva.
 
 - [ ] RLS activo en toda tabla: `select relname, relrowsecurity from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r';`
-- [ ] Solo existen `profiles`, `friendships`, `groups` y `group_members` en `public`.
-- [ ] `supabase/tests/0001_rls_verify.sql` termina con `RLS_VERIFY_OK` y no deja datos.
+- [ ] En `public` solo existen las tablas de `SCHEMA.md`: 4 de la Fase 0 y 6 de la Fase 1.
+- [ ] `supabase/tests/0001_rls_verify.sql` y `0002_phase1_rls_verify.sql` terminan con `RLS_VERIFY_OK` y no dejan datos.
 - [ ] La persona extraña no ve perfiles, amistades ni grupos ajenos.
 - [ ] `private` oculta el perfil a amigos y miembros de grupo.
 - [ ] `is_admin` y `auth_user_id` no se pueden modificar desde el cliente.
@@ -29,6 +30,11 @@ Comprobar en la migración **y** en la base de datos viva.
 - [ ] `export_my_data` no incluye datos de terceros más allá de la tarjeta mínima.
 - [ ] Toda función `SECURITY DEFINER` fija `search_path`, y `anon` solo ejecuta `keepalive`.
 - [ ] Sin recursión infinita al leer `group_members`.
+- [ ] Un ítem `private` no aparece para amigos ni grupos, ni directamente ni por `list_profile_library`.
+- [ ] `notes`, `lent_to_*` y la autoría de un juego no se pueden leer desde la API.
+- [ ] Ninguna tabla de catálogo o biblioteca acepta `INSERT`, `UPDATE` o `DELETE` directo.
+- [ ] Un juego compartido no se puede reescribir sin ser admin.
+- [ ] El bucket `manual-covers` es privado y solo se escribe en la carpeta propia.
 
 Aviso esperado del linter: "SECURITY DEFINER function executable by authenticated". Es intencionado en las RPC de `SCHEMA.md`.
 
@@ -39,11 +45,14 @@ Aviso esperado del linter: "SECURITY DEFINER function executable by authenticate
 - [ ] Cero `any`, `@ts-ignore` y stores de Svelte 4.
 - [ ] Los módulos de `src/modules/` no se importan entre sí.
 - [ ] Las rutas usan `import()` y generan chunks separados.
-- [ ] No hay tablas, RPC ni lógica de las Fases 1-6.
+- [ ] No hay tablas, RPC ni lógica de las Fases 2-6.
+- [ ] La sincronización guarda primero en local, envía la cola al reconectar y aplica *last-write-wins*.
+- [ ] Cada fallo de un proveedor externo da un mensaje claro, incluido BGG sin token.
 
 ## Gate 4: Performance & UX (ALTO)
 
-- [ ] `pnpm check:bundle` pasa: JS inicial <= 60 KB gzip.
+- [ ] `pnpm check:bundle` pasa: JS inicial <= 60 KB gzip, sin Dexie, Zod, supabase-js ni vistas de catálogo.
+- [ ] La biblioteca abre y se edita sin conexión, con sus portadas.
 - [ ] Las animaciones y transiciones solo tocan `transform` y `opacity`.
 - [ ] `prefers-reduced-motion` respetado.
 - [ ] En `oled` el fondo calculado es `rgb(0, 0, 0)`.
