@@ -1,10 +1,20 @@
-import { normalizeTitle, type Game, type LibraryItem } from '../src/index.ts';
+import {
+  normalizeTitle,
+  type Game,
+  type LibraryItem,
+  type RecommenderCandidate,
+  type RecommenderParticipant,
+} from '../src/index.ts';
 
-export const uuid = (n: number): string => `3f0c5a52-6a53-4c39-9a7f-${n.toString(16).padStart(12, '0')}`;
+export const uuid = (n: number): string =>
+  `3f0c5a52-6a53-4c39-9a7f-${n.toString(16).padStart(12, '0')}`;
 export const ME = uuid(0xa);
 export const GROUP = uuid(0xb);
 
-export function omit<T extends object, K extends keyof T>(value: T, keys: readonly K[]): Omit<T, K> {
+export function omit<T extends object, K extends keyof T>(
+  value: T,
+  keys: readonly K[],
+): Omit<T, K> {
   return Object.fromEntries(
     Object.entries(value).filter(([key]) => !keys.some((omitted) => omitted === key)),
   ) as Omit<T, K>;
@@ -70,3 +80,31 @@ export function makeItem(changes: Partial<LibraryItem> = {}): LibraryItem {
     ...changes,
   };
 }
+
+export const makeParticipant = (
+  changes: Partial<RecommenderParticipant> = {},
+): RecommenderParticipant => ({
+  id: ME,
+  name: 'Ana',
+  ageTier: 'unknown',
+  age: null,
+  experienceLevel: null,
+  hasLibrary: true,
+  ...changes,
+});
+
+export const makeCandidate = (
+  game: Partial<Game> = {},
+  changes: Partial<RecommenderCandidate> = {},
+): RecommenderCandidate => {
+  const full = makeGame(game);
+  return {
+    game: full,
+    copies: [makeItem({ game_id: full.id })],
+    expansions: [],
+    crossplay: [],
+    override: null,
+    plays: null,
+    ...changes,
+  };
+};

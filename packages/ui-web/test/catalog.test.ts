@@ -11,7 +11,7 @@ import {
   withBggDetails,
   type Destination,
 } from '../src/modules/catalog/importer.ts';
-import { KINDS, options, playersLabel, STATUSES, SUBSCRIPTIONS } from '../src/modules/catalog/labels.ts';
+import { KINDS, options, playersLabel, STATUSES, SUBSCRIPTIONS } from '../src/lib/labels.ts';
 import { pickDescription, translateDescription } from '../src/modules/catalog/translation.ts';
 import { makeGame, ME, uuid } from './fixtures.ts';
 

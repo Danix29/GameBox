@@ -1,6 +1,6 @@
 import type { LibraryItem, Platform } from '@gamebox/core';
 import { liveQuery } from 'dexie';
-import { db } from '../../lib/db.ts';
+import { db } from './db.ts';
 import { indexCatalog, type Catalog } from './catalog-index.ts';
 
 /** Live view of the local database: any write, here or in another tab, updates the screen. */

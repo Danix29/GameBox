@@ -5,9 +5,9 @@
   import { deleteItem, saveItems } from '../../lib/library-db.ts';
   import { librarySync } from '../../lib/library-sync.svelte.ts';
   import { session } from '../../lib/session.svelte.ts';
-  import { options, STATUSES, SUBSCRIPTIONS, TEXT_DEPENDENCY_LABELS, VISIBILITY_LABELS } from './labels.ts';
-  import { library } from './library.svelte.ts';
-  import { loadPeople, type Person } from './people.ts';
+  import { options, STATUSES, SUBSCRIPTIONS, TEXT_DEPENDENCY_LABELS, VISIBILITY_LABELS } from '../../lib/labels.ts';
+  import { library } from '../../lib/library.svelte.ts';
+  import { loadPeople, type Person } from '../../lib/people.ts';
 
   const { item, ondone }: { item: LibraryItem; ondone: () => void } = $props();
 

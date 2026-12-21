@@ -35,6 +35,8 @@ Comprobar en la migración **y** en la base de datos viva.
 - [ ] Ninguna tabla de catálogo o biblioteca acepta `INSERT`, `UPDATE` o `DELETE` directo.
 - [ ] Un juego compartido no se puede reescribir sin ser admin.
 - [ ] El bucket `manual-covers` es privado y solo se escribe en la carpeta propia.
+- [ ] `get_participants_recommender_meta` devuelve solo `profile_id`, `experience_level` y `age_tier`, nunca `birth_year` ni la edad, tampoco al preguntar por una sola persona.
+- [ ] `get_recommender_pool` da por persona lo mismo que `list_profile_library`, y nada a quien no pertenece al grupo.
 
 Aviso esperado del linter: "SECURITY DEFINER function executable by authenticated". Es intencionado en las RPC de `SCHEMA.md`.
 
@@ -45,7 +47,8 @@ Aviso esperado del linter: "SECURITY DEFINER function executable by authenticate
 - [ ] Cero `any`, `@ts-ignore` y stores de Svelte 4.
 - [ ] Los módulos de `src/modules/` no se importan entre sí.
 - [ ] Las rutas usan `import()` y generan chunks separados.
-- [ ] No hay tablas, RPC ni lógica de las Fases 2-6.
+- [ ] No hay tablas, RPC ni lógica de las Fases 3-6.
+- [ ] El motor recomendador es puro: sin red, reloj propio ni azar, y cada punto y aviso sale explicado en el resultado.
 - [ ] La sincronización guarda primero en local, envía la cola al reconectar y aplica *last-write-wins*.
 - [ ] Cada fallo de un proveedor externo da un mensaje claro, incluido BGG sin token.
 
@@ -53,6 +56,8 @@ Aviso esperado del linter: "SECURITY DEFINER function executable by authenticate
 
 - [ ] `pnpm check:bundle` pasa: JS inicial <= 60 KB gzip, sin Dexie, Zod, supabase-js ni vistas de catálogo.
 - [ ] La biblioteca abre y se edita sin conexión, con sus portadas.
+- [ ] El recomendador responde en menos de 5 ms de media con 2.000 juegos y 6 personas (`pnpm --filter @gamebox/core test:speed`).
+- [ ] El recomendador y el desempate funcionan sin conexión, y su código no está en el JS inicial.
 - [ ] Las animaciones y transiciones solo tocan `transform` y `opacity`.
 - [ ] `prefers-reduced-motion` respetado.
 - [ ] En `oled` el fondo calculado es `rgb(0, 0, 0)`.

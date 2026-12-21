@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { CrossplayEntry } from '@gamebox/core';
-  import { library } from './library.svelte.ts';
+  import { library } from '../../lib/library.svelte.ts';
 
   type Row = Omit<CrossplayEntry, 'game_id'>;
   let { rows = $bindable() }: { rows: Row[] } = $props();

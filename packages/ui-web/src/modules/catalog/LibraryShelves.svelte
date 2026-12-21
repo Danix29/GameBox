@@ -6,7 +6,7 @@
   import { session } from '../../lib/session.svelte.ts';
   import FriendLibraries from './FriendLibraries.svelte';
   import type { Owner } from './importer.ts';
-  import { library } from './library.svelte.ts';
+  import { library } from '../../lib/library.svelte.ts';
   import LibraryView from './LibraryView.svelte';
   import SyncStatus from './SyncStatus.svelte';
 

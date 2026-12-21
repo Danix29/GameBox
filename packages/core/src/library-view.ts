@@ -35,6 +35,10 @@ export const canReuseGame = (game: Pick<Game, 'is_custom' | 'is_mine'>): boolean
 export const isHeld = (item: Pick<LibraryItem, 'status'>): boolean =>
   item.status !== 'wishlist' && item.status !== 'sold_lost';
 
+/** Stricter than isHeld: a lent copy is still mine, but it is not at home tonight. */
+export const isPlayableNow = (item: Pick<LibraryItem, 'status' | 'deleted_at'>): boolean =>
+  isHeld(item) && item.status !== 'lent_out' && item.deleted_at === null;
+
 /** Players, duration and difficulty of a game with the expansions this library really has. */
 export const resolveOwnedSpecs = (game: Game, expansions: readonly OwnedGame[]): GameSpecs =>
   resolveEffectiveGameSpecs(game, expansions.filter(({ item }) => isHeld(item)).map((owned) => owned.game));

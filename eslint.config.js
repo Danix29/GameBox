@@ -1,7 +1,7 @@
 import svelte from 'eslint-plugin-svelte';
 import tseslint from 'typescript-eslint';
 
-const MODULES = ['account', 'social', 'catalog', 'tinder', 'stats', 'utilities', 'party'];
+const MODULES = ['account', 'social', 'catalog', 'recommender', 'tinder', 'stats', 'utilities', 'party'];
 
 export default tseslint.config(
   { ignores: ['**/dist/', '**/.wrangler/', '**/node_modules/', '**/public/'] },

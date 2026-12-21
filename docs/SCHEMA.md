@@ -2,7 +2,9 @@
 
 Fase 0: implementada en `supabase/migrations/0001_phase0_core_auth_social.sql`, `0002_phase0_audit_fixes.sql` y `0003_phase0_rotate_invite_code.sql`, y verificada por `supabase/tests/0001_rls_verify.sql`.
 
-Fase 1: implementada en `0004_phase1_catalog_library.sql` y verificada por `0002_phase1_rls_verify.sql`. Está al final de este documento.
+Fase 1: implementada en `0004_phase1_catalog_library.sql` y verificada por `0002_phase1_rls_verify.sql`; `0005_phase1_custom_game_privacy.sql` la corrige y la verifica `0003_custom_game_privacy_verify.sql`.
+
+Fase 2: implementada en `0006_phase2_recommender_helpers.sql` y verificada por `0004_phase2_rls_verify.sql`. No añade tablas.
 
 ## Tablas
 
@@ -211,6 +213,27 @@ Bucket privado `manual-covers`: solo `image/webp` y 80 KB como máximo (el clien
 | Subir | Solo en la carpeta propia y con ese formato de nombre |
 | Borrar | Solo en la carpeta propia |
 | Sobrescribir | Sin política: una portada nueva es un archivo nuevo |
+
+# Fase 2: recomendador
+
+Dos RPC de solo lectura. Solo `authenticated` puede ejecutarlas; `private.age_tier(birth_year)` es interna.
+
+| RPC | Regla |
+|---|---|
+| `get_participants_recommender_meta(profile_ids uuid[])` | `profile_id`, `experience_level` y `age_tier` de hasta 50 perfiles: el propio, amigos, gente de un grupo común y fantasmas de esos grupos |
+| `get_recommender_pool(profile_ids uuid[], group_ids uuid[])` | Hasta 50 bibliotecas y 20 estanterías: `items`, `games`, `crossplay` y `overrides`. Sin notas, préstamos ni autoría |
+
+`age_tier`: `child_under_7`, `kid_7_11`, `teen_12_15`, `teen_16_17`, `adult_18_plus` o `unknown`. Usa la edad mínima posible ese año (`año actual - birth_year - 1`), para no dar a nadie por mayor de lo que es. `ageTierFromBirthYear` en `packages/core` es la misma regla.
+
+19. Ni `birth_year` ni la edad exacta salen de la base, se pregunte por quien se pregunte.
+20. Los perfiles que no se pueden ver (desconocidos, bloqueados en cualquier sentido o `private`) no aparecen en la respuesta, sin error que los distinga de uno inexistente.
+21. Quien comparte grupo ve el tramo y la experiencia aunque el perfil sea `friends`: elegir a quien juega hoy lo necesita. Con `private` no se ve nada.
+22. Por persona, `get_recommender_pool` devuelve lo mismo que `list_profile_library`. Un juego propio ajeno solo sale si quien lo creó lo comparte contigo.
+23. Los `group_ids` a los que no se pertenece se ignoran, tanto en estanterías como en `overrides`.
+
+**Límite conocido:** quien consulte el tramo de alguien durante años puede ver en qué año cambia y deducir el de nacimiento. Es inherente a mostrar tramos.
+
+La app pide el pool sin `group_ids`: las estanterías ya están en el dispositivo, con las ediciones sin enviar. Ese parámetro sirve a quien no tenga réplica local.
 
 ## Reserved Future Tables (no crear todavía)
 

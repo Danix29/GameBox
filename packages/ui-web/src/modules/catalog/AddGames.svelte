@@ -13,7 +13,7 @@
   import { librarySync } from '../../lib/library-sync.svelte.ts';
   import { getBggCollection, getSteamLibrary, searchIgdb } from '../../lib/proxy.ts';
   import { session } from '../../lib/session.svelte.ts';
-  import Cover from './Cover.svelte';
+  import Cover from '../../lib/components/Cover.svelte';
   import GameEditor from './GameEditor.svelte';
   import {
     importEntries,
@@ -23,8 +23,8 @@
     type ImportSummary,
     type Owner,
   } from './importer.ts';
-  import { library } from './library.svelte.ts';
-  import Modal from './Modal.svelte';
+  import { library } from '../../lib/library.svelte.ts';
+  import Modal from '../../lib/components/Modal.svelte';
 
   const { owner, groups, onclose }: { owner: Owner; groups: readonly Group[]; onclose: () => void } =
     $props();

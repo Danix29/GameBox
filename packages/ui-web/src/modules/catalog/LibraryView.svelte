@@ -1,10 +1,10 @@
 <script lang="ts">
   import { buildLibraryEntries, type LibraryFilters, type LibraryItem } from '@gamebox/core';
   import { preferences } from '../../lib/preferences.svelte.ts';
-  import type { Catalog } from './catalog-index.ts';
+  import type { Catalog } from '../../lib/catalog-index.ts';
   import GameCard from './GameCard.svelte';
-  import { KINDS, options, STATUSES, SUBSCRIPTIONS } from './labels.ts';
-  import { library } from './library.svelte.ts';
+  import { KINDS, options, STATUSES, SUBSCRIPTIONS } from '../../lib/labels.ts';
+  import { library } from '../../lib/library.svelte.ts';
 
   const PAGE = 60;
 

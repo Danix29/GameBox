@@ -1,9 +1,9 @@
 <script lang="ts">
   import { isHeld, type LibraryEntry } from '@gamebox/core';
   import { preferences } from '../../lib/preferences.svelte.ts';
-  import Cover from './Cover.svelte';
-  import { playersLabel, STATUSES, SUBSCRIPTIONS } from './labels.ts';
-  import { library } from './library.svelte.ts';
+  import Cover from '../../lib/components/Cover.svelte';
+  import { playersLabel, STATUSES, SUBSCRIPTIONS } from '../../lib/labels.ts';
+  import { library } from '../../lib/library.svelte.ts';
 
   const { entry, onopen }: { entry: LibraryEntry; onopen: () => void } = $props();
 

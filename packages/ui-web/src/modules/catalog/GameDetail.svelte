@@ -12,8 +12,8 @@
   import { librarySync } from '../../lib/library-sync.svelte.ts';
   import { preferences } from '../../lib/preferences.svelte.ts';
   import { hasProxy, searchIgdb } from '../../lib/proxy.ts';
-  import type { Catalog } from './catalog-index.ts';
-  import Cover from './Cover.svelte';
+  import type { Catalog } from '../../lib/catalog-index.ts';
+  import Cover from '../../lib/components/Cover.svelte';
   import CrossplayEditor from './CrossplayEditor.svelte';
   import ItemForm from './ItemForm.svelte';
   import {
@@ -26,9 +26,9 @@
     SUBSCRIPTIONS,
     TABLE_SPACE_LABELS,
     TEXT_DEPENDENCY_LABELS,
-  } from './labels.ts';
-  import { library } from './library.svelte.ts';
-  import Modal from './Modal.svelte';
+  } from '../../lib/labels.ts';
+  import { library } from '../../lib/library.svelte.ts';
+  import Modal from '../../lib/components/Modal.svelte';
   import { pickDescription, translateDescription } from './translation.ts';
 
   const {
