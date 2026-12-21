@@ -3,6 +3,7 @@ import { externalIdsSchema, gameKindSchema, libraryStatusSchema, subscriptionSou
 import {
   LIBRARY_STATUSES,
   PLATFORM_IDS,
+  type GameKind,
   type LibraryStatus,
   type PlatformId,
   type SubscriptionSource,
@@ -117,16 +118,29 @@ const SUBSCRIPTION_PATTERNS: readonly (readonly [RegExp, SubscriptionSource])[] 
   [/(ps|playstation) ?plus/, 'psplus'],
   [/switch online/, 'switch_online'],
   [/ea play/, 'ea_play'],
-  [/steam family/, 'steam_family'],
+  [/steam family|familia de steam/, 'steam_family'],
 ];
 
-/** What Playnite writes and what a person would type, without accents or capitals. */
+/** What the app shows and what a person would type, without accents or capitals. */
+const KIND_WORDS: readonly (readonly [RegExp, GameKind])[] = [
+  [/^(juego de )?mesa$/, 'board'],
+  [/^videojuego$/, 'video'],
+  [/^(juego de )?fiesta$/, 'party'],
+  [/^utilitario$/, 'utility'],
+];
+
+/** The same for statuses, plus what Playnite writes. */
 const STATUS_WORDS: readonly (readonly [RegExp, LibraryStatus])[] = [
   [/^(beaten|completado|terminado)$/, 'completed'],
   [/^(jugando|jugando ahora)$/, 'playing'],
   [/^(prestado|dejado)$/, 'lent_out'],
   [/^(lo quiero|deseado|lista de deseos)$/, 'wishlist'],
   [/^(vendido|perdido|vendido o perdido)$/, 'sold_lost'],
+  [/^(lo tengo en )?fisico$/, 'owned_physical'],
+  [/^(lo tengo en )?digital$/, 'owned_digital'],
+  [/^(con )?suscripcion$/, 'subscription'],
+  [/^compartido en familia$/, 'family_shared'],
+  [/^copia local$/, 'unofficial_local'],
   [/^(plan to play|on hold|backlog|pendiente|pendiente de jugar)$/, 'backlog'],
 ];
 
@@ -140,12 +154,18 @@ function resolveStatus(cells: Cells, isBoard: boolean, subscription: Subscriptio
   if (cells.own !== undefined && !isTrue(cells.own)) {
     return isTrue(cells.previouslyOwned) ? 'sold_lost' : 'wishlist';
   }
-  const known = STATUS_WORDS.find(([pattern]) => pattern.test(raw))?.[1];
+  const words = normalizeTitle(raw);
+  const known = STATUS_WORDS.find(([pattern]) => pattern.test(words))?.[1];
   if (known && known !== 'backlog') return known;
-  if (isTrue(cells.installed) || /^(instalado|installed)$/.test(raw)) return 'installed';
+  if (isTrue(cells.installed) || /^(instalado|installed)$/.test(words)) return 'installed';
   if (known) return known;
   if (subscription) return subscription === 'steam_family' ? 'family_shared' : 'subscription';
   return isBoard ? 'owned_physical' : 'owned_digital';
+}
+
+function resolveKind(value = ''): GameKind | undefined {
+  const words = normalizeTitle(value);
+  return gameKindSchema.safeParse(words).data ?? KIND_WORDS.find(([pattern]) => pattern.test(words))?.[1];
 }
 
 const numericId = (value: string | undefined) => {
@@ -156,7 +176,7 @@ const text = (value: string | undefined, max: number) => stripFormulaPrefix(valu
 
 function toRow(cells: Cells): ImportedRow | null {
   const bggId = numericId(cells.bggId);
-  const kind = gameKindSchema.safeParse(cells.kind?.trim().toLowerCase()).data;
+  const kind = resolveKind(cells.kind);
   const origin = normalizeTitle(`${cells.source ?? ''} ${cells.subscription ?? ''} ${cells.platform ?? ''}`);
   const isBoard = kind ? kind === 'board' : bggId !== undefined || /\b(mesa|board|physical)\b/.test(origin);
   const subscription = SUBSCRIPTION_PATTERNS.find(([pattern]) => pattern.test(origin))?.[1] ??

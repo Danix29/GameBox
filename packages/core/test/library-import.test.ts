@@ -142,6 +142,22 @@ describe('own format', () => {
     const { rows } = parseLibraryFile('Name,CompletionStatus\nA,Beaten\nB,Jugando\nC,Pendiente\nD,Abandoned');
     expect(rows.map((row) => row.status)).toEqual(['completed', 'playing', 'backlog', 'owned_digital']);
   });
+  it.each([
+    ['Juego de mesa', 'board', 'physical_board', 'owned_physical'],
+    ['VIDEOJUEGO', 'video', 'other', 'owned_digital'],
+    ['fiesta', 'party', 'other', 'owned_digital'],
+    ['Utilitario', 'utility', 'other', 'owned_digital'],
+    ['Otra cosa', 'video', 'other', 'owned_digital'],
+  ])('type %s', (label, kind, platform_id, status) => {
+    expect(one(`Nombre,Tipo\nX,${label}`)).toMatchObject({ kind, platform_id, status });
+  });
+  it('reads a status with or without accents, over what the other columns suggest', () => {
+    expect(one('Nombre,Tipo,Estado\nX,Videojuego,Lo tengo en FÍSICO')?.status).toBe('owned_physical');
+    expect(one('Nombre,Tipo,Estado\nX,Juego de mesa,lo tengo en digital')?.status).toBe('owned_digital');
+    expect(one('Nombre,Fuente,Estado\nX,Familia de Steam,')).toMatchObject({
+      status: 'family_shared', subscription_source: 'steam_family', platform_id: 'steam',
+    });
+  });
   it('keeps the first of two equal columns and tolerates short rows', () => {
     expect(one('Name,Name,Notes\nA')).toMatchObject({ title: 'A', notes: null });
   });

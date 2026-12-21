@@ -11,7 +11,7 @@ import {
   withBggDetails,
   type Destination,
 } from '../src/modules/catalog/importer.ts';
-import { playersLabel } from '../src/modules/catalog/labels.ts';
+import { KINDS, options, playersLabel, STATUSES, SUBSCRIPTIONS } from '../src/modules/catalog/labels.ts';
 import { pickDescription, translateDescription } from '../src/modules/catalog/translation.ts';
 import { makeGame, ME, uuid } from './fixtures.ts';
 
@@ -144,6 +144,32 @@ describe('importing a file', () => {
     expect(games.map((game) => [game.title, game.is_custom]).sort()).toEqual([['Baraja', true], ['Portal 2', false]]);
     expect(await db.sync_outbox.count()).toBe(4);
     expect(await importRows(rows, mine, quiet)).toEqual({ added: 0, repeated: 3 });
+  });
+  it('never reuses a custom game of someone else, even with the same name', async () => {
+    const foreign = makeGame({ title: 'Mus', external_ids: {}, is_custom: true, is_mine: false });
+    const own = makeGame({ id: uuid(2), title: 'Tute', external_ids: {}, is_custom: true, is_mine: true });
+    const shared = makeGame({ id: uuid(3), title: 'Catan' });
+    await db.games.bulkPut([foreign, own, shared]);
+    const { rows } = parseLibraryFile('Nombre,Tipo\nMus,board\nTute,board\nCatan,board');
+    await importRows(rows, mine, quiet);
+    const used = (await db.user_library_items.toArray()).map((item) => item.game_id);
+    expect(used).toHaveLength(3);
+    expect(used).toEqual(expect.arrayContaining([own.id, shared.id]));
+    expect(used).not.toContain(foreign.id);
+  });
+});
+
+describe('importing the names that the app shows', () => {
+  const read = (header: string, label: string) => parseLibraryFile(`Nombre;${header}\nX;${label}`).rows[0];
+
+  it.each(options(KINDS))('type %s', (kind, label) => {
+    expect(read('Tipo', label)?.kind).toBe(kind);
+  });
+  it.each(options(STATUSES))('status %s', (status, label) => {
+    expect(read('Estado', label)?.status).toBe(status);
+  });
+  it.each(options(SUBSCRIPTIONS))('subscription %s', (source, label) => {
+    expect(read('Suscripción', label)?.subscription_source).toBe(source);
   });
 });
 
