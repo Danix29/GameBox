@@ -1,7 +1,7 @@
 # PHASE STATUS
 
 - **Fase actual:** 1 (catálogo, cross-play, bibliotecas, sincronización e importación)
-- **Estado:** `READY_FOR_AUDIT` (2026-12-21). Migración 0004 aplicada y verificada en la base viva.
+- **Estado:** `READY_FOR_AUDIT` (2026-12-21). Migraciones 0001 a 0004 aplicadas y verificadas en la base viva. **La 0005 está probada en PGlite y pendiente de aplicar en vivo.**
 - **BGG_TOKEN_STATUS:** `BGG_TOKEN_PENDING`. Solicitud no comercial "GameBox" enviada el 2026-12-21; estado en <https://boardgamegeek.com/applications>.
 - **Rama:** `feat/phase-1-catalog-sync`. No se mergea a `main` sin `PASS` de la auditoría.
 - **Fase 0:** cerrada. PR 1 mergeada el 2026-12-21 y `supabase-keepalive` ejecutado con éxito desde `main`.
@@ -14,10 +14,10 @@ Lo descrito en `SCHEMA.md` como Fase 1. No hay recomendador, Tinder, historial, 
 
 | Elemento | Estado |
 |---|---|
-| Migraciones 0001 a 0004 en Postgres embebido (PGlite) | `RLS_VERIFY_OK` en los dos ficheros de verificación |
-| Migraciones en la BD viva | 0001 a 0004 (`phase1_catalog_library`, 2026-12-21) |
-| Test RLS en la BD viva | `RLS_VERIFY_OK` en los dos ficheros; `rollback` comprobado, 0 filas salvo las 16 plataformas |
-| Paridad con el repo | Mismo hash en 45 funciones, 18 políticas, 100 columnas con sus permisos, 89 restricciones, 36 índices, 9 triggers, las plataformas y el bucket |
+| Migraciones 0001 a 0005 en Postgres embebido (PGlite) | `RLS_VERIFY_OK` en los tres ficheros de verificación |
+| Migraciones en la BD viva | 0001 a 0004 (`phase1_catalog_library`, 2026-12-21). Falta la 0005 |
+| Test RLS en la BD viva (hasta la 0004) | `RLS_VERIFY_OK` en `0001` y `0002`; `rollback` comprobado, 0 filas salvo las 16 plataformas |
+| Paridad con el repo (hasta la 0004) | Mismo hash en 45 funciones, 18 políticas, 100 columnas con sus permisos, 89 restricciones, 36 índices, 9 triggers, las plataformas y el bucket |
 | API con la clave anónima | Las 6 tablas nuevas y las RPC probadas, 401; `keepalive`, 200; el listado de portadas, vacío |
 
 ### Advisors en vivo (2026-12-21, tras la 0004)
@@ -33,6 +33,18 @@ Lo descrito en `SCHEMA.md` como Fase 1. No hay recomendador, Tinder, historial, 
 - **INFO de rendimiento, esperados:** las tablas están vacías. Revisar cuando haya uso real.
 
 El test RLS de la Fase 1 se validó con 26 mutaciones de la 0004. Detectó 24 a la primera; las otras dos (borrados visibles para amigos y `game_community_overrides` abierta) motivaron pruebas nuevas que ya las detectan.
+
+## Correcciones de la autoauditoría (2026-12-21)
+
+La hizo el mismo agente que escribió el código; no sustituye a la de Antigravity.
+
+| Hallazgo | Causa raíz | Corrección |
+|---|---|---|
+| CRITICAL: un juego propio seguía visible tras ocultarlo o bloquear a alguien | Bastaba con *ver* un juego propio ajeno para añadirlo a una biblioteca o usarlo como juego base, y eso daba acceso permanente y lo extendía a terceros | Migración 0005: solo lo reutiliza quien lo creó. El importador y el editor aplican la misma regla (`canReuseGame`) |
+| Relacionado: al retirar un juego de la estantería, el grupo seguía leyéndolo y podía recuperarlo | La política de `games` contaba los ítems borrados | Migración 0005 |
+| HIGH: el importador no entendía varios textos de la propia app | Las etiquetas y las palabras del importador eran listas separadas, sin una prueba que las uniera | Listas completas y un test que recorre todas las etiquetas de `labels.ts` |
+
+`0003_custom_game_privacy_verify.sql` se validó con 9 mutaciones de la 0005. Detecta 8; la novena, quitar el `revoke`, no cambia nada porque desde la 0002 las funciones nuevas nacen cerradas.
 
 ## Secretos del Worker
 
@@ -54,9 +66,9 @@ Tras desplegar hay que añadir el dominio de la web a `ALLOWED_ORIGINS` y defini
 |---|---|
 | `pnpm typecheck` | OK, 0 errores y 0 avisos |
 | `pnpm lint` | OK, 0 avisos |
-| `pnpm test` | OK, 279 tests: core 104 (cobertura 100 %), worker-proxy 105, ui-web 68, RLS 2 |
+| `pnpm test` | OK, 312 tests: core 114 (cobertura 100 %), worker-proxy 105, ui-web 90, RLS 3 |
 | `pnpm build` | OK, incluido `wrangler deploy --dry-run` |
-| `pnpm check:bundle` | OK, **26,28 KB gzip** de JS inicial (entrada 25,76 KB; límite 60 KB) |
+| `pnpm check:bundle` | OK, **26,27 KB gzip** de JS inicial (entrada 25,75 KB; límite 60 KB) |
 
 ### Chunks bajo demanda (gzip)
 
@@ -73,7 +85,7 @@ Tras desplegar hay que añadir el dominio de la web a `ALLOWED_ORIGINS` y defini
 
 ## Prueba en navegador
 
-Chromium contra un backend local que ejecuta las cuatro migraciones sobre PGlite, y el Worker real en `workerd`. Todas las comprobaciones correctas:
+Hecha antes de la 0005 y no repetida después. Chromium contra un backend local que ejecuta las migraciones 0001 a 0004 sobre PGlite, y el Worker real en `workerd`. Todas las comprobaciones correctas:
 
 - Sin sesión no se descarga código del catálogo.
 - Juego manual con portada: PNG de 2,1 MB reducido a un WebP de 55 KB.
@@ -94,6 +106,10 @@ Chromium contra un backend local que ejecuta las cuatro migraciones sobre PGlite
 
 - **Safari.** Puede no saber crear WebP desde un canvas. La app lo detecta y pide otro navegador; el resto funciona.
 - **Límites del Worker.** El límite de peticiones se cuenta por ubicación de Cloudflare, y la caché y la cola de BGG, por instancia.
+- **Expansiones que no se tienen.** Una expansión en «Lo quiero» o «Vendido o perdido» amplía los jugadores, la duración y la dificultad del juego base. Hay que decidirlo antes del recomendador (Fase 2).
+- **Datos falsos en juegos compartidos.** Quien registra primero un identificador externo escribe la ficha; corregirla exige un admin.
+- **Cuota de DeepL.** El límite es de 10 traducciones por minuto y persona, sin tope diario: una sola cuenta puede agotar la cuota mensual.
+- **Portadas.** No hay máximo por persona. La app las borra antes de eliminar la cuenta; quien llame directamente a `delete_my_account` las deja en Storage.
 - **Traducciones.** Gana la primera que se guarda. Cualquiera con sesión puede enviarla, y corregirla exige un admin.
 - **Juegos compartidos incompletos.** Solo quien creó la ficha o un admin puede completarla. Si BGG falla al leer los detalles, quien importó puede repetir la importación.
 - **Filtro parental.** Oculta PEGI 16 o más y edad mínima de 16 o más. Los juegos sin clasificar se muestran, y la interfaz lo dice.
@@ -118,4 +134,4 @@ Chromium contra un backend local que ejecuta las cuatro migraciones sobre PGlite
 | `packages/ui-web/src/modules/catalog` | Biblioteca, ficha, editor, importación y portadas |
 | `packages/ui-web/build` | CSP y hosts de portadas |
 | `services/worker-proxy/src` | Autenticación, límites, caché y proveedores |
-| `supabase/migrations`, `supabase/tests` | Migraciones 0001 a 0004 y verificación RLS |
+| `supabase/migrations`, `supabase/tests` | Migraciones 0001 a 0005 y verificación RLS |

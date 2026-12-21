@@ -21,7 +21,7 @@ Comprobar en la migración **y** en la base de datos viva.
 
 - [ ] RLS activo en toda tabla: `select relname, relrowsecurity from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r';`
 - [ ] En `public` solo existen las tablas de `SCHEMA.md`: 4 de la Fase 0 y 6 de la Fase 1.
-- [ ] `supabase/tests/0001_rls_verify.sql` y `0002_phase1_rls_verify.sql` terminan con `RLS_VERIFY_OK` y no dejan datos.
+- [ ] Todos los `supabase/tests/*_verify.sql` terminan con `RLS_VERIFY_OK` y no dejan datos.
 - [ ] La persona extraña no ve perfiles, amistades ni grupos ajenos.
 - [ ] `private` oculta el perfil a amigos y miembros de grupo.
 - [ ] `is_admin` y `auth_user_id` no se pueden modificar desde el cliente.

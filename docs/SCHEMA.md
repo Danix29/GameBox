@@ -182,7 +182,7 @@ Solo `authenticated` puede ejecutarlas.
 | `set_crossplay_matrix(game, entries)` | Quien creó el juego, una sola vez si es compartido; después, solo admin |
 | `admin_update_game(game, patch)`, `admin_merge_games(source, target)` | Solo admin |
 
-`claim_ghost_profile` traslada además préstamos e ítems del fantasma. `export_my_data` pasa a `schema_version` 2 con `library_items` y `custom_games`. `delete_my_account` borra los juegos propios que nadie más tenga en su biblioteca.
+`claim_ghost_profile` traslada además préstamos e ítems del fantasma. `export_my_data` pasa a `schema_version` 2 con `library_items` y `custom_games`. `delete_my_account` borra los juegos propios, salvo los que estén en la estantería de un grupo ajeno.
 
 ## RLS de la Fase 1
 
@@ -190,7 +190,7 @@ Solo `authenticated` puede ejecutarlas.
 |---|---|
 | `platforms` | Cualquier persona con sesión |
 | `user_library_items` | Propios, los de mis grupos y los que permita `can_view_resource(owner, visibility)` si no están borrados |
-| `games` | Los compartidos; un juego propio, solo quien lo creó y quien pueda ver un ítem que lo use |
+| `games` | Los compartidos; un juego propio, solo quien lo creó y quien pueda ver un ítem no borrado que lo use |
 | `game_translations`, `game_crossplay_matrix` | Si se puede ver el juego |
 | `game_community_overrides` | Miembros del grupo |
 
@@ -198,6 +198,8 @@ Solo `authenticated` puede ejecutarlas.
 14. Un ítem ajeno y uno inexistente dan el mismo error, `item_not_found`.
 15. Solo se puede prestar a amigos o a gente de un grupo común.
 16. Un juego propio solo puede apuntar a una portada de la carpeta de quien lo edita. De lo contrario, daría acceso al archivo de otra persona.
+17. Solo quien creó un juego propio puede añadirlo a una biblioteca o estantería, usarlo como juego base o recuperar un ítem borrado que lo use (`private.can_use_game`, 0005). Los demás lo ven mientras se comparta: al ocultarlo, retirarlo o bloquear a alguien, el acceso termina en ese momento.
+18. Una expansión compartida no revela su juego base si este es propio y privado.
 
 ## Storage
 
