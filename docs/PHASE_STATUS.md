@@ -48,13 +48,13 @@ La hizo el mismo agente que escribió el código; no sustituye a la de Antigravi
 
 ## Secretos del Worker
 
-`gamebox-proxy` está desplegado en Cloudflare desde el 2026-12-21, todavía sin secretos. Probado en vivo: `/health` responde 200, un origen ajeno recibe 403 y todo `/api/*` responde `503 AUTH_NOT_CONFIGURED`. Wrangler se autorizó solo con `account:read`, `user:read` y `workers_scripts:write`.
+`gamebox-proxy` está desplegado en Cloudflare desde el 2026-12-21, con los secretos de Supabase y sin los de los proveedores. Probado en vivo: `/health`, 200; origen ajeno, 403; `/api/*` sin token o con uno mal formado, caducado o con firma falsa, 401. Falta probarlo con una sesión real. Wrangler se autorizó solo con `account:read`, `user:read` y `workers_scripts:write`.
 
 Cada proveedor sin clave responde `503 PROVIDER_NOT_CONFIGURED` y la app lo explica.
 
 | Secreto | Estado |
 |---|---|
-| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | Pendientes de cargar. Sin ellos, todo `/api/*` responde 503 |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | Cargados y aceptados por Supabase (2026-12-21) |
 | `STEAM_API_KEY` | Pendiente |
 | `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | Pendientes |
 | `DEEPL_API_KEY` | Pendiente |
