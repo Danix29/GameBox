@@ -1,0 +1,150 @@
+<script lang="ts">
+  import {
+    BIRTH_YEAR_MAX,
+    BIRTH_YEAR_MIN,
+    DISPLAY_NAME_MAX,
+    type Visibility,
+  } from '@gamebox/core/constants';
+  import { Action } from '../../lib/action.svelte.ts';
+  import * as api from '../../lib/api.ts';
+  import ConfirmDialog from '../../lib/components/ConfirmDialog.svelte';
+  import { downloadJson } from '../../lib/download.ts';
+  import { session } from '../../lib/session.svelte.ts';
+  import PreferencesPanel from './PreferencesPanel.svelte';
+
+  const PRIVACY: readonly { value: Visibility; label: string }[] = [
+    { value: 'friends', label: 'Mis amigos' },
+    { value: 'group', label: 'La gente de mis grupos' },
+    { value: 'private', label: 'Nadie' },
+  ];
+
+  const profile = $derived(session.profile);
+  const hasProvisionalName = $derived(/^user_[0-9a-f]{12}$/.test(profile?.username ?? ''));
+
+  const initial = session.profile;
+  let displayName = $state(initial?.display_name ?? '');
+  let username = $state(initial?.username ?? '');
+  let birthYear = $state<number | null>(initial?.birth_year ?? null);
+  let experience = $state(initial?.experience_level ?? 3);
+  let privacy = $state<Visibility>(initial?.privacy_default ?? 'friends');
+
+  const saving = new Action();
+  const account = new Action();
+  let saved = $state(false);
+  let confirmingDelete = $state(false);
+
+  async function save(event: SubmitEvent) {
+    event.preventDefault();
+    saved = false;
+    saved = await saving.run(async () => {
+      await session.saveProfile({
+        display_name: api.checkDisplayName(displayName),
+        username: api.checkUsername(username),
+        birth_year: birthYear,
+        experience_level: experience,
+        privacy_default: privacy,
+      });
+      username = session.profile?.username ?? username;
+    });
+  }
+
+  const download = () =>
+    account.run(async () => downloadJson('gamebox-mis-datos.json', await api.exportMyData()));
+</script>
+
+{#if profile}
+  <h1>Perfil</h1>
+
+  <div class="mt-6 grid items-start gap-6 lg:grid-cols-2">
+    <form class="panel grid gap-4" onsubmit={save}>
+      <h2>Tus datos</h2>
+      {#if hasProvisionalName}
+        <p role="status">
+          El usuario que pediste no estaba disponible y te hemos asignado uno provisional. Elige
+          otro.
+        </p>
+      {/if}
+      <label class="field">
+        Tu nombre
+        <input class="input" bind:value={displayName} maxlength={DISPLAY_NAME_MAX} required />
+      </label>
+      <label class="field">
+        Usuario
+        <input
+          class="input"
+          bind:value={username}
+          minlength="3"
+          maxlength="24"
+          autocapitalize="none"
+          spellcheck="false"
+          required
+        />
+      </label>
+      <label class="field">
+        Año de nacimiento
+        <input
+          class="input"
+          type="number"
+          bind:value={birthYear}
+          min={BIRTH_YEAR_MIN}
+          max={BIRTH_YEAR_MAX}
+        />
+        <span class="hint">Es opcional y nadie más lo ve.</span>
+      </label>
+      <label class="field">
+        Experiencia con juegos: {experience} de 5
+        <input type="range" bind:value={experience} min="1" max="5" step="1" />
+      </label>
+      <label class="field">
+        Quién puede ver tu perfil
+        <select class="input" bind:value={privacy}>
+          {#each PRIVACY as { value, label } (value)}
+            <option {value}>{label}</option>
+          {/each}
+        </select>
+        <span class="hint">Con «Nadie», tus amigos y grupos solo verán tu usuario.</span>
+      </label>
+      {#if saving.error}<p class="text-danger" role="alert">{saving.error}</p>{/if}
+      <div class="flex items-center gap-3">
+        <button class="btn" disabled={saving.busy}>Guardar cambios</button>
+        <span role="status" class="hint">{saved ? 'Cambios guardados' : ''}</span>
+      </div>
+    </form>
+
+    <div class="grid gap-6">
+      <PreferencesPanel />
+
+      <section class="panel grid justify-items-start gap-4" aria-labelledby="account-title">
+        <h2 id="account-title">Tu cuenta</h2>
+        <p class="text-muted">
+          Puedes llevarte una copia de todo lo que guardamos sobre ti, en formato JSON.
+        </p>
+        <button class="btn btn-quiet" disabled={account.busy} onclick={download}>
+          Descargar mis datos
+        </button>
+        <button
+          class="btn btn-quiet"
+          disabled={account.busy}
+          onclick={() => account.run(() => session.signOut())}
+        >
+          Cerrar sesión
+        </button>
+        <button class="btn btn-danger" onclick={() => (confirmingDelete = true)}>
+          Borrar mi cuenta
+        </button>
+        {#if account.error}<p class="text-danger" role="alert">{account.error}</p>{/if}
+      </section>
+    </div>
+  </div>
+
+  {#if confirmingDelete}
+    <ConfirmDialog
+      title="Borrar tu cuenta"
+      body="Se borrarán tu perfil, tus amistades y los grupos que has creado, también para el resto de miembros. No se puede deshacer."
+      confirmLabel="Borrar mi cuenta"
+      phrase={profile.username}
+      onconfirm={() => session.deleteAccount()}
+      onclose={() => (confirmingDelete = false)}
+    />
+  {/if}
+{/if}

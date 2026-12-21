@@ -1,0 +1,179 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/fredoka/wght.css';
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-danger: var(--danger);
+  --font-display: 'Fredoka Variable', ui-rounded, system-ui, sans-serif;
+  --font-sans: ui-rounded, 'Segoe UI Variable Text', system-ui, sans-serif;
+}
+
+/* Player colors: each section owns one, as in a box of wooden pieces. */
+:root {
+  --red: #d42a3a;
+  --blue: #2b5fe3;
+  --green: #187c43;
+  --yellow: #ffc22e;
+  --purple: #7a3fd1;
+  --gap: 1rem;
+  --control: 3rem;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --ground: #e6eeff;
+  --surface: #ffffff;
+  --ink: #1b1f4b;
+  --muted: #51578a;
+  --line: #bfccf2;
+  --danger: #b81d2d;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --ground: #171a3d;
+  --surface: #232858;
+  --ink: #f1f3ff;
+  --muted: #b8beea;
+  --line: #454c90;
+  --danger: #ff9aa4;
+}
+
+[data-theme='oled'] {
+  color-scheme: dark;
+  --ground: #000000;
+  --surface: #000000;
+  --ink: #f1f3ff;
+  --muted: #b0b6e2;
+  --line: #3b4180;
+  --danger: #ff9aa4;
+}
+
+[data-ui-mode='advanced'] {
+  --gap: 0.625rem;
+  --control: 2.5rem;
+}
+
+@layer base {
+  body {
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    line-height: 1.5;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+
+  h1 {
+    font-size: 2rem;
+  }
+
+  h2 {
+    font-size: 1.375rem;
+  }
+
+  h3 {
+    font-size: 1.125rem;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.6);
+  }
+}
+
+@layer components {
+  .panel {
+    background: var(--surface);
+    border: 2px solid var(--line);
+    border-radius: 1.5rem;
+    padding: calc(var(--gap) * 1.25);
+  }
+
+  /* Buttons sit on a thick edge, like a cardboard tile, and sink when pressed. */
+  .btn {
+    --face: var(--blue);
+    --label: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: var(--control);
+    padding-inline: 1.125rem;
+    border-radius: 0.875rem;
+    background: var(--face);
+    color: var(--label);
+    font-family: var(--font-display);
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 4px 0 color-mix(in srgb, var(--face), #000 35%);
+    transition: transform 120ms ease-out;
+  }
+
+  .btn:active:not(:disabled) {
+    transform: translateY(3px);
+  }
+
+  .btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .btn-quiet {
+    --face: var(--surface);
+    --label: var(--ink);
+    border: 2px solid var(--line);
+    box-shadow: 0 4px 0 var(--line);
+  }
+
+  .btn-danger {
+    --face: var(--red);
+  }
+
+  .field {
+    display: grid;
+    gap: 0.375rem;
+    font-weight: 600;
+  }
+
+  .input {
+    width: 100%;
+    min-height: var(--control);
+    padding-inline: 0.875rem;
+    border: 2px solid var(--line);
+    border-radius: 0.75rem;
+    background: var(--ground);
+    color: var(--ink);
+    font-weight: 400;
+  }
+
+  .hint {
+    color: var(--muted);
+    font-size: 0.875rem;
+    font-weight: 400;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
