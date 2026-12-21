@@ -2,7 +2,7 @@
 
 - **Fase actual:** 2 (motor recomendador explicable y su interfaz)
 - **Estado:** `READY_FOR_AUDIT` (2026-12-21). Migraciones 0001 a 0006 aplicadas en la base viva.
-- **BGG_TOKEN_STATUS:** `BGG_TOKEN_PENDING`. Solicitud no comercial "GameBox" enviada el 2026-12-21; estado en <https://boardgamegeek.com/applications>.
+- **BGG_TOKEN_STATUS:** `BGG_TOKEN_LOADED` (2026-12-22). Solicitud no comercial "GameBox" aprobada y token cargado en el Worker. Falta comprobar con una sesión real que BGG lo acepta.
 - **Rama:** `feat/phase-2-recommender`. No se mergea a `main` sin `PASS` de la auditoría.
 - **Fase 1:** cerrada. PR 2 mergeada el 2026-12-21 (`3fe178a`) por orden de quien dirige el proyecto; el repositorio no guarda un `PASS` escrito.
 - **Fase 0:** cerrada. PR 1 mergeada el 2026-12-21.
@@ -75,7 +75,7 @@ Las reglas de partidas están probadas, pero en la app todos los juegos figuran 
 
 ## Secretos del Worker
 
-`gamebox-proxy` está desplegado en Cloudflare desde el 2026-12-21, con los secretos de Supabase y sin los de los proveedores. Probado en vivo: `/health`, 200; origen ajeno, 403; `/api/*` sin token o con uno mal formado, caducado o con firma falsa, 401. Falta probarlo con una sesión real. Wrangler se autorizó solo con `account:read`, `user:read` y `workers_scripts:write`.
+`gamebox-proxy` está desplegado en Cloudflare desde el 2026-12-21, con los secretos de Supabase y, desde el 2026-12-22, el token de BGG. Probado en vivo: `/health`, 200; origen ajeno, 403; `/api/*` sin token o con uno mal formado, caducado o con firma falsa, 401. Falta probarlo con una sesión real. Wrangler se autorizó solo con `account:read`, `user:read` y `workers_scripts:write`.
 
 Cada proveedor sin clave responde `503 PROVIDER_NOT_CONFIGURED` y la app lo explica.
 
@@ -85,7 +85,7 @@ Cada proveedor sin clave responde `503 PROVIDER_NOT_CONFIGURED` y la app lo expl
 | `STEAM_API_KEY` | Pendiente |
 | `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | Pendientes |
 | `DEEPL_API_KEY` | Pendiente |
-| `BGG_BEARER_TOKEN` | `BGG_TOKEN_PENDING` |
+| `BGG_BEARER_TOKEN` | Cargado (2026-12-22), sin probar contra BGG |
 
 Al publicar la web hay que añadir su dominio a `ALLOWED_ORIGINS` y definir `VITE_PROXY_URL` al compilar. En local ya está en `.env.local`.
 
