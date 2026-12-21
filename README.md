@@ -1,5 +1,35 @@
 # GameBox
 
-Organizador local-first y 0 EUR de juegos de mesa, videojuegos y utilitarios.
+Local-first, zero-cost organizer for board games, video games and party utilities. Early stage: phase 0 covers accounts, friends, groups and the app shell. The interface is in Spanish.
 
-Board game data powered by [BoardGameGeek](https://boardgamegeek.com).
+## Structure
+
+| Path | Content |
+|---|---|
+| `packages/core` | Pure domain: types, Zod schemas and visibility rules |
+| `packages/ui-web` | Svelte 5 PWA |
+| `services/worker-proxy` | Cloudflare Worker for third-party APIs |
+| `supabase` | Postgres migrations and RLS tests |
+| `docs` | Contract, schema, audit checklist and phase status |
+
+## Development
+
+Requires Node 22 or later and pnpm 9 or later.
+
+```sh
+pnpm install
+cp packages/ui-web/.env.example packages/ui-web/.env.local  # then fill it in
+pnpm dev
+```
+
+| Command | Purpose |
+|---|---|
+| `pnpm typecheck` | Strict TypeScript and Svelte checks |
+| `pnpm lint` | ESLint, including module boundaries |
+| `pnpm test` | Unit tests, plus the migration and RLS checks on an embedded Postgres |
+| `pnpm build` | Production build |
+| `pnpm check:bundle` | Fails if the initial JavaScript exceeds 60 KB gzip |
+
+## Board game data
+
+Board game data will come from the [BoardGameGeek](https://boardgamegeek.com) XML API2 once access is granted. GameBox is not affiliated with BoardGameGeek.

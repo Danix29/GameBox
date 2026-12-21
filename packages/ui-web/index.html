@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="es" data-theme="light" data-ui-mode="simple">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Organiza tus juegos y decidid a qué jugar." />
+    <meta name="theme-color" content="#e6eeff" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <title>GameBox</title>
+    <!-- Render-blocking on purpose: sets the theme before the first paint. -->
+    <script src="/theme-init.js"></script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <noscript>GameBox necesita JavaScript para funcionar.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

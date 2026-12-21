@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import { buildCsp } from '../build/csp.ts';
+import { AUTH_STORAGE_KEY, mayHaveSession } from '../src/lib/auth-storage.ts';
+import { isNetworkError, toUserMessage, UserError } from '../src/lib/errors.ts';
+import { ACCOUNT, HOME, matchRoute, SECTIONS } from '../src/lib/routes.ts';
+
+describe('matchRoute', () => {
+  it('finds every section and the account page', () => {
+    for (const route of [...SECTIONS, ACCOUNT]) expect(matchRoute(`#${route.path}`)).toBe(route);
+  });
+  it('tolerates trailing slashes and queries', () => {
+    expect(matchRoute('#/grupos/?x=1').path).toBe('/grupos');
+  });
+  it.each(['', '#', '#/', '#/nope', '#contenido'])('sends %j home', (hash) => {
+    expect(matchRoute(hash)).toBe(HOME);
+  });
+  it('protects only pages that need an account', () => {
+    const paths = [...SECTIONS, ACCOUNT].filter((r) => r.requiresAccount).map((r) => r.path);
+    expect(paths).toEqual(['/grupos', '/perfil']);
+  });
+});
+
+describe('toUserMessage', () => {
+  it('prefers the RPC exception over the generic Postgres code', () => {
+    const message = toUserMessage({ message: 'invalid_invite_code', code: 'P0001' });
+    expect(message).toContain('Ningún grupo usa ese código');
+    expect(toUserMessage({ message: 'not_authenticated', code: '42501' })).toContain('caducado');
+  });
+  it('maps codes, network failures and user errors', () => {
+    expect(toUserMessage({ message: 'duplicate key', code: '23505' })).toContain('ocupado');
+    expect(toUserMessage(new TypeError('Failed to fetch'))).toContain('conexión');
+    expect(toUserMessage(new UserError('Tal cual'))).toBe('Tal cual');
+  });
+  it('never leaks unknown details', () => {
+    expect(toUserMessage(new Error('relation "x" does not exist'))).toMatch(/^Algo ha fallado/);
+    expect(toUserMessage(undefined)).toMatch(/^Algo ha fallado/);
+  });
+  it('recognizes only real network errors', () => {
+    expect(isNetworkError({ name: 'AuthRetryableFetchError', message: '' })).toBe(true);
+    expect(isNetworkError({ message: 'permission denied', code: '42501' })).toBe(false);
+  });
+});
+
+describe('mayHaveSession', () => {
+  const storage = (value: string | null) => ({
+    getItem: (key: string) => (key === AUTH_STORAGE_KEY ? value : null),
+  });
+  it('detects a stored session or an email callback', () => {
+    expect(mayHaveSession(storage('{}'), '')).toBe(true);
+    expect(mayHaveSession(storage(null), '?code=abc')).toBe(true);
+    expect(mayHaveSession(storage(null), '')).toBe(false);
+  });
+  it('survives blocked storage', () => {
+    const blocked = {
+      getItem: (): string | null => {
+        throw new Error('blocked');
+      },
+    };
+    expect(mayHaveSession(blocked, '')).toBe(false);
+  });
+});
+
+describe('buildCsp', () => {
+  it('allows only the app and its Supabase project', () => {
+    const csp = buildCsp('https://ref.supabase.co');
+    expect(csp).toContain("script-src 'self';");
+    expect(csp).toContain("connect-src 'self' https://ref.supabase.co wss://ref.supabase.co");
+  });
+  it('stays closed without configuration', () => {
+    expect(buildCsp(undefined)).toContain("connect-src 'self';");
+  });
+});

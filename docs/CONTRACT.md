@@ -1,0 +1,84 @@
+# CONTRACT: GameBox
+
+Fuente de verdad del producto y la arquitectura. Si el código y este documento discrepan, hay un bug en uno de los dos.
+
+## Producto
+
+Organizador multiplataforma, **0 EUR** y **local-first**, de juegos de mesa, videojuegos y utilitarios. Incluye recomendador ponderado, salas Tinder en tiempo real, historial/Elo/logros y una suite modular *lazy-loaded* de utilitarios y party games.
+
+| Cliente | Tecnología | Fase |
+|---|---|---|
+| Web, iOS, macOS | PWA | 0 |
+| Android APK | Capacitor 7 + plugin Kotlin AppScanner + OTA | 5 |
+| PC Agent | Tauri v2 (Hydra, ROMs, Playnite) | 5 |
+
+## Stack innegociable
+
+- **Monorepo `pnpm`** con TypeScript estricto (`strict`, `noUncheckedIndexedAccess: true`).
+- **`packages/core`**: dominio puro. TS + Zod + Vitest. Cero DOM, Svelte o Supabase.
+- **`packages/ui-web`**: Svelte 5 **solo Runes** (`$state`, `$derived`, `$effect`, `$props`), Vite, Tailwind CSS v4, Dexie.js, `vite-plugin-pwa`.
+- **`supabase/`**: Postgres + Auth + RLS + Realtime Broadcast/Presence.
+- **`services/worker-proxy`**: Cloudflare Workers TS. CORS y secretos de terceros desde la Fase 1.
+
+Prohibido: stores de Svelte 4, `export let`, `$:`, `on:evento`, `any`, `{@html}` y dependencias redundantes.
+
+## Dependencias entre capas
+
+```mermaid
+flowchart LR
+  UI[packages/ui-web] --> CORE[packages/core]
+  UI -->|JWT de usuario + RLS| DB[(Supabase)]
+  UI -->|Fase 1+| W[services/worker-proxy]
+  W -->|Bearer secreto| BGG[BGG XML API2]
+```
+
+- `core` no importa de ningún otro paquete.
+- Módulos de dominio en `packages/ui-web/src/modules/`: `catalog`, `tinder`, `stats`, `utilities` y `party`, más los transversales `account` y `social`. **Ningún módulo importa de otro**; lo compartido vive en `src/lib`. ESLint lo hace cumplir.
+- `stats` y `party` se crean cuando llegue su fase.
+
+## Seguridad (repositorio público)
+
+1. Cero secretos en el repo, su historial o el bundle cliente. La `anon key` es pública por diseño, pero solo vive en `.env.local` y GitHub Secrets.
+2. `SUPABASE_SERVICE_ROLE_KEY` no se usa en ningún sitio.
+3. RLS obligatorio en toda tabla. Los privilegios se conceden por columna y operación; nada se hereda por defecto.
+4. Privacidad granular `friends | group | private`. **`private` invalida cualquier acceso** de amigos y grupos.
+5. El usuario puede exportar todos sus datos en JSON y borrar su cuenta en cascada.
+6. Todo dato externo (RPC, `localStorage`, Dexie) se valida con Zod antes de usarse.
+7. El build inyecta una CSP con `script-src 'self'`.
+
+## BoardGameGeek
+
+- Uso exclusivo de la **XML API2**, no comercial, siempre a través de `worker-proxy` y con caché.
+- El Bearer token es un secreto del Worker. Nunca llega al cliente.
+- Los términos de BGG obligan a mostrar el logo **"Powered by BGG"** con enlace a `https://boardgamegeek.com` en cuanto la app use sus datos (Fase 1).
+- Las peticiones van a `boardgamegeek.com`, sin `www`.
+- Añadir anuncios, pagos o donaciones convierte el uso en comercial y exige otra licencia.
+
+## Rendimiento
+
+- JS inicial **<= 60 KB gzip**: entrada + imports estáticos + scripts bloqueantes de `index.html`. Lo comprueba `pnpm check:bundle`.
+- `supabase-js`, Zod y Dexie se cargan bajo demanda.
+- Recomendador (Fase 2): < 5 ms para 2.000 juegos, O(n).
+- Animaciones a 120 Hz solo con `transform` y `opacity`, respetando `prefers-reduced-motion`.
+
+## UX
+
+- Castellano (`es`) por defecto.
+- Diseño colorido y redondeado, familiar, para 12-50 años.
+- Temas `light`, `dark` y `oled` (`#000000` puro), aplicados antes del primer paint.
+- Densidad `simple` o `advanced`.
+- Filtro parental activable.
+
+## Fases
+
+| Fase | Alcance |
+|---|---|
+| 0 | Monorepo, auth, perfil, amigos, grupos, shell PWA, proxy esqueleto, CI |
+| 1 | Catálogo y sincronización BGG |
+| 2 | Recomendador ponderado |
+| 3 | Tinder en tiempo real |
+| 4 | Historial, Elo y logros |
+| 5 | Android y PC Agent |
+| 6 | Utilitarios y party games |
+
+Cada fase se cierra con un `PASS` de `docs/AUDIT_CHECKLIST.md` antes de mergear a `main`.
