@@ -736,7 +736,7 @@ describe('context', () => {
 describe('order', () => {
   it('breaks ties by plays, title and id, whatever the input order', () => {
     const candidates = [
-      makeCandidate({ id: uuid(4), title: 'Zeta', best_players: [3] }, { plays: played(1) }),
+      makeCandidate({ id: uuid(4), title: 'Abaco', best_players: [3] }, { plays: played(1) }),
       makeCandidate({ id: uuid(3), title: 'Beta' }),
       makeCandidate({ id: uuid(2), title: 'Álamo' }),
       makeCandidate({ id: uuid(1), title: 'Beta' }),
