@@ -48,7 +48,9 @@ La hizo el mismo agente que escribió el código; no sustituye a la de Antigravi
 
 ## Secretos del Worker
 
-El Worker no está desplegado. Cada proveedor sin clave responde `503 PROVIDER_NOT_CONFIGURED` y la app lo explica.
+`gamebox-proxy` está desplegado en Cloudflare desde el 2026-12-21, todavía sin secretos. Probado en vivo: `/health` responde 200, un origen ajeno recibe 403 y todo `/api/*` responde `503 AUTH_NOT_CONFIGURED`. Wrangler se autorizó solo con `account:read`, `user:read` y `workers_scripts:write`.
+
+Cada proveedor sin clave responde `503 PROVIDER_NOT_CONFIGURED` y la app lo explica.
 
 | Secreto | Estado |
 |---|---|
@@ -58,7 +60,7 @@ El Worker no está desplegado. Cada proveedor sin clave responde `503 PROVIDER_N
 | `DEEPL_API_KEY` | Pendiente |
 | `BGG_BEARER_TOKEN` | `BGG_TOKEN_PENDING` |
 
-Tras desplegar hay que añadir el dominio de la web a `ALLOWED_ORIGINS` y definir `VITE_PROXY_URL` al compilar.
+Al publicar la web hay que añadir su dominio a `ALLOWED_ORIGINS` y definir `VITE_PROXY_URL` al compilar. En local ya está en `.env.local`.
 
 ## Comandos verificados (2026-12-21, Windows 11)
 
