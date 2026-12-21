@@ -13,54 +13,12 @@ import {
   type Profile,
   type ProfileUpdate,
 } from '@gamebox/core';
-import { createClient, type Session } from '@supabase/supabase-js';
+import type { Session } from '@supabase/supabase-js';
 import { z } from 'zod';
-import { AUTH_STORAGE_KEY } from './auth-storage.ts';
-import { clearCache, networkFirst } from './cache.ts';
+import { clearLocalData, networkFirst, readSnapshot } from './cache.ts';
 import { UserError } from './errors.ts';
-
-// Zod compiles validators with `new Function`, which our CSP forbids.
-z.config({ jitless: true });
-
-const configSchema = z.object({
-  VITE_SUPABASE_URL: z.url(),
-  VITE_SUPABASE_ANON_KEY: z.string().min(1),
-});
-
-function connect() {
-  const config = configSchema.safeParse(import.meta.env);
-  if (!config.success) {
-    throw new UserError('Falta configurar Supabase. Copia .env.example a .env.local y complétalo.');
-  }
-  return createClient(config.data.VITE_SUPABASE_URL, config.data.VITE_SUPABASE_ANON_KEY, {
-    // PKCE returns ?code=, which does not clash with the hash router.
-    auth: { flowType: 'pkce', storageKey: AUTH_STORAGE_KEY },
-    // Built-in retries wait several seconds; offline we want the local copy right away.
-    db: { retry: false },
-  });
-}
-
-let client: ReturnType<typeof connect> | undefined;
-const supabase = () => (client ??= connect());
-
-interface Result {
-  data: unknown;
-  error: unknown;
-}
-
-async function unwrap(request: PromiseLike<Result>): Promise<unknown> {
-  const { data, error } = await request;
-  if (error) throw error;
-  return data;
-}
-
-const rpc = (name: string, args?: Record<string, unknown>) => unwrap(supabase().rpc(name, args));
-
-function check<T>(schema: z.ZodType<T>, value: unknown, message: string): T {
-  const result = schema.safeParse(value);
-  if (!result.success) throw new UserError(message);
-  return result.data;
-}
+import { deleteAllCovers } from './library-api.ts';
+import { check, rpc, supabase, unwrap } from './supabase.ts';
 
 const USERNAME_HELP = 'El usuario debe tener entre 3 y 24 letras minúsculas, números o guiones bajos.';
 const NAME_HELP = 'El nombre debe tener entre 1 y 40 caracteres.';
@@ -111,18 +69,22 @@ export async function signIn(email: string, password: string): Promise<void> {
 
 export async function signOut(): Promise<void> {
   const { error } = await supabase().auth.signOut({ scope: 'local' });
-  await clearCache();
+  await clearLocalData();
   if (error) throw error;
 }
 
+const myProfileSchema = z.array(profileSchema).length(1);
+
 export async function getMyProfile(): Promise<Profile> {
-  const rows = await networkFirst('profile', z.array(profileSchema).length(1), () =>
-    rpc('get_my_profile'),
-  );
+  const rows = await networkFirst('profile', myProfileSchema, () => rpc('get_my_profile'));
   const [profile] = rows;
   if (!profile) throw new UserError('Tu cuenta no tiene perfil. Vuelve a registrarte.');
   return profile;
 }
+
+/** Last known profile, to open the app at once and without connection. */
+export const getStoredProfile = async (): Promise<Profile | null> =>
+  (await readSnapshot('profile', myProfileSchema))?.[0] ?? null;
 
 export async function updateProfile(id: string, patch: ProfileUpdate): Promise<void> {
   await unwrap(supabase().from('profiles').update(profileUpdateSchema.parse(patch)).eq('id', id));
@@ -130,7 +92,9 @@ export async function updateProfile(id: string, patch: ProfileUpdate): Promise<v
 
 export const exportMyData = () => rpc('export_my_data');
 
-export async function deleteMyAccount(): Promise<void> {
+export async function deleteMyAccount(profileId: string): Promise<void> {
+  // Storage files do not cascade with the account, and afterwards nobody could remove them.
+  await deleteAllCovers(profileId);
   await rpc('delete_my_account');
   // The account no longer exists, so a server-side sign-out error is expected.
   await signOut().catch(() => undefined);

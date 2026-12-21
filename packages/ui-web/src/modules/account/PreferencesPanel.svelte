@@ -70,7 +70,7 @@
     />
     <span>
       <span class="font-semibold">Filtro parental</span>
-      <span class="hint block">Ocultará los juegos y contenidos para adultos cuando los haya.</span>
+      <span class="hint block">Oculta en este dispositivo los juegos para mayores de 16 años.</span>
     </span>
   </label>
 

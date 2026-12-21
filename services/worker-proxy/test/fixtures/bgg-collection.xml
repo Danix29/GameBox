@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<items totalitems="5" termsofuse="https://boardgamegeek.com/xmlapi/termsofuse" pubdate="Mon, 21 Dec 2026 19:00:00 +0000">
+  <item objecttype="thing" objectid="13" subtype="boardgame" collid="1001">
+    <name sortindex="1">CATAN</name>
+    <yearpublished>1995</yearpublished>
+    <image>https://cf.geekdo-images.com/a__original/img/x=/0x0/filters:format(jpeg)/pic2419375.jpg</image>
+    <thumbnail>https://cf.geekdo-images.com/a__small/img/y=/fit-in/200x150/filters:strip_icc()/pic2419375.jpg</thumbnail>
+    <stats minplayers="3" maxplayers="4" minplaytime="60" maxplaytime="120" playingtime="120" numowned="210000">
+      <rating value="7.5"><usersrated value="130000"/><average value="7.09"/></rating>
+    </stats>
+    <status own="1" prevowned="0" fortrade="0" want="0" wanttoplay="0" wanttobuy="0" wishlist="0" preordered="0" lastmodified="2025-01-01 10:00:00"/>
+    <numplays>12</numplays>
+  </item>
+  <item objecttype="thing" objectid="325" subtype="boardgameexpansion" collid="1002">
+    <name sortindex="1">CATAN: Seafarers &amp;ndash; 5-6</name>
+    <thumbnail>https://evil.example/tracker.jpg</thumbnail>
+    <stats minplayers="3" maxplayers="4" playingtime="120" numowned="60000"><rating value="N/A"/></stats>
+    <status own="1" wishlist="0" lastmodified="2025-01-01 10:00:00"/>
+    <numplays>0</numplays>
+  </item>
+  <item objecttype="thing" objectid="224517" subtype="boardgame" collid="1003">
+    <name sortindex="1">Brass: Birmingham</name>
+    <stats minplayers="2" maxplayers="4" playingtime="120" numowned="90000"><rating value="N/A"/></stats>
+    <status own="0" wishlist="1" wishlistpriority="3" lastmodified="2025-01-01 10:00:00"/>
+    <numplays>0</numplays>
+  </item>
+  <item objecttype="thing" objectid="181" subtype="boardgame" collid="1004">
+    <name sortindex="1">Risk</name>
+    <status own="0" prevowned="1" wishlist="0" lastmodified="2025-01-01 10:00:00"/>
+    <numplays>0</numplays>
+  </item>
+  <item objecttype="thing" objectid="999" collid="1005"><name sortindex="1"></name><status own="1"/></item>
+</items>

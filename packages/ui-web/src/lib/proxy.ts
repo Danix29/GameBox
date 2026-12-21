@@ -1,0 +1,106 @@
+import {
+  externalGamesSchema,
+  externalSyncResultSchema,
+  proxyErrorSchema,
+  translateResponseSchema,
+  type ExternalGame,
+  type ExternalSyncResult,
+  type ProxyErrorCode,
+} from '@gamebox/core';
+import type { z } from 'zod';
+import { UserError } from './errors.ts';
+import { supabase } from './supabase.ts';
+
+const PROVIDERS: Record<string, string> = {
+  bgg: 'BoardGameGeek',
+  steam: 'Steam',
+  igdb: 'IGDB',
+  deepl: 'DeepL',
+};
+const BUSY_ATTEMPTS = 3;
+const MAX_RETRY_SECONDS = 20;
+
+/** A refusal from the proxy. The code lets a screen react; the message is ready to show. */
+export class ProxyFailure extends UserError {
+  readonly code: ProxyErrorCode;
+  constructor(code: ProxyErrorCode, provider: string | undefined) {
+    super(describe(code, PROVIDERS[provider ?? ''] ?? 'El servicio'));
+    this.code = code;
+  }
+}
+
+function describe(code: ProxyErrorCode, provider: string): string {
+  switch (code) {
+    case 'PROVIDER_NOT_CONFIGURED':
+      return provider === 'BoardGameGeek'
+        ? 'BoardGameGeek todavía no ha aprobado nuestro acceso. Mientras tanto, descarga tu colección en CSV desde su web e impórtala aquí.'
+        : `La conexión con ${provider} todavía no está activada.`;
+    case 'PROVIDER_BUSY':
+      return `${provider} está preparando la respuesta. Prueba otra vez en un minuto.`;
+    case 'PROVIDER_QUOTA':
+      return `${provider} ha llegado a su límite gratuito de este mes.`;
+    case 'ACCOUNT_NOT_FOUND':
+      return `${provider} no conoce ese nombre de usuario.`;
+    case 'ACCOUNT_PRIVATE':
+      return 'Steam no muestra tus juegos. En Steam, abre Editar perfil, Privacidad, y pon «Detalles de los juegos» en Público.';
+    case 'RATE_LIMITED':
+      return 'Demasiadas peticiones seguidas. Espera un minuto.';
+    case 'UNAUTHORIZED':
+      return 'Tu sesión ha caducado. Vuelve a entrar.';
+    case 'INVALID_REQUEST':
+      return 'Revisa lo que has escrito.';
+    default:
+      return `${provider} no responde bien ahora mismo. Prueba más tarde.`;
+  }
+}
+
+const proxyUrl = () => URL.parse(String(import.meta.env['VITE_PROXY_URL'] ?? ''));
+export const hasProxy = () => proxyUrl() !== null;
+
+const wait = (seconds: number) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+
+async function call<T>(path: string, schema: z.ZodType<T>, init: RequestInit = {}): Promise<T> {
+  const base = proxyUrl();
+  if (!base) throw new UserError('Esta copia de GameBox no tiene conectados los servicios externos.');
+  const { data } = await supabase().auth.getSession();
+  if (!data.session) throw new ProxyFailure('UNAUTHORIZED', undefined);
+
+  for (let attempt = 1; ; attempt += 1) {
+    const response = await fetch(new URL(path, base), {
+      ...init,
+      headers: { ...init.headers, Authorization: `Bearer ${data.session.access_token}` },
+    });
+    const body: unknown = await response.json().catch(() => null);
+    if (response.ok) return schema.parse(body);
+
+    const failure = proxyErrorSchema.safeParse(body).data;
+    const retryAfter = Number(response.headers.get('Retry-After'));
+    if (failure?.code !== 'PROVIDER_BUSY' || attempt === BUSY_ATTEMPTS || retryAfter > MAX_RETRY_SECONDS) {
+      throw new ProxyFailure(failure?.code ?? 'PROVIDER_ERROR', failure?.provider);
+    }
+    await wait(retryAfter);
+  }
+}
+
+const query = (values: Record<string, string>) => new URLSearchParams(values).toString();
+
+export const getSteamLibrary = (steamId: string): Promise<ExternalSyncResult> =>
+  call(`/api/steam/owned?${query({ steamId })}`, externalSyncResultSchema);
+
+export const getBggCollection = (username: string): Promise<ExternalSyncResult> =>
+  call(`/api/bgg/collection?${query({ username })}`, externalSyncResultSchema);
+
+export const getBggGames = async (ids: readonly string[]): Promise<ExternalGame[]> =>
+  (await call(`/api/bgg/thing?${query({ ids: ids.join(',') })}`, externalGamesSchema)).games;
+
+export const searchIgdb = async (text: string): Promise<ExternalGame[]> =>
+  (await call(`/api/igdb/search?${query({ q: text })}`, externalGamesSchema)).games;
+
+export const translate = async (text: string): Promise<string> =>
+  (
+    await call('/api/translate', translateResponseSchema, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+    })
+  ).text;

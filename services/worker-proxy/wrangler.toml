@@ -6,3 +6,14 @@ compatibility_date = "2026-12-01"
 # `.dev.vars` locally, which Git ignores.
 [vars]
 ALLOWED_ORIGINS = "http://localhost:3000,http://localhost:4173"
+
+# Requests per minute and per key (address or person), counted by Cloudflare location.
+[[ratelimits]]
+name = "API_LIMITER"
+namespace_id = "1001"
+simple = { limit = 60, period = 60 }
+
+[[ratelimits]]
+name = "TRANSLATE_LIMITER"
+namespace_id = "1002"
+simple = { limit = 10, period = 60 }

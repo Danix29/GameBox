@@ -32,6 +32,7 @@
   const account = new Action();
   let saved = $state(false);
   let confirmingDelete = $state(false);
+  let pendingChanges = $state(0);
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
@@ -47,6 +48,13 @@
       username = session.profile?.username ?? username;
     });
   }
+
+  /** Signing out empties this device, so unsent changes need a second thought. */
+  const signOut = () =>
+    account.run(async () => {
+      pendingChanges = await session.countPendingChanges();
+      if (pendingChanges === 0) await session.signOut();
+    });
 
   const download = () =>
     account.run(async () => downloadJson('gamebox-mis-datos.json', await api.exportMyData()));
@@ -125,7 +133,7 @@
         <button
           class="btn btn-quiet"
           disabled={account.busy}
-          onclick={() => account.run(() => session.signOut())}
+          onclick={signOut}
         >
           Cerrar sesión
         </button>
@@ -137,10 +145,20 @@
     </div>
   </div>
 
+  {#if pendingChanges > 0}
+    <ConfirmDialog
+      title="Hay cambios sin guardar en tu cuenta"
+      body={`No hemos podido enviar ${pendingChanges === 1 ? '1 cambio' : `${pendingChanges} cambios`} de tu biblioteca. Si cierras sesión ahora se perderán. Conéctate y vuelve a intentarlo para conservarlos.`}
+      confirmLabel="Cerrar sesión y perderlos"
+      onconfirm={() => session.signOut()}
+      onclose={() => (pendingChanges = 0)}
+    />
+  {/if}
+
   {#if confirmingDelete}
     <ConfirmDialog
       title="Borrar tu cuenta"
-      body="Se borrarán tu perfil, tus amistades y los grupos que has creado, también para el resto de miembros. No se puede deshacer."
+      body="Se borrarán tu perfil, tu biblioteca, tus amistades y los grupos que has creado, también para el resto de miembros. No se puede deshacer."
       confirmLabel="Borrar mi cuenta"
       phrase={profile.username}
       onconfirm={() => session.deleteAccount()}

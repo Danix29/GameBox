@@ -1,12 +1,12 @@
 # GameBox
 
-Local-first, zero-cost organizer for board games, video games and party utilities. Early stage: phase 0 covers accounts, friends, groups and the app shell. The interface is in Spanish.
+Local-first, zero-cost organizer for board games, video games and party utilities. Early stage: accounts, friends, groups, and an offline-first game library with imports from Steam, BoardGameGeek, IGDB and CSV files. The interface is in Spanish.
 
 ## Structure
 
 | Path | Content |
 |---|---|
-| `packages/core` | Pure domain: types, Zod schemas and visibility rules |
+| `packages/core` | Pure domain: schemas, visibility, cross-play, library view and file importer |
 | `packages/ui-web` | Svelte 5 PWA |
 | `services/worker-proxy` | Cloudflare Worker for third-party APIs |
 | `supabase` | Postgres migrations and RLS tests |
@@ -21,6 +21,8 @@ pnpm install
 cp packages/ui-web/.env.example packages/ui-web/.env.local  # then fill it in
 pnpm dev
 ```
+
+The external providers are optional: set `VITE_PROXY_URL` and the Worker secrets listed in `services/worker-proxy/.env.example`.
 
 | Command | Purpose |
 |---|---|

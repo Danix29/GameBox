@@ -1,14 +1,23 @@
 import type { Plugin } from 'vite';
+import { COVER_ORIGINS } from './cover-hosts.ts';
 
-export function buildCsp(supabaseUrl: string | undefined): string {
+export interface CspSources {
+  supabaseUrl: string | undefined;
+  proxyUrl: string | undefined;
+}
+
+export function buildCsp({ supabaseUrl, proxyUrl }: CspSources): string {
   const connect = ["'self'"];
   const url = URL.parse(supabaseUrl ?? '');
   if (url) connect.push(url.origin, url.origin.replace(/^http/, 'ws'));
+  const proxy = URL.parse(proxyUrl ?? '');
+  if (proxy) connect.push(proxy.origin);
   return [
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data:",
+    // blob: shows covers kept on the device.
+    `img-src 'self' data: blob: ${COVER_ORIGINS.join(' ')}`,
     "font-src 'self'",
     `connect-src ${connect.join(' ')}`,
     "object-src 'none'",
@@ -18,14 +27,14 @@ export function buildCsp(supabaseUrl: string | undefined): string {
 }
 
 /** Only for builds: the dev server needs inline scripts for hot reload. */
-export function cspPlugin(supabaseUrl: string | undefined): Plugin {
+export function cspPlugin(sources: CspSources): Plugin {
   return {
     name: 'gamebox-csp',
     apply: 'build',
     transformIndexHtml: () => [
       {
         tag: 'meta',
-        attrs: { 'http-equiv': 'Content-Security-Policy', content: buildCsp(supabaseUrl) },
+        attrs: { 'http-equiv': 'Content-Security-Policy', content: buildCsp(sources) },
         injectTo: 'head-prepend',
       },
     ],

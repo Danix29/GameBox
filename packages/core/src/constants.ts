@@ -25,3 +25,86 @@ const includes = <T extends string>(options: readonly T[], value: unknown): valu
 
 export const isThemeMode = (value: unknown): value is ThemeMode => includes(THEME_MODES, value);
 export const isUiMode = (value: unknown): value is UiMode => includes(UI_MODES, value);
+
+export const GAME_KINDS = ['board', 'video', 'utility', 'party'] as const;
+export const PLATFORM_FAMILIES = ['pc', 'console', 'mobile', 'emulator', 'physical', 'other'] as const;
+export const PLATFORM_IDS = [
+  'physical_board',
+  'steam',
+  'epic',
+  'hydra',
+  'xbox',
+  'nintendo_switch',
+  'ps5',
+  'ps4',
+  'ps3',
+  'android',
+  'ios',
+  'emulator_switch',
+  'emulator_ps3',
+  'emulator_retro',
+  'builtin_party',
+  'other',
+] as const;
+export const LIBRARY_STATUSES = [
+  'installed',
+  'owned_digital',
+  'owned_physical',
+  'backlog',
+  'playing',
+  'completed',
+  'lent_out',
+  'wishlist',
+  'sold_lost',
+  'subscription',
+  'family_shared',
+  'unofficial_local',
+] as const;
+export const SUBSCRIPTION_SOURCES = [
+  'gamepass',
+  'psplus',
+  'switch_online',
+  'ea_play',
+  'steam_family',
+] as const;
+export const MULTIPLAYER_MODES = [
+  'single',
+  'local_couch',
+  'online_each_copy',
+  'online_remote_play',
+  'physical_one_copy',
+] as const;
+export const MOTIVATIONS = [
+  'risas_caos',
+  'estrategia_cerebro',
+  'cooperativo_equipo',
+  'historia_inmersion',
+  'cozy_relax',
+  'tension_competitiva',
+  'reflejos_accion',
+  'deduccion_faroleo',
+  'creatividad_dibujo',
+  'rapido_filler',
+] as const;
+export const TABLE_SPACES = ['none', 'small', 'medium', 'large'] as const;
+export const NOISE_LEVELS = ['quiet', 'talkative', 'loud'] as const;
+export const TEXT_DEPENDENCIES = ['none', 'low', 'medium', 'high'] as const;
+export const PEGI_RATINGS = [3, 7, 12, 16, 18] as const;
+export const EXTERNAL_ID_KEYS = ['bgg_id', 'igdb_id', 'steam_appid', 'android_pkg'] as const;
+
+export type GameKind = (typeof GAME_KINDS)[number];
+export type PlatformId = (typeof PLATFORM_IDS)[number];
+export type LibraryStatus = (typeof LIBRARY_STATUSES)[number];
+export type SubscriptionSource = (typeof SUBSCRIPTION_SOURCES)[number];
+export type MultiplayerMode = (typeof MULTIPLAYER_MODES)[number];
+export type Motivation = (typeof MOTIVATIONS)[number];
+export type ExternalIdKey = (typeof EXTERNAL_ID_KEYS)[number];
+export type PegiRating = (typeof PEGI_RATINGS)[number];
+
+/** Games rated from this age are hidden by the parental filter. */
+export const MATURE_AGE = 16;
+/** Rows per call to push_library_changes and upsert_canonical_games. */
+export const PUSH_BATCH_MAX = 500;
+export const UPSERT_BATCH_MAX = 200;
+export const TRANSLATE_TEXT_MAX = 4000;
+export const MANUAL_COVER_TARGET_BYTES = 60 * 1024;

@@ -1,6 +1,6 @@
 import type { Profile, ProfileUpdate } from '@gamebox/core';
 import { mayHaveSession } from './auth-storage.ts';
-import { toUserMessage } from './errors.ts';
+import { isNetworkError, toUserMessage } from './errors.ts';
 import type { PreferenceValues } from './preferences-storage.ts';
 import { preferences } from './preferences.svelte.ts';
 
@@ -8,6 +8,7 @@ type Status = 'loading' | 'signed-out' | 'signed-in' | 'error';
 
 /** Supabase, Zod and Dexie stay out of the initial bundle and load on first use. */
 const loadApi = () => import('./api.ts');
+const loadSync = () => import('./library-sync.svelte.ts');
 
 class Session {
   status = $state<Status>('loading');
@@ -18,6 +19,13 @@ class Session {
   async start(): Promise<void> {
     if (!mayHaveSession(localStorage, location.search)) {
       this.status = 'signed-out';
+      return;
+    }
+    // The last known profile opens the library at once, even without connection.
+    const stored = await loadApi().then((api) => api.getStoredProfile(), () => null);
+    if (stored && this.status === 'loading') await this.#open(stored);
+    if (!navigator.onLine && stored) {
+      addEventListener('online', () => void this.refresh(), { once: true });
       return;
     }
     await this.refresh();
@@ -38,20 +46,25 @@ class Session {
         this.#reset();
         return;
       }
-      const profile = await api.getMyProfile();
-      this.profile = profile;
-      this.status = 'signed-in';
-      this.error = '';
-      preferences.update({
-        theme: profile.theme,
-        uiMode: profile.ui_mode,
-        parentalFilter: profile.parental_filter_default,
-      });
+      await this.#open(await api.getMyProfile());
     } catch (error) {
+      if (this.status === 'signed-in' && isNetworkError(error)) return;
       console.error(error);
       this.error = toUserMessage(error);
       this.status = 'error';
     }
+  }
+
+  async #open(profile: Profile): Promise<void> {
+    await (await loadSync()).librarySync.start(profile.id);
+    this.profile = profile;
+    this.status = 'signed-in';
+    this.error = '';
+    preferences.update({
+      theme: profile.theme,
+      uiMode: profile.ui_mode,
+      parentalFilter: profile.parental_filter_default,
+    });
   }
 
   /** Applies at once on this device, then stores the choice in the account if there is one. */
@@ -74,19 +87,30 @@ class Session {
     this.profile = await api.getMyProfile();
   }
 
+  /** Changes that exist only on this device and would be lost by signing out. */
+  async countPendingChanges(): Promise<number> {
+    const sync = await loadSync();
+    await sync.librarySync.request();
+    return sync.countPendingChanges();
+  }
+
   async signOut(): Promise<void> {
+    (await loadSync()).librarySync.stop();
     const api = await loadApi();
     await api.signOut();
     this.#reset();
   }
 
   async deleteAccount(): Promise<void> {
+    if (!this.profile) return;
+    const { id } = this.profile;
     const api = await loadApi();
-    await api.deleteMyAccount();
+    await api.deleteMyAccount(id);
     this.#reset();
   }
 
   #reset(): void {
+    void loadSync().then(({ librarySync }) => librarySync.stop());
     this.profile = null;
     this.error = '';
     this.status = 'signed-out';
