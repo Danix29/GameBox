@@ -1,0 +1,152 @@
+import { describe, expect, it } from 'vitest';
+import {
+  arePlatformsCompatible,
+  buildLibraryEntries,
+  findSharedCrossplayGroup,
+  inferMotivationsFromTags,
+  isMature,
+  normalizeTitle,
+  resolveEffectiveGameSpecs,
+  type LibraryFilters,
+} from '../src/index.ts';
+import { makeGame, makeItem, uuid } from './fixtures.ts';
+
+describe('normalizeTitle', () => {
+  // The first three are asserted against the database in 0002_phase1_rls_verify.sql.
+  it.each([
+    ['  Pokémon™: Édition—Spéciale! ', 'pokemon edition speciale'],
+    ['カタン', 'カタン'],
+    ['!!!', '!!!'],
+    ['Ａzul ② Ñu', 'azul 2 nu'],
+  ])('%s', (raw, expected) => {
+    expect(normalizeTitle(raw)).toBe(expected);
+  });
+});
+
+describe('resolveEffectiveGameSpecs', () => {
+  const base = { min_players: 3, max_players: 4, duration_min: 60, weight: 2.3 };
+  const expansion = { ...base, standalone_playable: false };
+
+  it('keeps the base without expansions and does not mutate it', () => {
+    const specs = resolveEffectiveGameSpecs(base, []);
+    expect(specs).toEqual(base);
+    expect(specs).not.toBe(base);
+  });
+  it('widens players and takes the longest and heaviest', () => {
+    expect(
+      resolveEffectiveGameSpecs(base, [
+        { ...expansion, min_players: 1, max_players: 6, duration_min: 90, weight: 2 },
+        { ...expansion, min_players: 2, max_players: 5, duration_min: 45, weight: 3.1 },
+      ]),
+    ).toEqual({ min_players: 1, max_players: 6, duration_min: 90, weight: 3.1 });
+  });
+  it('ignores expansions that are games of their own', () => {
+    expect(resolveEffectiveGameSpecs(base, [{ ...expansion, max_players: 9, standalone_playable: true }])).toEqual(base);
+  });
+  it('treats unknown values as unknown on either side', () => {
+    const unknown = { min_players: null, max_players: null, duration_min: null, weight: null };
+    expect(resolveEffectiveGameSpecs(base, [{ ...unknown, standalone_playable: false }])).toEqual(base);
+    expect(resolveEffectiveGameSpecs(unknown, [expansion])).toEqual(base);
+    expect(resolveEffectiveGameSpecs(unknown, [])).toEqual(unknown);
+  });
+});
+
+describe('cross-play', () => {
+  const matrix = [
+    { platform_id: 'steam', platform_group_id: 1 },
+    { platform_id: 'xbox', platform_group_id: 1 },
+    { platform_id: 'epic', platform_group_id: 1 },
+    { platform_id: 'ps5', platform_group_id: 2 },
+    { platform_id: 'ps4', platform_group_id: 2 },
+  ];
+
+  it('is reflexive, symmetric and needs a shared group', () => {
+    expect(arePlatformsCompatible([], 'ios', 'ios')).toBe(true);
+    expect(arePlatformsCompatible([], 'ios', 'android')).toBe(false);
+    expect(arePlatformsCompatible(matrix, 'steam', 'xbox')).toBe(true);
+    expect(arePlatformsCompatible(matrix, 'xbox', 'steam')).toBe(true);
+    expect(arePlatformsCompatible(matrix, 'steam', 'ps5')).toBe(false);
+    expect(arePlatformsCompatible(matrix, 'steam', 'ios')).toBe(false);
+  });
+  it('finds the group in which everybody owns something', () => {
+    expect(findSharedCrossplayGroup(matrix, [['steam', 'ps5'], new Set(['xbox']), ['ios', 'epic']]))
+      .toEqual({ groupId: 1, platforms: ['steam', 'xbox', 'epic'] });
+    expect(findSharedCrossplayGroup(matrix, [['steam'], ['ps5']])).toBeNull();
+  });
+  it('accepts everyone on the same unlisted platform', () => {
+    expect(findSharedCrossplayGroup(matrix, [['ios'], ['ios']])).toEqual({ groupId: null, platforms: ['ios'] });
+    expect(findSharedCrossplayGroup([], [['ios'], ['android']])).toBeNull();
+  });
+  it('does not count one player twice and prefers the most owned group', () => {
+    expect(findSharedCrossplayGroup(matrix, [['steam', 'xbox'], ['ps5']])).toBeNull();
+    expect(findSharedCrossplayGroup(matrix, [['ps5', 'steam'], ['ps4', 'xbox', 'epic', 'epic']]))
+      .toEqual({ groupId: 1, platforms: ['steam', 'xbox', 'epic'] });
+  });
+  it('has no answer without players or for a player without platforms', () => {
+    expect(findSharedCrossplayGroup(matrix, [])).toBeNull();
+    expect(findSharedCrossplayGroup(matrix, [['steam'], []])).toBeNull();
+  });
+});
+
+describe('inferMotivationsFromTags', () => {
+  it('maps BGG and IGDB names', () => {
+    expect(inferMotivationsFromTags(['Party Game', 'Bluffing', 'Economic', 'Cooperative Game']))
+      .toEqual(['risas_caos', 'estrategia_cerebro', 'cooperativo_equipo', 'deduccion_faroleo']);
+    expect(inferMotivationsFromTags(["Hack and slash/Beat 'em up", 'Role-playing (RPG)', 'Real Time Strategy (RTS)']))
+      .toEqual(['estrategia_cerebro', 'historia_inmersion', 'reflejos_accion']);
+  });
+  it('is deterministic, without duplicates, and ignores unknown tags', () => {
+    expect(inferMotivationsFromTags(['Filler', 'party', 'Party Game', 'Trains', ''])).toEqual(['risas_caos', 'rapido_filler']);
+    expect(inferMotivationsFromTags(['Party Game', 'Filler'])).toEqual(inferMotivationsFromTags(['Filler', 'Party Game']));
+    expect(inferMotivationsFromTags([])).toEqual([]);
+  });
+});
+
+describe('buildLibraryEntries', () => {
+  const all: LibraryFilters = { text: '', kind: null, platformId: null, status: null, subscription: null, hideMature: false };
+  const catan = makeGame();
+  const seafarers = makeGame({
+    id: uuid(2), title: 'Catan: Navegantes', parent_game_id: catan.id, standalone_playable: false, max_players: 6,
+  });
+  const modpack = makeGame({ id: uuid(3), title: 'Ándara', kind: 'video', parent_game_id: catan.id });
+  const doom = makeGame({ id: uuid(4), title: 'Doom', kind: 'video', pegi_rating: 18 });
+  const games = new Map([catan, seafarers, modpack, doom].map((game) => [game.id, game]));
+  const own = (n: number, game: { id: string }, changes = {}) => makeItem({ id: uuid(100 + n), game_id: game.id, ...changes });
+  const items = [
+    own(1, doom, { platform_id: 'steam', status: 'playing', subscription_source: 'gamepass' }),
+    own(2, seafarers),
+    own(3, catan),
+    own(4, modpack, { platform_id: 'steam', status: 'installed' }),
+  ];
+  const titles = (changes: Partial<LibraryFilters>, from = items) =>
+    buildLibraryEntries(from, games, { ...all, ...changes }).map((entry) => entry.game.title);
+
+  it('folds expansions into the base game and sorts by title', () => {
+    const entries = buildLibraryEntries(items, games, all);
+    expect(entries.map((entry) => entry.game.title)).toEqual(['Ándara', 'Catan', 'Doom']);
+    expect(entries[1]?.expansions.map(({ game }) => game.title)).toEqual(['Catan: Navegantes']);
+    expect(entries[1]?.specs.max_players).toBe(6);
+  });
+  it('shows an expansion on its own when the base game is missing', () => {
+    expect(titles({}, [own(2, seafarers)])).toEqual(['Catan: Navegantes']);
+  });
+  it('groups several expansions', () => {
+    const [entry] = buildLibraryEntries([own(3, catan), own(2, seafarers), own(5, seafarers)], games, all);
+    expect(entry?.expansions).toHaveLength(2);
+  });
+  it('filters, also through the expansions', () => {
+    expect(titles({ text: 'NAVEG catan' })).toEqual(['Catan']);
+    expect(titles({ text: 'andara' })).toEqual(['Ándara']);
+    expect(titles({ text: 'nada' })).toEqual([]);
+    expect(titles({ kind: 'board' })).toEqual(['Catan']);
+    expect(titles({ platformId: 'steam' })).toEqual(['Ándara', 'Doom']);
+    expect(titles({ status: 'installed' })).toEqual(['Ándara']);
+    expect(titles({ subscription: 'gamepass' })).toEqual(['Doom']);
+  });
+  it('hides mature games, deleted items and items without a game', () => {
+    expect(titles({ hideMature: true })).toEqual(['Ándara', 'Catan']);
+    expect(titles({}, [own(1, catan, { deleted_at: '2026-12-21T19:00:00Z' }), own(2, { id: uuid(77) })])).toEqual([]);
+    expect(isMature({ pegi_rating: null, min_age: 16 })).toBe(true);
+    expect(isMature({ pegi_rating: 12, min_age: null })).toBe(false);
+  });
+});
