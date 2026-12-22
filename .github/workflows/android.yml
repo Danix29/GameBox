@@ -46,7 +46,7 @@ jobs:
       - name: Count the tests
         run: |
           cat apps/android/android/app/build/test-results/testDebugUnitTest/*.xml |
-            grep -o '<testsuite [^>]*' | grep -oE '(name|tests|failures|errors)="[^"]*"' | paste -sd ' \n'
+            grep -o '<testsuite [^>]*' | grep -oE ' (name|tests|failures|errors)="[^"]*"' | paste -d '' - - - -
       - name: Check that no library adds permissions
         run: bash apps/android/check-permissions.sh apps/android/android/app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v7
