@@ -240,7 +240,19 @@ wrangler secret put IGDB_CLIENT_SECRET
 wrangler secret put DEEPL_API_KEY
 ```
 
-Añade la URL del Worker en `packages/ui-web/.env.local` como `VITE_PROXY_URL` y el dominio de tu PWA en `ALLOWED_ORIGINS` dentro de `services/worker-proxy/wrangler.toml`. Cada proveedor sin clave responde `503 PROVIDER_NOT_CONFIGURED` y la app lo explica claramente.
+Añade la URL del Worker en `packages/ui-web/.env.local` como `VITE_PROXY_URL` y el origen de tu PWA (por ejemplo `https://usuario.github.io`, sin carpeta) en `ALLOWED_ORIGINS` dentro de `services/worker-proxy/wrangler.toml`. Cada proveedor sin clave responde `503 PROVIDER_NOT_CONFIGURED` y la app lo explica claramente.
+
+</details>
+
+<details>
+<summary><b>🌍 Publicar la PWA en GitHub Pages (gratis)</b></summary>
+<br />
+
+`deploy-pwa.yml` la publica en `https://USUARIO.github.io/REPOSITORIO/` con cada cambio en `main`.
+
+1. **Settings → Pages → Source: GitHub Actions**.
+2. Guarda los secretos `SUPABASE_URL` y `SUPABASE_ANON_KEY` con `gh secret set`. `PROXY_URL` (la dirección del Worker) es opcional.
+3. En Supabase, **Authentication → URL Configuration**, pon como Site URL la dirección completa de la PWA, con la carpeta y la barra final.
 
 </details>
 
@@ -252,8 +264,9 @@ Sin esto, los avisos siguen llegando dentro de la app. Requiere la [CLI de Supab
 
 1. Genera un par de claves VAPID: `npx web-push generate-vapid-keys`.
 2. En Supabase, **Edge Functions → Secrets**, guarda `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` y, si quieres, `VAPID_SUBJECT` (`mailto:` o `https://`). La clave de servicio ya la pone Supabase: no la copies.
-3. Despliega la función: `supabase functions deploy push-dispatch`.
-4. Pon **solo la clave pública** en `packages/ui-web/.env.local` como `VITE_VAPID_PUBLIC_KEY` y vuelve a compilar.
+3. En el mismo sitio, guarda `ALLOWED_ORIGINS`. El valor está en `supabase/functions/push-dispatch/.env.example`.
+4. Despliega la función: `supabase functions deploy push-dispatch`.
+5. Pon **solo la clave pública** en `packages/ui-web/.env.local` como `VITE_VAPID_PUBLIC_KEY` y vuelve a compilar.
 
 Cada persona lo activa después en **Perfil → Notificaciones Push**. En iPhone hay que añadir antes la app a la pantalla de inicio.
 

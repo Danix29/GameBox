@@ -46,18 +46,20 @@ export default defineConfig(({ mode }) => {
           description: 'Organiza tus juegos y decidid a qué jugar.',
           lang: 'es',
           display: 'standalone',
-          start_url: '/',
+          // Relative to the manifest: the web may live in a folder, as in GitHub Pages.
+          start_url: './',
+          scope: './',
           background_color: '#e6eeff',
           theme_color: '#e6eeff',
           icons: [
-            { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
-            { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
-            { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+            { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+            { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+            { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
           ],
         },
         workbox: {
           // Web Push: the generated worker knows nothing about it.
-          importScripts: ['/push-sw.js'],
+          importScripts: ['push-sw.js'],
           globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
           globIgnores: ['**/*hebrew*', `${NATIVE_FOLDER}/**`],
           runtimeCaching: [

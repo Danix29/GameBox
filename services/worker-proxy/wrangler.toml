@@ -5,8 +5,8 @@ compatibility_date = "2026-12-01"
 # Public configuration only. Secrets go through `wrangler secret put`, or
 # `.dev.vars` locally, which Git ignores.
 [vars]
-# The last two are the pages of the Android and Windows apps.
-ALLOWED_ORIGINS = "http://localhost:3000,http://localhost:4173,https://localhost,https://tauri.localhost"
+# In order: local development, the Android and Windows apps, and the public web.
+ALLOWED_ORIGINS = "http://localhost:3000,http://localhost:4173,https://localhost,https://tauri.localhost,https://danix29.github.io"
 
 # Requests per minute and per key (address or person), counted by Cloudflare location.
 [[ratelimits]]

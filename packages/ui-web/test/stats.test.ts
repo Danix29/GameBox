@@ -237,15 +237,17 @@ describe('web push', () => {
     expect([...decodeKey('-_8')]).toEqual([251, 255]);
   });
 
+  /** As in GitHub Pages: the web does not live at the root of the domain. */
+  const SCOPE = 'https://web.test/GameBox/';
   function loadWorker(windows: object[] = []) {
     const listeners: Record<string, (event: object) => void> = {};
-    const showNotification = vi.fn<(title: string, options: { body: string; data: { hash: string } }) => Promise<void>>(() =>
+    const showNotification = vi.fn<(title: string, options: { body: string; icon: string; data: { hash: string } }) => Promise<void>>(() =>
       Promise.resolve(),
     );
     const openWindow = vi.fn<(url: string) => Promise<void>>(() => Promise.resolve());
     const self = {
       addEventListener: (name: string, listener: (event: object) => void) => (listeners[name] = listener),
-      registration: { showNotification },
+      registration: { showNotification, scope: SCOPE },
       clients: { matchAll: () => Promise.resolve(windows), openWindow },
     };
     runInNewContext(readFileSync(new URL('../public/push-sw.js', import.meta.url), 'utf8'), { self });
@@ -269,6 +271,7 @@ describe('web push', () => {
     await fire('push', { data: { json: () => { throw new SyntaxError('no'); } } });
     await fire('push', { data: null });
     expect(showNotification.mock.calls.map(([title]) => title)).toEqual(['GameBox', 'GameBox']);
+    expect(showNotification.mock.calls[0]?.[1].icon).toBe(`${SCOPE}icon-192.png`);
   });
   it('reuses the window that is already open', async () => {
     const navigate = vi.fn(() => Promise.resolve());
@@ -276,10 +279,10 @@ describe('web push', () => {
     const notification = { close: vi.fn(), data: { hash: '#/grupos' } };
     const open = loadWorker([client]);
     await open.fire('notificationclick', { notification });
-    expect(navigate).toHaveBeenCalledWith('/#/grupos');
+    expect(navigate).toHaveBeenCalledWith(`${SCOPE}#/grupos`);
     expect(open.openWindow).not.toHaveBeenCalled();
     const closed = loadWorker();
     await closed.fire('notificationclick', { notification });
-    expect(closed.openWindow).toHaveBeenCalledWith('/#/grupos');
+    expect(closed.openWindow).toHaveBeenCalledWith(`${SCOPE}#/grupos`);
   });
 });

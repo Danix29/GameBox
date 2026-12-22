@@ -28,7 +28,7 @@
     event.waitUntil(
       self.registration.showNotification(String(title || 'GameBox'), {
         body: String(body || 'Tienes avisos nuevos.'),
-        icon: '/icon-192.png',
+        icon: `${self.registration.scope}icon-192.png`,
         lang: 'es',
         tag: id,
         data: { hash: noticeHash(kind, payload) },
@@ -38,7 +38,7 @@
 
   self.addEventListener('notificationclick', (event) => {
     event.notification.close();
-    const url = `/${event.notification.data?.hash ?? ''}`;
+    const url = `${self.registration.scope}${event.notification.data?.hash ?? ''}`;
     event.waitUntil(
       self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
         const [open] = windows;

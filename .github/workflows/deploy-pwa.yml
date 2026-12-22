@@ -1,0 +1,71 @@
+name: Deploy PWA
+
+# The public web, in GitHub Pages: https://danix29.github.io/GameBox/
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'scripts/check-bundle.mjs'
+      - '.github/workflows/deploy-pwa.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build for the folder of the repository
+        env:
+          BASE: /${{ github.event.repository.name }}/
+          # Public by design: they end up in the page. As secrets, they stay out of the logs.
+          VITE_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          VITE_PROXY_URL: ${{ secrets.PROXY_URL }}
+          VITE_VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          : "${VITE_SUPABASE_URL:?missing secret SUPABASE_URL}" "${VITE_SUPABASE_ANON_KEY:?missing secret SUPABASE_ANON_KEY}"
+          if [ -z "$VITE_PROXY_URL" ]; then
+            echo '::warning::Without the secret PROXY_URL, the web cannot import from BGG, Steam and IGDB nor translate.'
+          fi
+          pnpm --filter @gamebox/ui-web build --base="$BASE"
+      - run: pnpm check:bundle
+      # Leaves out hidden folders, like the manifest of Vite.
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: packages/ui-web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Only this job can publish, and it runs no code of the repository.
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

@@ -1,9 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { PUSH_CATEGORY_OF } from '../../packages/core/src/index.ts';
 import { CATEGORY_OF, wantsNotice, type PendingNotice, type PushDevice } from '../functions/push-dispatch/dispatch.ts';
 import { fromBase64Url, toBase64Url, utf8, type Bytes } from '../functions/push-dispatch/encoding.ts';
 import type { DispatchEnv } from '../functions/push-dispatch/env.ts';
 import { handleRequest } from '../functions/push-dispatch/handler.ts';
+import { parseAllowedOrigins } from '../functions/push-dispatch/origins.ts';
 import { read } from './database.ts';
 import { buildPushRequest, encryptPayload, isPushEndpoint, signVapidHeader, type VapidKeys } from '../functions/push-dispatch/web-push.ts';
 
@@ -299,6 +301,16 @@ describe('handleRequest', () => {
     const scheduled = await run();
     expect([scheduled.status, scheduled.headers.get('Access-Control-Allow-Origin')]).toEqual([200, null]);
     expect((await run({ method: 'GET' })).status).toBe(405);
+  });
+
+  it('expects the public web and the native apps, like the Worker', () => {
+    const originsIn = (path: string) =>
+      parseAllowedOrigins(/^ALLOWED_ORIGINS ?= ?"?([^"\r\n]*)/m.exec(readFileSync(new URL(path, import.meta.url), 'utf8'))?.[1]);
+    const published = ['https://danix29.github.io', 'https://localhost', 'https://tauri.localhost'];
+    expect([...originsIn('../functions/push-dispatch/.env.example')]).toEqual(published);
+    expect([...originsIn('../../services/worker-proxy/wrangler.toml')].sort()).toEqual(
+      [...published, 'http://localhost:3000', 'http://localhost:4173'].sort(),
+    );
   });
 
   it.each<[string, string, string | undefined]>([

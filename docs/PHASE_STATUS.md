@@ -1,19 +1,47 @@
 # PHASE STATUS
 
-- **Fase actual:** 6 (utilitarios de mesa, party games y quedadas). Es la última del producto.
-- **Estado:** `READY_FOR_AUDIT` (2026-12-22). Migraciones 0001 a 0010 aplicadas en la base viva.
+- **Estado:** Fases 0 a 6 `COMPLETED` (2026-12-22). Migraciones 0001 a 0010 aplicadas en la base viva.
+- **Versión:** `1.0.0` (`versionCode` 10000).
+- **RELEASE_STATUS:** `NOT_PUBLISHED`. Faltan los secretos de firma de Android y la etiqueta `v1.0.0`: ver `NATIVE_RELEASES.md`.
+- **PWA_STATUS:** `NOT_DEPLOYED`. El workflow está listo; faltan los pasos de «Publicar la PWA».
 - **BGG_TOKEN_STATUS:** `BGG_TOKEN_LOADED` (2026-12-22). Falta comprobar con una sesión real que BGG lo acepta.
 - **WEB_PUSH_STATUS:** `NOT_DEPLOYED`. Hasta entonces los avisos llegan dentro de la app.
-- **RELEASE_STATUS:** `NOT_PUBLISHED`. Falta la clave de firma de Android: ver `NATIVE_RELEASES.md`. La versión pasa a `0.6.0`.
-- **Rama:** `feat/phase-6-utilities-party-hangouts` (PR 9). No se mergea a `main` sin `PASS` de la auditoría.
-- **Fase 5:** cerrada. PR 8 mergeada con squash (`aa0b2a9`) y `gamebox-proxy` redesplegado. Sus cuatro hallazgos están corregidos en esta rama.
-- **Fases 0 a 4:** cerradas (PR 1 a 7).
 
-## Alcance permitido
+| Fase | Contenido | Estado | PR |
+|---|---|---|---|
+| 0 | Fundación | `COMPLETED` | 1 |
+| 1 | Catálogo y sincronización | `COMPLETED` | 2 |
+| 2 | Recomendador y activación de BGG | `COMPLETED` | 3 y 4 |
+| 3 | Salas Tinder | `COMPLETED` | 6 |
+| 4 | Historial, Elo y logros | `COMPLETED` | 7 |
+| 5 | Apps de Android y Windows | `COMPLETED` | 8 (`aa0b2a9`) |
+| 6 | Utilitarios, party games y quedadas | `COMPLETED`, con `PASS` de la auditoría | 9 (`ae92e7c`) |
 
-Fase 6: utilitarios, party games (un móvil o varios), su entrada en el recomendador y Tinder, y herramientas de quedada.
+## Preparación de la 1.0.0
 
-## Hallazgos de la Fase 5 corregidos
+Rama `chore/release-1.0.0`. No añade funciones ni toca la base.
+
+- **L2 de la auditoría de la Fase 6:** si falta la lista de plugins, o está rota, Android ya no se cierra al abrir. Lo anota y arranca solo con `GuardedUpdaterPlugin`, así que todavía puede recibir la versión que lo arregle (`PluginListTest.kt`).
+- **La web funciona dentro de una carpeta.** `sw.js`, el manifiesto, los avisos y el correo de confirmación daban por hecho que estaba en la raíz del dominio.
+- **`deploy-pwa.yml`** publica en GitHub Pages con cada cambio en `main`. Solo el trabajo que publica tiene permiso para hacerlo, y no ejecuta código del repo.
+- **Orígenes:** `https://danix29.github.io` está en la lista del Worker y en el ejemplo de `push-dispatch`.
+
+### Publicar la PWA
+
+1. En GitHub, **Settings > Pages > Source: GitHub Actions**.
+2. Secreto `PROXY_URL` en GitHub con la dirección del Worker. Es el mismo que usa `release.yml`. Sin él, la web funciona sin importaciones ni traducción.
+3. Volver a desplegar `gamebox-proxy` para que acepte el origen nuevo.
+4. En Supabase, **Authentication > URL Configuration**: Site URL `https://danix29.github.io/GameBox/`.
+5. En Supabase, un SMTP propio o desactivar «Confirm email»: el de serie solo escribe a la organización, y nadie más podría crear su cuenta.
+
+Comprobado en Chromium con un servidor local que solo sirve `/GameBox/`: se puede instalar, abre nueve pantallas sin conexión y no da errores ni 404. Sin probar en Safari de iPhone y Mac.
+
+**Lo que conviene saber:**
+- **La dirección del Worker se ve en la web publicada y en las apps.** No está en el repositorio, pero el navegador la necesita. El Worker se protege con la sesión, el origen y los límites de uso, no por ser secreta.
+- **Todas las webs de `danix29.github.io` comparten almacenamiento.** Otra página publicada en esa cuenta podría leer la sesión de GameBox: no hay que publicar ahí código ajeno. Un dominio propio lo evita.
+- **GitHub Pages no permite cabeceras propias.** La CSP va en la página, y `frame-ancestors` no funciona desde ahí.
+
+## Hallazgos de la Fase 5 corregidos en la Fase 6
 
 | Hallazgo | Corrección | Test |
 |---|---|---|
@@ -43,7 +71,7 @@ En este ordenador no hay JDK 21, Rust ni MSVC: Kotlin y Rust se compilan en GitH
 | Parte | Local | CI |
 |---|---|---|
 | Lógica pura, interfaz, base de datos y servicios | Sí | `verify` |
-| Kotlin: 25 tests, Lint, APK y permisos | | `android-verify` |
+| Kotlin: 28 tests, Lint, APK y permisos | | `android-verify` |
 | Rust: `fmt`, `clippy -D warnings` y tests (54 en Linux, 51 en Windows) | | `desktop-verify` |
 
 ## Rendimiento del motor
@@ -110,7 +138,7 @@ Desde la Fase 4 estas reglas usan el historial real: el recomendador lo lee del 
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (opcional) | Secretos de Edge Functions en Supabase | Pendientes |
 | `PUSH_DISPATCH_SECRET` (32 caracteres o más) | Igual. Solo si se programa un envío periódico | Pendiente |
 | `VITE_VAPID_PUBLIC_KEY` | `.env.local` y el build. Es pública | Pendiente |
-| `ALLOWED_ORIGINS` (direcciones de la web, `https://localhost` y `https://tauri.localhost`, separadas por comas) | Igual | Pendiente |
+| `ALLOWED_ORIGINS`: el valor está en `supabase/functions/push-dispatch/.env.example` | Secretos de Edge Functions en Supabase | Pendiente |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Los inyecta Supabase | No hay que hacer nada |
 
 Sin las claves, la función responde `VAPID_NOT_CONFIGURED` y el panel de Perfil lo explica. Sin envío periódico, los avisos salen cuando alguien usa la app, incluidos los recordatorios de devolución.
@@ -131,7 +159,7 @@ Cada proveedor sin clave responde `503 PROVIDER_NOT_CONFIGURED` y la app lo expl
 
 **Redesplegado el 2026-12-22** (versión `2214e812-6cbd-4a6b-bac3-2e7afded5591`), sin leer ni tocar sus secretos. Comprobado en vivo: acepta `https://localhost`, `https://tauri.localhost` y `http://localhost:3000`; `http://tauri.localhost` y dos dominios ajenos reciben `403`; `/api/*` sin sesión, `401`.
 
-Al publicar la web hay que añadir su dominio a `ALLOWED_ORIGINS` y definir `VITE_PROXY_URL` al compilar. En local ya está en `.env.local`.
+El origen de la PWA ya está en `wrangler.toml`; surtirá efecto al volver a desplegar. En local, `VITE_PROXY_URL` está en `.env.local`.
 
 ## Comandos verificados (2026-12-22, Windows 11)
 
@@ -139,11 +167,11 @@ Al publicar la web hay que añadir su dominio a `ALLOWED_ORIGINS` y definir `VIT
 |---|---|
 | `pnpm typecheck` | OK, 0 errores y 0 avisos |
 | `pnpm lint` | OK, 0 avisos |
-| `pnpm test` | OK, **1.174 tests**: core 653 (cobertura 100 %) y 2 de velocidad, worker-proxy 105, ui-web 335, base de datos, paridad y `push-dispatch` 79 |
+| `pnpm test` | OK, **1.175 tests**: core 653 (cobertura 100 %) y 2 de velocidad, worker-proxy 105, ui-web 335, base de datos, paridad y `push-dispatch` 80 |
 | `pnpm build` | OK, incluido `wrangler deploy --dry-run` |
-| `pnpm check:bundle` | OK, **29,87 KB gzip** de JS inicial (entrada 29,46 KB; límite 60 KB) |
+| `pnpm check:bundle` | OK, **29,87 KB gzip** de JS inicial (entrada 29,46 KB; límite 60 KB). Compilada para `/GameBox/`, 29,88 KB |
 
-Con los 25 de Kotlin y los 54 de Rust, **1.253 tests**.
+Con los 28 de Kotlin y los 54 de Rust, **1.257 tests**.
 
 ### Chunks de la Fase 6 (KB gzip)
 
@@ -204,7 +232,7 @@ Chromium a 375×667 y 1280×800, con la base real en PGlite y un Realtime simula
 - **Datos de BGG.** El logo oficial está en la ficha y en la importación. Sus condiciones prohíben modificar los datos: falta aclarar con BGG si traducir las descripciones cuenta como modificarlas.
 - **Portadas de BGG.** Su CDN no envía CORS, así que usan una caché aparte de 60 imágenes. Las de Steam e IGDB, 800.
 - **Correos de confirmación.** El SMTP de serie de Supabase solo escribe a la organización. Hay que configurar otro o desactivar "Confirm email".
-- **Site URL.** Sigue en `http://localhost:3000`; hay que cambiarla al desplegar.
+- **Site URL.** Sigue en `http://localhost:3000`; hay que cambiarla al publicar la PWA.
 - **Código de invitación.** No cambia cuando alguien sale por voluntad propia.
 - **`frame-ancestors`.** Debe enviarla el hosting como cabecera.
 - **GitHub** desactiva los workflows programados tras 60 días sin commits.
