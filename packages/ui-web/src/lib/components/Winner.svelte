@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Game } from '@gamebox/core';
-  import Cover from '../../lib/components/Cover.svelte';
+  import Cover from './Cover.svelte';
 
   const { game }: { game: Game } = $props();
 </script>

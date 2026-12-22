@@ -33,6 +33,24 @@ const MESSAGES: Readonly<Record<string, string>> = {
   invalid_batch: 'Son demasiados juegos de una vez. Divídelos en varias partes.',
   game_not_found: 'Ese juego ya no está disponible.',
   game_not_editable: 'Solo puede cambiar esta ficha quien la creó.',
+  room_not_found: 'Esta sala ya no existe o ya no participas en ella.',
+  room_not_available: 'Ninguna sala abierta usa ese código. Pide uno nuevo a quien la creó.',
+  room_full: 'La sala está llena: caben 20 personas.',
+  room_already_started: 'La votación ya ha empezado.',
+  too_many_rooms: 'Tienes 20 salas abiertas. Cierra alguna antes de crear otra.',
+  invalid_room: 'La fecha de cierre tiene que estar entre 5 minutos y 31 días.',
+  no_libraries: 'Elige al menos una biblioteca.',
+  library_not_available: 'Ya no puedes usar una de las bibliotecas elegidas. Quítala y prueba otra vez.',
+  host_only: 'Solo puede hacerlo quien creó la sala.',
+  not_enough_players: 'Hacen falta al menos dos personas con cuenta para empezar.',
+  invalid_filters: 'Alguno de esos filtros no es válido.',
+  parental_locked: 'Juega gente menor de 16: el filtro parental solo lo puede quitar quien creó la sala, si es mayor.',
+  proposal_closed: 'Esa propuesta ya está decidida.',
+  voting_closed: 'La votación ya ha terminado.',
+  deck_outdated: 'Los filtros acaban de cambiar y las cartas son otras.',
+  card_not_in_deck: 'Ese juego ya no está entre las cartas.',
+  card_vetoed: 'Alguien acaba de vetar ese juego.',
+  no_vetoes_left: 'Ya has gastado tus vetos.',
   invalid_claim_code: 'El código no es válido, ya se ha usado o ha caducado. Pide uno nuevo.',
 };
 
@@ -41,6 +59,9 @@ function readString(error: unknown, key: string): string {
   const value: unknown = Reflect.get(error, key);
   return typeof value === 'string' ? value : '';
 }
+
+/** Name of the exception raised by our RPCs. */
+export const errorCode = (error: unknown): string => readString(error, 'message');
 
 export function isNetworkError(error: unknown): boolean {
   return (
@@ -54,6 +75,6 @@ export function toUserMessage(error: unknown): string {
   if (isNetworkError(error)) return NETWORK_MESSAGE;
   // Our RPC names travel in `message` and are more specific than the Postgres code.
   return (
-    MESSAGES[readString(error, 'message')] ?? MESSAGES[readString(error, 'code')] ?? FALLBACK_MESSAGE
+    MESSAGES[errorCode(error)] ?? MESSAGES[readString(error, 'code')] ?? FALLBACK_MESSAGE
   );
 }

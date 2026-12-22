@@ -10,21 +10,19 @@ import { readSnapshot, writeSnapshot } from '../../lib/cache.ts';
 import { toUserMessage } from '../../lib/errors.ts';
 import { library } from '../../lib/library.svelte.ts';
 import { loadCircle, type Circle } from '../../lib/people.ts';
+import { describeMe, toggle, type Guest } from '../../lib/players.ts';
+import { loadMeta, loadOverrides, loadPools, mergePools, type PersonPool } from '../../lib/pools.ts';
 import { preferences } from '../../lib/preferences.svelte.ts';
 import { session } from '../../lib/session.svelte.ts';
-import { loadMeta, loadOverrides, loadPools, mergePools, type PersonPool } from './pool.ts';
+import { gatherCandidates, isShownTo, rankForToday } from '../../lib/shelf.ts';
 import {
   DEFAULT_SETUP,
-  describeMe,
   listParticipants,
   PLAYERS_MAX,
   setupSchema,
-  toggle,
   toggleGroup,
-  type Guest,
   type Setup,
 } from './setup.ts';
-import { gatherCandidates, isShownTo, rankForToday } from './shelf.ts';
 
 const SETUP_KEY = 'recommender';
 

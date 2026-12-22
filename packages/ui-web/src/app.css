@@ -66,6 +66,11 @@
     line-height: 1.5;
   }
 
+  /* A card on its way out must not add a scrollbar. */
+  #app {
+    overflow-x: clip;
+  }
+
   h1,
   h2,
   h3 {

@@ -7,10 +7,9 @@
     options,
     TABLE_SPACE_LABELS,
     TEXT_DEPENDENCY_LABELS,
-  } from '../../lib/labels.ts';
+  } from '../labels.ts';
   import Chip from './Chip.svelte';
-  import type { GameNight } from './night.svelte.ts';
-  import { toggle } from './setup.ts';
+  import { toggle } from '../players.ts';
   import Switch from './Switch.svelte';
 
   const SETUP_TIMES = [5, 10, 20, 30];
@@ -25,11 +24,14 @@
     ['showOutOfRange', 'Mostrar los que se salen de vuestro nivel', 'Aparecen al final, con un aviso.'],
   ] as const satisfies readonly (readonly [keyof RecommenderFilters, string, string])[];
 
-  const { night }: { night: GameNight } = $props();
-  const filters = $derived(night.setup.filters);
+  const {
+    filters,
+    onfilter,
+  }: { filters: RecommenderFilters; onfilter: (patch: Partial<RecommenderFilters>) => void } =
+    $props();
 
   function toggleKind(kind: GameKind) {
-    night.filter({ kinds: toggle(filters.kinds, kind) });
+    onfilter({ kinds: toggle(filters.kinds, kind) });
   }
 </script>
 
@@ -67,30 +69,30 @@
       'Preparación, como mucho',
       filters.maxSetupMin,
       SETUP_TIMES.map((minutes) => [minutes, `${minutes} min`] as const),
-      (maxSetupMin) => night.filter({ maxSetupMin }),
+      (maxSetupMin) => onfilter({ maxSetupMin }),
     )}
     {@render select('La mesa que hay', filters.tableSpace, options(TABLE_SPACE_LABELS), (tableSpace) =>
-      night.filter({ tableSpace }),
+      onfilter({ tableSpace }),
     )}
     {@render select('Ruido, como mucho', filters.noiseLevel, options(NOISE_LABELS), (noiseLevel) =>
-      night.filter({ noiseLevel }),
+      onfilter({ noiseLevel }),
     )}
     {@render select(
       'Texto, como mucho',
       filters.maxTextDependency,
       options(TEXT_DEPENDENCY_LABELS),
-      (maxTextDependency) => night.filter({ maxTextDependency }),
+      (maxTextDependency) => onfilter({ maxTextDependency }),
     )}
     {@render select(
       'Experiencia del grupo',
       filters.experienceLevel,
       EXPERIENCE_LABELS.map((label, index) => [index + 1, `${index + 1}: ${label}`] as const),
-      (experienceLevel) => night.filter({ experienceLevel }),
+      (experienceLevel) => onfilter({ experienceLevel }),
     )}
   </div>
   <div class="grid gap-1">
     {#each SWITCHES as [key, label, hint] (key)}
-      <Switch {label} {hint} checked={filters[key]} onchange={(checked) => night.filter({ [key]: checked })} />
+      <Switch {label} {hint} checked={filters[key]} onchange={(checked) => onfilter({ [key]: checked })} />
     {/each}
   </div>
 </section>

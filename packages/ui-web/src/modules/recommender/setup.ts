@@ -1,24 +1,14 @@
 import {
-  AGE_TIERS,
-  ageTierFromBirthYear,
   DEFAULT_RECOMMENDER_FILTERS,
-  experienceLevelSchema,
   recommenderFiltersSchema,
-  type Profile,
   type RecommenderParticipant,
 } from '@gamebox/core';
 import { z } from 'zod';
 import type { Person } from '../../lib/people.ts';
+import { guestSchema } from '../../lib/players.ts';
 
 export const GUESTS_MAX = 20;
 export const PLAYERS_MAX = 99;
-
-const guestSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1).max(40),
-  ageTier: z.enum(AGE_TIERS),
-  experienceLevel: experienceLevelSchema.nullable(),
-});
 
 /** Everything people choose on the screen. Stays on this device until they sign out. */
 export const setupSchema = z.object({
@@ -34,7 +24,6 @@ export const setupSchema = z.object({
   filters: recommenderFiltersSchema,
 });
 
-export type Guest = z.infer<typeof guestSchema>;
 export type Setup = z.infer<typeof setupSchema>;
 
 export const DEFAULT_SETUP: Setup = {
@@ -48,9 +37,6 @@ export const DEFAULT_SETUP: Setup = {
   filters: DEFAULT_RECOMMENDER_FILTERS,
 };
 
-export const toggle = <T>(list: readonly T[], value: T): T[] =>
-  list.includes(value) ? list.filter((other) => other !== value) : [...list, value];
-
 /** Selects the whole group, or leaves only me when it was already selected. */
 export function toggleGroup(setup: Setup, memberIds: readonly string[], myId: string): Setup {
   const others = memberIds.filter((id) => id !== myId);
@@ -58,15 +44,6 @@ export function toggleGroup(setup: Setup, memberIds: readonly string[], myId: st
   const outside = setup.personIds.filter((id) => !others.includes(id));
   return { ...setup, includesMe: true, personIds: isSelected ? outside : [...outside, ...others] };
 }
-
-/** My own age stays on the device: only its tier takes part, as with everyone else. */
-export const describeMe = (id: string, profile: Profile | null, now = new Date()) => ({
-  id,
-  name: profile?.display_name ?? 'Yo',
-  ageTier: ageTierFromBirthYear(profile?.birth_year ?? null, now),
-  age: null,
-  experienceLevel: profile?.experience_level ?? null,
-});
 
 type Known = Pick<RecommenderParticipant, 'ageTier' | 'experienceLevel' | 'hasLibrary'>;
 

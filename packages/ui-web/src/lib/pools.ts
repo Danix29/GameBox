@@ -7,9 +7,9 @@ import {
   type RecommenderPool,
 } from '@gamebox/core';
 import { z } from 'zod';
-import { networkFirst, readSnapshot, writeSnapshot } from '../../lib/cache.ts';
-import { isNetworkError } from '../../lib/errors.ts';
-import { rpc, supabase, unwrap } from '../../lib/supabase.ts';
+import { networkFirst, readSnapshot, writeSnapshot } from './cache.ts';
+import { isNetworkError } from './errors.ts';
+import { rpc, supabase, unwrap } from './supabase.ts';
 
 /** Limit of both functions in migration 0006. */
 const PEOPLE_MAX = 50;

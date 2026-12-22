@@ -202,11 +202,15 @@ describe('buildRecommenderCandidates', () => {
       games,
       crossplay: new Map([[base.id, matrix]]),
       overrides: new Map([[base.id, override]]),
-      plays: new Map([[base.id, played(1)]]),
+      plays: new Map([[base.id, played(1, null, ago(1))]]),
     });
     expect(candidates.map(({ game }) => game.id)).toEqual([base.id, sequel.id]);
-    expect(candidates[0]).toMatchObject({ crossplay: matrix, override, plays: { playCount: 1 } });
-    expect(candidates[0]?.copies.map(({ id }) => id)).toEqual([uuid(102), uuid(103)]);
+    expect(candidates[0]).toMatchObject({
+      crossplay: matrix,
+      override,
+      plays: { playCount: 1, lastPlayedMs: NOW.getTime() - 3_600_000 },
+    });
+    expect(candidates[0]?.copies).toEqual([items[1], items[2]]);
     expect(candidates[0]?.expansions.map(({ game }) => game.id)).toEqual([expansion.id]);
     expect(
       buildRecommenderCandidates({

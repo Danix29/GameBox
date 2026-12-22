@@ -1,11 +1,11 @@
 <script lang="ts">
   import { library } from '../../lib/library.svelte.ts';
-  import AdvancedFilters from './AdvancedFilters.svelte';
+  import AdvancedFilters from '../../lib/components/AdvancedFilters.svelte';
   import FilterPanel from './FilterPanel.svelte';
   import { GameNight } from './night.svelte.ts';
   import ParticipantPicker from './ParticipantPicker.svelte';
   import ResultCard from './ResultCard.svelte';
-  import { seatNames, TIEBREAK_MAX, TIEBREAK_MIN } from './tiebreak.ts';
+  import { seatNames, TIEBREAK_MAX, TIEBREAK_MIN } from '../../lib/tiebreak.ts';
 
   const PAGE = 12;
 
@@ -73,7 +73,10 @@
       <div class="grid content-start gap-4">
         <ParticipantPicker {night} />
         <FilterPanel {night} />
-        {#if night.isAdvanced}<AdvancedFilters {night} />{/if}
+        {#if night.isAdvanced}<AdvancedFilters
+            filters={night.setup.filters}
+            onfilter={(patch) => night.filter(patch)}
+          />{/if}
         <button
           type="button"
           class="btn btn-quiet justify-self-start"

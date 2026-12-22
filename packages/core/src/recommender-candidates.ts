@@ -1,16 +1,28 @@
-import type { Game, LibraryItem } from './catalog.ts';
+import type { Game } from './catalog.ts';
 import type { CrossplayMatrix } from './crossplay.ts';
-import type { GameCopies, GamePlaySummary, RecommenderCandidate } from './recommender-types.ts';
+import type {
+  GameCopies,
+  GamePlaySummary,
+  IndexedPlays,
+  PlayableCopy,
+  RecommenderCandidate,
+} from './recommender-types.ts';
 
 export interface CandidateSources {
   /** Items of every chosen library, each once. */
-  items: readonly LibraryItem[];
+  items: readonly PlayableCopy[];
   /** The maps are indexed by game id. */
   games: ReadonlyMap<string, Game>;
   crossplay: ReadonlyMap<string, CrossplayMatrix>;
   overrides?: ReadonlyMap<string, NonNullable<RecommenderCandidate['override']>>;
   plays?: ReadonlyMap<string, GamePlaySummary>;
 }
+
+/** The date is parsed here, once, because the engine ranks again on every change. */
+export const indexPlays = (plays: GamePlaySummary): IndexedPlays => ({
+  ...plays,
+  lastPlayedMs: plays.lastPlayedAt === null ? null : Date.parse(plays.lastPlayedAt),
+});
 
 /**
  * Joins the copies of each game and hangs the expansions from their base game, whoever owns
@@ -31,13 +43,14 @@ export function buildRecommenderCandidates(sources: CandidateSources): Recommend
   const candidates = new Map<string, RecommenderCandidate>();
   for (const [id, { game, copies }] of owned) {
     if (!game.standalone_playable) continue;
+    const plays = sources.plays?.get(id);
     candidates.set(id, {
       game,
       copies,
       expansions: [],
       crossplay: sources.crossplay.get(id) ?? [],
       override: sources.overrides?.get(id) ?? null,
-      plays: sources.plays?.get(id) ?? null,
+      plays: plays ? indexPlays(plays) : null,
     });
   }
   // An expansion without its base game cannot be played, so it is not a candidate either.

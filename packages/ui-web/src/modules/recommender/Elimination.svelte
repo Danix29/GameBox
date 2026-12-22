@@ -1,8 +1,8 @@
 <script lang="ts">
   import type { Game } from '@gamebox/core';
   import Cover from '../../lib/components/Cover.svelte';
-  import { turnOf } from './tiebreak.ts';
-  import Winner from './Winner.svelte';
+  import { turnOf } from '../../lib/tiebreak.ts';
+  import Winner from '../../lib/components/Winner.svelte';
 
   const {
     games,

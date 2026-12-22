@@ -20,7 +20,7 @@ Lista para el agente auditor (Antigravity). Un fallo **BLOQUEANTE** impide el `P
 Comprobar en la migración **y** en la base de datos viva.
 
 - [ ] RLS activo en toda tabla: `select relname, relrowsecurity from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r';`
-- [ ] En `public` solo existen las tablas de `SCHEMA.md`: 4 de la Fase 0 y 6 de la Fase 1.
+- [ ] En `public` solo existen las tablas de `SCHEMA.md`: 4 de la Fase 0, 6 de la Fase 1 y 5 de la Fase 3.
 - [ ] Todos los `supabase/tests/*_verify.sql` terminan con `RLS_VERIFY_OK` y no dejan datos.
 - [ ] La persona extraña no ve perfiles, amistades ni grupos ajenos.
 - [ ] `private` oculta el perfil a amigos y miembros de grupo.
@@ -37,6 +37,12 @@ Comprobar en la migración **y** en la base de datos viva.
 - [ ] El bucket `manual-covers` es privado y solo se escribe en la carpeta propia.
 - [ ] `get_participants_recommender_meta` devuelve solo `profile_id`, `experience_level` y `age_tier`, nunca `birth_year` ni la edad, tampoco al preguntar por una sola persona.
 - [ ] `get_recommender_pool` da por persona lo mismo que `list_profile_library`, y nada a quien no pertenece al grupo.
+- [ ] Quien no participa en una sala no la ve, ni recibe su canal de Realtime, ni puede votar.
+- [ ] Mientras se vota, nadie lee el voto de otra persona: ni en `tinder_votes` ni en `get_tinder_room_progress`.
+- [ ] Un cliente no puede emitir en el canal `tinder:<id>`; solo la base.
+- [ ] Las tablas de salas no aceptan escrituras directas y las bibliotecas elegidas no se pueden leer.
+- [ ] Con un menor en la sala, solo quien la creó, y si es mayor, puede quitar el filtro parental.
+- [ ] Los ítems `private` nunca entran en el mazo.
 
 Aviso esperado del linter: "SECURITY DEFINER function executable by authenticated". Es intencionado en las RPC de `SCHEMA.md`.
 
@@ -47,8 +53,9 @@ Aviso esperado del linter: "SECURITY DEFINER function executable by authenticate
 - [ ] Cero `any`, `@ts-ignore` y stores de Svelte 4.
 - [ ] Los módulos de `src/modules/` no se importan entre sí.
 - [ ] Las rutas usan `import()` y generan chunks separados.
-- [ ] No hay tablas, RPC ni lógica de las Fases 3-6.
+- [ ] No hay tablas, RPC ni lógica de las Fases 4-6.
 - [ ] El motor recomendador es puro: sin red, reloj propio ni azar, y cada punto y aviso sale explicado en el resultado.
+- [ ] El canal de una sala se cierra con `removeChannel` al salir, y al volver la red o la pestaña se relee todo.
 - [ ] La sincronización guarda primero en local, envía la cola al reconectar y aplica *last-write-wins*.
 - [ ] Cada fallo de un proveedor externo da un mensaje claro, incluido BGG sin token.
 
@@ -58,6 +65,9 @@ Aviso esperado del linter: "SECURITY DEFINER function executable by authenticate
 - [ ] La biblioteca abre y se edita sin conexión, con sus portadas.
 - [ ] El recomendador responde en menos de 5 ms de media con 2.000 juegos y 6 personas (`pnpm --filter @gamebox/core test:speed`).
 - [ ] El recomendador y el desempate funcionan sin conexión, y su código no está en el JS inicial.
+- [ ] Pass-and-play funciona de principio a fin sin conexión.
+- [ ] Votar se puede con gestos, botones y teclado, y el sonido está apagado de serie.
+- [ ] El código de Tinder, Realtime, los gestos y el audio no están en el JS inicial.
 - [ ] Las animaciones y transiciones solo tocan `transform` y `opacity`.
 - [ ] `prefers-reduced-motion` respetado.
 - [ ] En `oled` el fondo calculado es `rgb(0, 0, 0)`.
