@@ -25,7 +25,7 @@ export const isShownTo = (players: number, item: Pick<LibraryItem, 'visibility'>
   players === 1 || item.visibility !== 'private';
 
 /** With several groups, the one that has played the game most knows best. */
-function pickOverrides(rows: readonly CommunityOverride[]): Map<string, CommunityOverride> {
+export function pickOverrides(rows: readonly CommunityOverride[]): Map<string, CommunityOverride> {
   const best = new Map<string, CommunityOverride>();
   for (const row of rows) {
     const known = best.get(row.game_id);

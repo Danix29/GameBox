@@ -53,6 +53,9 @@ const votesFor = (state: PassAndPlayState, gameId: string) =>
 const evaluate = (state: PassAndPlayState, gameId: string) =>
   evaluateGameVotes(votesFor(state, gameId), state.players.length, state.settings.thresholdPct);
 
+export const isPassAndPlayMatch = (state: PassAndPlayState, gameId: string): boolean =>
+  evaluate(state, gameId).isMatched;
+
 const isVetoed = (state: PassAndPlayState, gameId: string) =>
   state.players.some(({ id }) => state.votes[id]?.[gameId] === 'veto');
 
@@ -97,7 +100,7 @@ const finish = (state: PassAndPlayState, winnerId: string): PassAndPlayState => 
 
 /** Earlier rounds had no match, or the game would be over. */
 function matchOfRound(state: PassAndPlayState): string | undefined {
-  const matched = roundCards(state).filter((gameId) => evaluate(state, gameId).isMatched);
+  const matched = roundCards(state).filter((gameId) => isPassAndPlayMatch(state, gameId));
   return rankPassAndPlay({ ...state, deckIds: matched }, 1)[0]?.gameId;
 }
 
@@ -152,7 +155,7 @@ function castVote(state: PassAndPlayState, vote: TinderVoteKind): PassAndPlaySta
     votes: withVotes(state, player, { ...state.votes[player.id], [gameId]: vote }),
     lastVotedId: gameId,
   };
-  return state.settings.matchTiming === 'instant' && evaluate(voted, gameId).isMatched
+  return state.settings.matchTiming === 'instant' && isPassAndPlayMatch(voted, gameId)
     ? finish(voted, gameId)
     : advance(voted);
 }

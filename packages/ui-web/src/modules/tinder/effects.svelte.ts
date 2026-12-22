@@ -1,0 +1,109 @@
+import type { TinderVoteKind } from '@gamebox/core';
+
+export type Effect = TinderVoteKind | 'match' | 'handoff';
+
+const STORAGE_KEY = 'gamebox.tinder-sound';
+
+interface Note {
+  /** Hertz, and where it slides to. */
+  from: number;
+  to?: number;
+  /** Seconds. */
+  at?: number;
+  length: number;
+  shape?: OscillatorType;
+}
+
+const SOUNDS: Readonly<Record<Effect, readonly Note[]>> = {
+  no: [{ from: 240, to: 150, length: 0.12, shape: 'triangle' }],
+  yes: [{ from: 420, to: 640, length: 0.12 }],
+  superlike: [
+    { from: 520, to: 780, length: 0.1 },
+    { from: 780, to: 1180, at: 0.09, length: 0.16 },
+  ],
+  veto: [{ from: 180, to: 60, length: 0.26, shape: 'sawtooth' }],
+  handoff: [{ from: 520, length: 0.09 }],
+  match: [
+    { from: 523, length: 0.16 },
+    { from: 659, at: 0.13, length: 0.16 },
+    { from: 784, at: 0.26, length: 0.16 },
+    { from: 1047, at: 0.39, length: 0.42 },
+  ],
+};
+
+const PATTERNS: Readonly<Record<Effect, number | number[]>> = {
+  no: 12,
+  yes: 18,
+  superlike: [15, 35, 25],
+  veto: 60,
+  handoff: 20,
+  match: [30, 50, 30, 50, 120],
+};
+
+/** Peak volume. Pure tones sound louder than they are. */
+const VOLUME = 0.14;
+
+function playNotes(audio: AudioContext, notes: readonly Note[]): void {
+  for (const { from, to = from, at = 0, length, shape = 'sine' } of notes) {
+    const start = audio.currentTime + at;
+    const end = start + length;
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    oscillator.type = shape;
+    oscillator.frequency.setValueAtTime(from, start);
+    oscillator.frequency.exponentialRampToValueAtTime(to, end);
+    // Fading in and out avoids the click of a wave that is cut.
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(VOLUME, start + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, end);
+    oscillator.connect(gain).connect(audio.destination);
+    oscillator.start(start);
+    oscillator.stop(end);
+  }
+}
+
+function readChoice(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEY) === 'on';
+  } catch {
+    return false;
+  }
+}
+
+/** Sound made on the spot, without files, and vibration where there is any. Neither can fail. */
+class Effects {
+  /** Off until someone asks for it: people play with others around. */
+  soundOn = $state(readChoice());
+  #audio: AudioContext | undefined;
+
+  toggleSound(): void {
+    this.soundOn = !this.soundOn;
+    try {
+      localStorage.setItem(STORAGE_KEY, this.soundOn ? 'on' : 'off');
+    } catch {
+      // The choice lasts until the page closes.
+    }
+    if (this.soundOn) this.play('yes');
+  }
+
+  play(effect: Effect): void {
+    this.#vibrate(effect);
+    if (!this.soundOn) return;
+    try {
+      this.#audio ??= new AudioContext();
+      if (this.#audio.state === 'suspended') void this.#audio.resume();
+      playNotes(this.#audio, SOUNDS[effect]);
+    } catch (error) {
+      console.warn('No sound on this device', error);
+    }
+  }
+
+  #vibrate(effect: Effect): void {
+    // Before the first tap the browser refuses, and says so in the console.
+    if (!('vibrate' in navigator) || navigator.userActivation?.hasBeenActive === false) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    navigator.vibrate(PATTERNS[effect]);
+  }
+}
+
+export const effects = new Effects();
