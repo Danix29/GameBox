@@ -113,6 +113,7 @@ Aviso esperado del linter: "SECURITY DEFINER function executable by authenticate
 - [ ] Los utilitarios, los ocho juegos en un móvil y las quedadas del dispositivo funcionan sin conexión ni cuenta.
 - [ ] Una partida, un marcador o un reloj siguen ahí al recargar.
 - [ ] El rol secreto solo se ve mientras se mantiene pulsado.
+- [ ] La web compilada con `--base=/GameBox/` se instala y abre sin conexión, y el manifiesto, `sw.js`, los avisos y los enlaces se quedan en esa carpeta.
 - [ ] En `oled`, el lienzo de Pictionary y el selector de dedos también son `rgb(0, 0, 0)`.
 - [ ] La web no pide ni guarda sin conexión nada de `assets/native/`, y en ella no se ofrece escanear.
 - [ ] El service worker funciona en la web y no existe dentro de las apps.
