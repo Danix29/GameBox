@@ -41,7 +41,7 @@
   let circleError = $state('');
 
   const isLocal = $derived(mode === 'local');
-  const isReady = $derived(setup.hasLibraries && setup.listPlayers(setup.people).length > 0);
+  const isReady = $derived(setup.hasGames && setup.listPlayers(setup.people).length > 0);
 
   async function prepare() {
     if (room) setup.edit(room);
@@ -99,6 +99,12 @@
     <PlayerPicker {setup} {circle} {isLocal} />
     <section class="panel grid gap-5" aria-label="Filtros">
       <MoodFilters filters={setup.choices.filters} onfilter={(patch) => setup.filter(patch)} />
+      <Switch
+        label="Incluir juegos de fiesta de la app"
+        hint="Impostor, Pictionary, Tabú y cinco más. No hace falta tener nada."
+        checked={setup.choices.filters.includeBuiltinParty}
+        onchange={(includeBuiltinParty) => setup.filter({ includeBuiltinParty })}
+      />
       <div>
         <Switch
           label="Filtro parental"

@@ -1,4 +1,4 @@
-/** Solid 24x24 glyphs, in the same style as src/lib/icons.ts. */
+/** Solid 24x24 glyphs that only load with the screens that use them. icons.ts is in the start. */
 export const GLYPHS = {
   yes: 'M12 21.500S2 15.200 2 8.300A5.300 5.300 0 0 1 12 5.900a5.300 5.300 0 0 1 10 2.400c0 6.900-10 13.200-10 13.200z',
   no: 'M5.600 3.200L12 9.600l6.400-6.400 2.400 2.400L14.400 12l6.400 6.400-2.400 2.400L12 14.400l-6.400 6.400-2.400-2.400L9.600 12 3.200 5.600z',

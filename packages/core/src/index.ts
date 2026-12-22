@@ -10,6 +10,7 @@ export * from './library-view.ts';
 export * from './loans.ts';
 export * from './local-scan.ts';
 export * from './motivations.ts';
+export * from './party/games.ts';
 export * from './play-sessions.ts';
 export * from './profile-stats.ts';
 export * from './providers.ts';

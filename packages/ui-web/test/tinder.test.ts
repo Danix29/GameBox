@@ -113,14 +113,14 @@ describe('filter changes', () => {
       parentalFilter: true, tableSpace: 'none', noiseLevel: 'quiet', maxTextDependency: 'none',
       experienceLevel: 5, includeSubscriptions: true, includeFamilyShared: true,
       includeUnofficialLocal: true, requireKnowsRules: true, onlyCompleteCopies: true,
-      missingCopyPenalty: 5, showOutOfRange: true, pileOfShameMode: true,
+      missingCopyPenalty: 5, showOutOfRange: true, pileOfShameMode: true, includeBuiltinParty: true,
     };
     const off = {
       maxDurationMin: null, maxSetupMin: null, motivations: [], kinds: [], parentalFilter: null,
       tableSpace: null, noiseLevel: null, maxTextDependency: null, experienceLevel: null,
       includeSubscriptions: false, includeFamilyShared: false, includeUnofficialLocal: false,
       requireKnowsRules: false, onlyCompleteCopies: false, missingCopyPenalty: 0,
-      showOutOfRange: false, pileOfShameMode: false,
+      showOutOfRange: false, pileOfShameMode: false, includeBuiltinParty: false,
     };
     const count = tinderFilterPatchSchema.keyof().options.length;
     for (const patch of [on, off].map((value) => tinderFilterPatchSchema.parse(value))) {
@@ -184,7 +184,7 @@ describe('sound and vibration', () => {
     vi.stubGlobal('navigator', { vibrate, userActivation: { hasBeenActive } });
     vi.stubGlobal('matchMedia', () => ({ matches: reducedMotion }));
     vi.stubGlobal('AudioContext', FakeAudio);
-    return (await import('../src/modules/tinder/effects.svelte.ts')).effects;
+    return (await import('../src/lib/effects.svelte.ts')).effects;
   };
 
   beforeEach(() => {

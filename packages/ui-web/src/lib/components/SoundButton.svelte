@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { effects } from './effects.svelte.ts';
+  import { effects } from '../effects.svelte.ts';
   import Glyph from './Glyph.svelte';
 </script>
 

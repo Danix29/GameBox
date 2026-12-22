@@ -1,6 +1,6 @@
 import type { TinderVoteKind } from '@gamebox/core';
 
-export type Effect = TinderVoteKind | 'match' | 'handoff';
+export type Effect = TinderVoteKind | 'match' | 'handoff' | 'roll' | 'tap' | 'alarm';
 
 const STORAGE_KEY = 'gamebox.tinder-sound';
 
@@ -23,6 +23,12 @@ const SOUNDS: Readonly<Record<Effect, readonly Note[]>> = {
   ],
   veto: [{ from: 180, to: 60, length: 0.26, shape: 'sawtooth' }],
   handoff: [{ from: 520, length: 0.09 }],
+  tap: [{ from: 700, to: 520, length: 0.05, shape: 'triangle' }],
+  /** Wood against wood, a few times. */
+  roll: [0, 0.07, 0.16, 0.29].map((at, index) => ({
+    from: 320 - index * 30, to: 120, at, length: 0.05, shape: 'triangle' as const,
+  })),
+  alarm: [0, 0.22, 0.44].map((at) => ({ from: 880, at, length: 0.16, shape: 'square' as const })),
   match: [
     { from: 523, length: 0.16 },
     { from: 659, at: 0.13, length: 0.16 },
@@ -37,6 +43,9 @@ const PATTERNS: Readonly<Record<Effect, number | number[]>> = {
   superlike: [15, 35, 25],
   veto: 60,
   handoff: 20,
+  tap: 8,
+  roll: [10, 30, 10, 50, 15],
+  alarm: [120, 60, 120, 60, 200],
   match: [30, 50, 30, 50, 120],
 };
 

@@ -1,7 +1,7 @@
 import svelte from 'eslint-plugin-svelte';
 import tseslint from 'typescript-eslint';
 
-const MODULES = ['account', 'social', 'catalog', 'recommender', 'tinder', 'stats', 'utilities', 'party', 'devices'];
+const MODULES = ['account', 'social', 'catalog', 'recommender', 'tinder', 'stats', 'utilities', 'party', 'hangouts', 'devices'];
 
 export default tseslint.config(
   { ignores: ['**/dist/', '**/.wrangler/', '**/node_modules/', '**/public/', 'apps/android/android/', 'apps/desktop-agent/src-tauri/'] },
@@ -62,7 +62,8 @@ export default tseslint.config(
           paths: [{ name: 'svelte/store', message: 'Use runes instead of stores.' }],
           patterns: [
             {
-              group: MODULES.filter((other) => other !== name).map((other) => `**/${other}/**`),
+              // The domain has folders with the same names, and that one is for everybody.
+              group: [...MODULES.filter((other) => other !== name).map((other) => `**/${other}/**`), '!@gamebox/core/**'],
               message: 'Modules must not import from each other. Move shared code to src/lib.',
             },
           ],
@@ -72,7 +73,8 @@ export default tseslint.config(
   })),
   {
     files: ['packages/ui-web/src/lib/**'],
-    ignores: ['packages/ui-web/src/lib/routes.ts'],
+    // The two maps of what can be opened, always with import().
+    ignores: ['packages/ui-web/src/lib/routes.ts', 'packages/ui-web/src/lib/toolbox.ts'],
     rules: {
       'no-restricted-imports': [
         'error',

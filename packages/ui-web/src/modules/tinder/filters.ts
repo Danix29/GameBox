@@ -71,6 +71,7 @@ const DESCRIBERS: Describers = {
   includeFamilyShared: onOff('Con los compartidos en familia', 'Sin los compartidos en familia'),
   includeUnofficialLocal: onOff('Con las copias locales', 'Sin las copias locales'),
   requireKnowsRules: onOff('Solo si alguien se sabe las reglas', 'Vale aunque nadie se sepa las reglas'),
+  includeBuiltinParty: onOff('Con los juegos de fiesta de la app', 'Sin los juegos de fiesta de la app'),
   onlyCompleteCopies: onOff('Solo con copias para todos', 'También si falta alguna copia'),
   missingCopyPenalty: (value) => `${value} puntos menos si falta una copia`,
   showOutOfRange: onOff('También los que se salen de vuestro nivel', 'Sin los que se salen de vuestro nivel'),

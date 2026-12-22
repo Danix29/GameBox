@@ -12,19 +12,23 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsCompat.Type
+import com.getcapacitor.Bridge
 import com.getcapacitor.BridgeActivity
+import com.getcapacitor.PluginManager
+import ee.forgr.capacitor_updater.CapacitorUpdaterPlugin
 import io.github.danix29.gamebox.scanner.AppScannerPlugin
 import io.github.danix29.gamebox.updater.AppUpdaterPlugin
+import io.github.danix29.gamebox.updater.GuardedUpdaterPlugin
 
 /** First WebView that tells the page about the system bars with env(safe-area-inset-*). */
 private const val WEBVIEW_WITH_INSETS = 140
 
 class MainActivity : BridgeActivity() {
+    private var instanceState: Bundle? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
-        registerPlugin(AppScannerPlugin::class.java)
-        registerPlugin(AppUpdaterPlugin::class.java)
-        registerPlugin(SystemBarsPlugin::class.java)
+        instanceState = savedInstanceState
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
@@ -33,6 +37,25 @@ class MainActivity : BridgeActivity() {
         useFastestRefreshRate()
         // Without a WebView there is no bridge, only Capacitor's own explanation.
         bridge?.let { placeContent(it.webView.parent as View) }
+    }
+
+    /**
+     * Same steps as in BridgeActivity, with our own list of plugins: it is the only way to put
+     * GuardedUpdaterPlugin in the place of the library's one, instead of having both.
+     */
+    override fun load() {
+        val plugins = PluginManager(assets).loadPluginClasses().map {
+            if (it == CapacitorUpdaterPlugin::class.java) GuardedUpdaterPlugin::class.java else it
+        }
+        bridge = Bridge.Builder(this)
+            .setInstanceState(instanceState)
+            .addPlugins(plugins)
+            .addPlugin(AppScannerPlugin::class.java)
+            .addPlugin(AppUpdaterPlugin::class.java)
+            .addPlugin(SystemBarsPlugin::class.java)
+            .create()
+        keepRunning = bridge.shouldKeepRunning()
+        onNewIntent(intent)
     }
 
     /** Phones with 120 Hz screens may start apps at 60 until they ask for more. */

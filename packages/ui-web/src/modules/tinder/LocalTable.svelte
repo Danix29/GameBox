@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon from '../../lib/components/Icon.svelte';
   import { TIEBREAK_MAX, WHEEL_COLORS } from '../../lib/tiebreak.ts';
-  import { effects } from './effects.svelte.ts';
+  import { effects } from '../../lib/effects.svelte.ts';
   import MatchScreen from './MatchScreen.svelte';
   import type { LocalGame } from './pass-and-play.svelte.ts';
   import SwipeDeck from './SwipeDeck.svelte';

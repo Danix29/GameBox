@@ -8,28 +8,29 @@ const DIST = new URL('../packages/ui-web/dist/', import.meta.url);
 const manifest = JSON.parse(readFileSync(new URL('.vite/manifest.json', DIST), 'utf8'));
 const html = readFileSync(new URL('index.html', DIST), 'utf8');
 
-const files = new Set();
-const visited = new Set();
-
 /** Follows static imports only: `dynamicImports` load on demand. */
-function collect(key) {
+function collect(key, files, visited = new Set()) {
   if (visited.has(key)) return;
   visited.add(key);
   const chunk = manifest[key];
   if (!chunk) throw new Error(`Chunk missing from the manifest: ${key}`);
   if (chunk.file.endsWith('.js')) files.add(chunk.file);
-  for (const imported of chunk.imports ?? []) collect(imported);
+  for (const imported of chunk.imports ?? []) collect(imported, files, visited);
+  return files;
 }
 
 const entries = Object.keys(manifest).filter((key) => manifest[key].isEntry);
 if (entries.length === 0) throw new Error('The manifest has no entry');
-entries.forEach(collect);
+const files = new Set();
+for (const entry of entries) collect(entry, files);
 
 // Plain scripts and preloads written directly in the HTML count too.
 for (const [, path] of html.matchAll(/(?:src|href)="\/([^"]+\.js)"/g)) files.add(path);
 
 // The web must neither need native code nor keep it for offline use.
 const NATIVE = 'assets/native/';
+const sizeOf = (file) => gzipSync(readFileSync(new URL(file, DIST)), { level: 9 }).length;
+const toKb = (bytes) => `${(bytes / 1024).toFixed(2).padStart(8)} KB`;
 const isNative = (chunk) => chunk.file.startsWith(NATIVE);
 const leaks = Object.values(manifest)
   .filter((chunk) => !isNative(chunk) && chunk.imports?.some((key) => isNative(manifest[key])))
@@ -43,13 +44,30 @@ if (leaks.length > 0) {
 
 let total = 0;
 for (const file of files) {
-  const size = gzipSync(readFileSync(new URL(file, DIST)), { level: 9 }).length;
+  const size = sizeOf(file);
   total += size;
-  console.log(`${(size / 1024).toFixed(2).padStart(8)} KB  ${file}`);
+  console.log(`${toKb(size)}  ${file}`);
 }
-console.log(`${(total / 1024).toFixed(2).padStart(8)} KB  total gzip (budget ${BUDGET_KB} KB)`);
+console.log(`${toKb(total)}  total gzip (budget ${BUDGET_KB} KB)`);
 
 if (total > BUDGET_KB * 1024) {
   console.error('Initial JavaScript is over budget');
   process.exit(1);
 }
+
+// The toolbox: opening the app or its menu must not bring any tool, party game or dictionary.
+const TOOLBOX = /(modules\/(utilities|party|hangouts)\/|core\/src\/party\/packs\/)/;
+const MENU = 'src/modules/utilities/UtilitiesPage.svelte';
+const PACKS = 8;
+const lazy = Object.keys(manifest).filter((key) => TOOLBOX.test(key) && key !== MENU);
+const eager = collect(MENU, new Set(files));
+const early = lazy.filter((key) => eager.has(manifest[key].file));
+const packs = lazy.filter((key) => key.includes('party/packs/'));
+// Two in the same file would arrive together.
+const isShared = new Set(lazy.map((key) => manifest[key].file)).size < lazy.length;
+if (early.length > 0 || isShared || packs.length !== PACKS) {
+  console.error(`The toolbox is not split: ${early.join(', ') || `${packs.length} dictionaries, shared: ${isShared}`}`);
+  process.exit(1);
+}
+console.log('\nOn demand, each with import():');
+for (const key of [MENU, ...lazy]) console.log(`${toKb(sizeOf(manifest[key].file))}  ${key.replace(/^.*src\//, '')}`);

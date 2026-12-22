@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { GLYPHS, type GlyphName } from './glyphs.ts';
+  import { GLYPHS, type GlyphName } from '../glyphs.ts';
 
   const { name, size = 24 }: { name: GlyphName; size?: number } = $props();
 </script>

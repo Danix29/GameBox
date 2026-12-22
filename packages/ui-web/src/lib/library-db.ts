@@ -9,7 +9,7 @@ import {
   type LibraryItem,
   type PushResult,
 } from '@gamebox/core';
-import { clearDatabase, type GameBoxDatabase, type OutboxEntry } from './db.ts';
+import { listGuestTables, type GameBoxDatabase, type OutboxEntry } from './db.ts';
 import { isNetworkError } from './errors.ts';
 
 /** The server side of the sync. Tests replace it with a fake. */
@@ -34,7 +34,9 @@ export async function ensureOwner(db: GameBoxDatabase, profileId: string): Promi
     if (await isOwner(db, profileId)) return;
     // The profile was read a moment ago for this same account.
     const profile = await db.snapshots.get('profile');
-    await clearDatabase(db);
+    // Without a previous owner, what is here was made before signing in, and it stays.
+    const kept = (await db.meta.get('owner')) ? [] : listGuestTables(db).map(({ name }) => name);
+    await Promise.all(db.tables.filter(({ name }) => !kept.includes(name)).map((table) => table.clear()));
     if (profile) await db.snapshots.put(profile);
     await db.meta.put({ key: 'owner', value: profileId });
   });

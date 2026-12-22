@@ -29,7 +29,7 @@ Lista para el agente auditor (Antigravity). Un fallo **BLOQUEANTE** impide el `P
 Comprobar en la migración **y** en la base de datos viva.
 
 - [ ] RLS activo en toda tabla: `select relname, relrowsecurity from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r';`
-- [ ] En `public` solo existen las tablas de `SCHEMA.md`: 4 de la Fase 0, 6 de la Fase 1, 5 de la Fase 3 y 8 de la Fase 4 (23).
+- [ ] En `public` solo existen las tablas de `SCHEMA.md`: 4 de la Fase 0, 6 de la Fase 1, 5 de la Fase 3, 8 de la Fase 4 y 10 de la Fase 6 (33).
 - [ ] Todos los `supabase/tests/*_verify.sql` terminan con `RLS_VERIFY_OK` y no dejan datos.
 - [ ] La persona extraña no ve perfiles, amistades ni grupos ajenos.
 - [ ] `private` oculta el perfil a amigos y miembros de grupo.
@@ -64,6 +64,16 @@ Comprobar en la migración **y** en la base de datos viva.
 - [ ] Quien sale de un grupo deja de ver los fantasmas que creó allí y su Elo.
 - [ ] Borrar una cuenta no cambia el Elo de quienes jugaron con ella en partidas ajenas.
 - [ ] `claim_push_notifications` y `settle_push_notifications` solo las ejecuta `service_role`.
+- [ ] `live_table_members.secret` y `live_table_rooms.secret_state` no se pueden leer desde la API, tampoco siendo anfitrión.
+- [ ] `get_live_table` da a cada persona solo su secreto hasta que la ronda se destapa.
+- [ ] Solo los miembros de una mesa escuchan y hablan en `table:<sala>:<epoch>`, y quien sale pierde el canal.
+- [ ] En `hangouts:<grupo>` solo emite la base, y ningún aviso lleva contenido.
+- [ ] Un trazo de Pictionary no crea ninguna fila ni archivo.
+- [ ] Un menor no recibe packs `adult` ajenos, no puede estar en la mesa cuando se reparte uno ni entrar después.
+- [ ] Un pack `private` no lo ve nadie más, y un bloqueo o salir del grupo cortan el acceso.
+- [ ] Quien no es del grupo no lee ni escribe sus gastos, torneos, votaciones o listas.
+- [ ] Un gasto cuyas partes no suman el total se rechaza, y un torneo desfasado da `stale_hangout`.
+- [ ] Borrar una cuenta no descuadra los gastos del resto.
 
 Aviso esperado del linter: "SECURITY DEFINER function executable by authenticated". Es intencionado en las RPC de `SCHEMA.md`.
 
@@ -74,7 +84,10 @@ Aviso esperado del linter: "SECURITY DEFINER function executable by authenticate
 - [ ] Cero `any`, `@ts-ignore` y stores de Svelte 4.
 - [ ] Los módulos de `src/modules/` no se importan entre sí.
 - [ ] Las rutas usan `import()` y generan chunks separados.
-- [ ] No hay tablas, RPC ni lógica de la Fase 6.
+- [ ] Las reglas de los party games, el reparto, los gastos y los torneos están en `packages/core`, sin red ni azar propio.
+- [ ] Los roles de Hombres Lobo, la validez de los packs y los torneos dan lo mismo en `core` y en la base (`parity-phase6.test.ts`).
+- [ ] Los canales de mesas y quedadas se cierran con `removeChannel` al salir, y al volver la red se relee todo.
+- [ ] Los mensajes recibidos por un canal se validan antes de usarse.
 - [ ] El motor recomendador es puro: sin red, reloj propio ni azar, y cada punto y aviso sale explicado en el resultado.
 - [ ] El canal de una sala se cierra con `removeChannel` al salir, y al volver la red o la pestaña se relee todo.
 - [ ] El Elo, las rachas, los resúmenes y los logros dan lo mismo en `core` y en la base (`supabase/tests/parity.test.ts`).
@@ -96,6 +109,11 @@ Aviso esperado del linter: "SECURITY DEFINER function executable by authenticate
 - [ ] Se puede apuntar una partida sin conexión, cerrar la app y recuperarla; al volver la red se envía sola.
 - [ ] Las partidas sin conexión cuentan en el recomendador.
 - [ ] Las gráficas son CSS o SVG propio, sin librerías, y el código de la Fase 4 no está en el JS inicial.
+- [ ] Cada utilitario, juego, diccionario y herramienta de quedada está en su propio chunk, y ninguno en el JS inicial.
+- [ ] Los utilitarios, los ocho juegos en un móvil y las quedadas del dispositivo funcionan sin conexión ni cuenta.
+- [ ] Una partida, un marcador o un reloj siguen ahí al recargar.
+- [ ] El rol secreto solo se ve mientras se mantiene pulsado.
+- [ ] En `oled`, el lienzo de Pictionary y el selector de dedos también son `rgb(0, 0, 0)`.
 - [ ] La web no pide ni guarda sin conexión nada de `assets/native/`, y en ella no se ofrece escanear.
 - [ ] El service worker funciona en la web y no existe dentro de las apps.
 - [ ] Sin conexión, el centro de actualizaciones lo dice y no rompe nada.

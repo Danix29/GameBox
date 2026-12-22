@@ -103,6 +103,17 @@ export const NOISE_LEVELS = ['quiet', 'talkative', 'loud'] as const;
 export const TEXT_DEPENDENCIES = ['none', 'low', 'medium', 'high'] as const;
 export const PEGI_RATINGS = [3, 7, 12, 16, 18] as const;
 export const EXTERNAL_ID_KEYS = ['bgg_id', 'igdb_id', 'steam_appid', 'android_pkg'] as const;
+/** The party games that come with the app. */
+export const BUILTIN_SLUGS = [
+  'impostor',
+  'tabu',
+  'pictionary',
+  'mimica',
+  'quien_soy',
+  'espia',
+  'hombres_lobo',
+  'codenames',
+] as const;
 
 export type GameKind = (typeof GAME_KINDS)[number];
 export type PlatformId = (typeof PLATFORM_IDS)[number];
@@ -111,6 +122,7 @@ export type SubscriptionSource = (typeof SUBSCRIPTION_SOURCES)[number];
 export type MultiplayerMode = (typeof MULTIPLAYER_MODES)[number];
 export type Motivation = (typeof MOTIVATIONS)[number];
 export type ExternalIdKey = (typeof EXTERNAL_ID_KEYS)[number];
+export type BuiltinSlug = (typeof BUILTIN_SLUGS)[number];
 export type PegiRating = (typeof PEGI_RATINGS)[number];
 
 /** Coarse ages: nobody's exact age or birth year leaves the server. */

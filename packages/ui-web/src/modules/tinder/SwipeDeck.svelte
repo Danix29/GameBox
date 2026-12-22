@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { TinderVoteKind } from '@gamebox/core';
   import type { Card } from './deck.ts';
-  import { effects } from './effects.svelte.ts';
+  import { effects } from '../../lib/effects.svelte.ts';
   import GameCard from './GameCard.svelte';
   import {
     dragTransform,
@@ -12,7 +12,7 @@
     type Drag,
     type SwipeVote,
   } from './gesture.ts';
-  import Glyph from './Glyph.svelte';
+  import Glyph from '../../lib/components/Glyph.svelte';
 
   const VISIBLE = 3;
   const EXIT_MS = 260;

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  BUILTIN_SLUGS,
   GAME_KINDS,
   LIBRARY_STATUSES,
   MOTIVATIONS,
@@ -50,6 +51,8 @@ export const externalIdsSchema = z.strictObject({
     .string()
     .regex(/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/)
     .optional(),
+  /** Only on the party games of the app. Nobody can write it. */
+  builtin_slug: z.enum(BUILTIN_SLUGS).optional(),
 });
 
 export const platformSchema = z.object({

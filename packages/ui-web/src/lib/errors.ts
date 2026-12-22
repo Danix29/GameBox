@@ -64,6 +64,18 @@ const MESSAGES: Readonly<Record<string, string>> = {
   card_not_in_deck: 'Ese juego ya no está entre las cartas.',
   card_vetoed: 'Alguien acaba de vetar ese juego.',
   no_vetoes_left: 'Ya has gastado tus vetos.',
+  invalid_pack: 'Al pack le falta algo: revisa cuántas palabras tiene y que ninguna esté vacía.',
+  too_many_packs: 'Ya tienes 100 packs. Borra alguno antes de añadir más.',
+  pack_not_found: 'Ese pack ya no existe.',
+  adult_pack_not_allowed: 'Con gente menor de 18 en la sala no se puede jugar con un pack para adultos.',
+  too_many_players: 'Sois demasiadas personas para este juego.',
+  round_not_started: 'Todavía no se ha repartido.',
+  not_your_turn: 'Ahora no te toca a ti.',
+  invalid_hangout: 'Falta algún dato o alguno no es válido. Revísalo.',
+  hangout_not_found: 'Alguien lo ha borrado mientras tanto.',
+  too_many_hangouts: 'Este grupo ha llegado al máximo. Borra algo antiguo antes de añadir más.',
+  stale_hangout: 'Alguien ha cambiado el torneo a la vez que tú. Revisa el cuadro y apunta tu resultado otra vez.',
+  already_taken: 'Otra persona ya se ha apuntado a traerlo.',
   invalid_claim_code: 'El código no es válido, ya se ha usado o ha caducado. Pide uno nuevo.',
 };
 

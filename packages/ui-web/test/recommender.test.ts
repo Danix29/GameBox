@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import type { RecommenderPool } from '@gamebox/core';
+import { DEFAULT_RECOMMENDER_FILTERS, type RecommenderPool } from '@gamebox/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { indexCatalog } from '../src/lib/catalog-index.ts';
 import { clearDatabase, db } from '../src/lib/db.ts';
@@ -11,7 +11,7 @@ import {
   setupSchema,
   toggleGroup,
 } from '../src/modules/recommender/setup.ts';
-import { gatherCandidates, type ShelfSources } from '../src/lib/shelf.ts';
+import { gatherCandidates, playNowHash, savedFiltersSchema, type ShelfSources } from '../src/lib/shelf.ts';
 import {
   landingRotation,
   pickIndex,
@@ -115,8 +115,24 @@ describe('games on the table', () => {
       overrides: [],
       players: 3,
       plays: new Map(),
+      includesBuiltin: false,
       ...changes,
     });
+  it('adds the party games of the app only when asked, each with a way to play it', () => {
+    expect(gather({})).toEqual([]);
+    const candidates = gather({ includesBuiltin: true });
+    expect(candidates).toHaveLength(8);
+    expect(candidates.map(({ game }) => playNowHash(game))).toContain('#/utilitarios?juego=impostor');
+    expect(playNowHash(catan)).toBeNull();
+  });
+
+  it('opens filters kept before the party games existed', () => {
+    const old: Record<string, unknown> = { ...DEFAULT_RECOMMENDER_FILTERS, maxSetupMin: 5 };
+    delete old.includeBuiltinParty;
+    expect(savedFiltersSchema.parse(old)).toEqual({ ...DEFAULT_RECOMMENDER_FILTERS, maxSetupMin: 5 });
+    expect(savedFiltersSchema.safeParse('x').success).toBe(false);
+  });
+
   const override = {
     group_id: GROUP,
     game_id: catan.id,

@@ -14,6 +14,9 @@ class Session {
   status = $state<Status>('loading');
   profile = $state.raw<Profile | null>(null);
   error = $state('');
+  /** Whoever only needs this is not disturbed when the profile is read again. */
+  readonly myId = $derived(this.profile?.id ?? null);
+  readonly myName = $derived(this.profile?.display_name ?? null);
   #listening = false;
 
   async start(): Promise<void> {

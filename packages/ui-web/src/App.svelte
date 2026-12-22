@@ -29,9 +29,9 @@
   <header class="flex items-center justify-between gap-3 px-4 pt-[calc(1rem+env(safe-area-inset-top))] md:px-0 md:pt-0">
     <a href="#/biblioteca" class="font-display text-2xl font-bold">GameBox</a>
     <div class="flex gap-2">
-      {#if session.profile}
+      {#if session.myId}
         {#await import('./lib/components/Inbox.svelte') then { default: Inbox }}
-          {#key session.profile.id}<Inbox profileId={session.profile.id} />{/key}
+          {#key session.myId}<Inbox profileId={session.myId} />{/key}
         {:catch}<!-- The rest of the app does not need it. -->{/await}
       {/if}
       <a
@@ -195,6 +195,8 @@
     .shelf {
       position: sticky;
       top: 6.5rem;
+      /* Stretched to the height of the page it would have nowhere to stick. */
+      align-self: start;
       inset-inline: auto;
       grid-template-columns: 1fr;
       align-content: start;

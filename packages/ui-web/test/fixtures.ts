@@ -3,6 +3,7 @@ import { normalizeTitle, type CustomGameInput, type Game, type LibraryItem } fro
 export const uuid = (n: number): string =>
   `3f0c5a52-6a53-4c39-9a7f-${n.toString(16).padStart(12, '0')}`;
 export const ME = uuid(0xa);
+export const OTHER = uuid(0xc);
 const NOW = '2026-12-21T19:00:00.000Z';
 
 const specs = {

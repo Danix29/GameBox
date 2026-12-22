@@ -12,6 +12,8 @@ Fase 4: implementada en `0008_phase4_history_elo_loans_achievements.sql` y verif
 
 Fase 5: `0009_phase5_hardening.sql` corrige tres hallazgos de la auditoría de la Fase 4 y la verifica `0007_phase5_hardening_verify.sql`. No añade tablas, columnas ni RPC: las apps nativas usan las mismas que la web.
 
+Fase 6: implementada en `0010_phase6_utilities_party_hangouts.sql` y verificada por `0008_phase6_rls_verify.sql`.
+
 ## Tablas
 
 ### `public.profiles`
@@ -423,10 +425,114 @@ La 0008 corrige además tres puntos de la auditoría de la Fase 3: una propuesta
 
 Las partidas que apuntó la propia persona se borran con su cuenta, y el Elo de quienes jugaron en ellas se recalcula.
 
-## Reserved Future Tables (no crear todavía)
+# Fase 6: mesa en vivo, party games y quedadas
 
-| Fase | Tablas previstas |
+Diez tablas nuevas. Ninguna acepta escrituras directas: todo pasa por las RPC.
+
+## Tablas de la Fase 6
+
+### Juegos de la app en `public.games`
+
+Los ocho party games son filas del catálogo con `kind = 'party'` y `external_ids.builtin_slug`: `impostor`, `tabu`, `pictionary`, `mimica`, `quien_soy`, `espia`, `hombres_lobo` y `codenames`. Tienen identificadores fijos (`6a3eb0c5-0000-4000-8000-00000000000N`), los mismos que `BUILTIN_PARTY_GAMES` en `packages/core`. Nadie necesita una copia. El trigger `games_guard_builtin` impide que una sesión cree o cambie un `builtin_slug`.
+
+### `public.party_word_packs`
+
+| Columna | Definición |
 |---|---|
-| 6 | `utility_presets`, `party_packs`, `party_sessions` |
+| `id` | `uuid PK`. Lo genera el dispositivo |
+| `game_type` | Uno de los ocho juegos |
+| `title` | 1-60 caracteres |
+| `age_tier` | `kids`, `family`, `adult` |
+| `words_json` | De 1 a 500 cartas `{text, hint?, list?}` y 96 KB como máximo (`private.is_card_list`) |
+| `owner_user_id` | FK `profiles ON DELETE CASCADE`; `NULL` solo si `is_builtin` |
+| `owner_group_id` | FK `groups`; solo con `visibility = 'group'` |
+| `visibility` | `friends`, `group`, `private` |
+| `is_builtin`, `created_at`, `updated_at`, `deleted_at` | El borrado es lógico durante 30 días |
+
+Los packs que trae la app no están aquí: van en el cliente, un archivo por juego, para que funcionen sin conexión. Al borrar un grupo, sus packs pasan a `private` y siguen siendo de quien los escribió.
+
+### `public.live_table_rooms`
+
+| Columna | Definición |
+|---|---|
+| `code` | 10 caracteres, `UNIQUE`. Cambia al expulsar a alguien |
+| `host_profile_id` | FK `profiles ON DELETE CASCADE` |
+| `group_id` | FK `groups ON DELETE CASCADE`, opcional: solo entran sus miembros |
+| `game` | Uno de los ocho juegos, o `dice`, `score`, `counters`, `clock` |
+| `round`, `is_revealed` | Ronda en curso y si ya se han enseñado las cartas |
+| `channel_epoch` | Forma parte del nombre del canal. Sube cuando alguien sale |
+| `public_state` | Lo que ve toda la mesa: `tier`, `starter_id`, tablero de Codenames, lugares del Espía |
+| `secret_state` | Mazo por repartir y clave de Codenames. **Ningún rol de la API puede leerla** |
+| `expires_at` | Un día |
+
+### `public.live_table_members`
+
+`id`, `room_id`, `profile_id` (`UNIQUE` por sala), `joined_at` y `secret`: el rol o la palabra de esa ronda. **`secret` no se puede leer desde la API**; solo `get_live_table` lo entrega, y solo a su dueño.
+
+### Quedadas
+
+Todas cuelgan de un grupo con `ON DELETE CASCADE`. Los importes son céntimos enteros.
+
+| Tabla | Contenido |
+|---|---|
+| `hangout_expenses` | Gasto o pago (`kind`), categoría (`hangout`, `game`), importe, quién pagó (perfil o nombre) y fecha |
+| `hangout_expense_shares` | Lo que toca a cada persona y cuándo lo pagó (`settled_at`). Una persona no se repite en un gasto |
+| `hangout_tournaments` | `bracket_json`: eliminatoria o liga, de 2 a 64 participantes y hasta 190 partidos (`private.is_bracket`) |
+| `hangout_polls` | Pregunta, tema (`date`, `food`, `place`, `other`), 2-12 opciones y `closed_at` |
+| `hangout_poll_votes` | PK `(poll_id, profile_id)`, opciones elegidas |
+| `hangout_bring_lists`, `hangout_bring_items` | Qué hay que llevar, quién lo lleva y si está hecho |
+
+Los sorteos se hacen en el dispositivo y no se guardan en la base.
+
+## RPC de la Fase 6
+
+Todas son `SECURITY DEFINER` con `SET search_path = public` y `EXECUTE` solo para `authenticated`.
+
+| RPC | Qué hace |
+|---|---|
+| `save_party_pack(payload)`, `delete_party_pack(pack_id)` | Guarda o borra un pack propio. Máximo 100 por persona |
+| `list_party_packs()` | Los propios y los que se comparten con quien llama |
+| `create_live_table(game, target_group_id)` | Abre una mesa. Máximo 20 por anfitrión |
+| `join_live_table(code)` | Entra. Máximo 20 personas. Un bloqueo, una mesa de otro grupo o un código falso dan el mismo error, `room_not_available` |
+| `remove_live_table_member(member_id)` | Salir, o que el anfitrión saque a alguien. Si sale el anfitrión, la mesa se cierra |
+| `get_live_table(room_id)` | La mesa, sus miembros y **mi** secreto. Los de los demás, solo cuando `is_revealed` |
+| `deal_table_round(room_id, setup)` | Solo el anfitrión. El servidor elige la carta y los roles: ni su móvil sabe qué le ha tocado a cada uno |
+| `draw_table_card(room_id)` | Siguiente carta de Tabú, Pictionary o Mímica, solo para quien la pide |
+| `reveal_table_card(room_id, card_index)` | Codenames: destapa una palabra. Quien conoce la clave no puede |
+| `reveal_table_round(room_id)` | Solo el anfitrión: enseña todas las cartas |
+| `get_hangouts(target_group_id)` | Todo lo del grupo |
+| `push_hangout_changes(target_group_id, changes)` | Hasta 200 cambios. Cada uno se acepta o se rechaza por separado, así que la cola sin conexión no se atasca |
+| `my_party_pack_ids()`, `my_live_table_ids()`, `my_live_table_topics()` | Helpers de las políticas |
+
+Tipos de cambio de una quedada: `expense`, `settle`, `tournament`, `poll`, `vote`, `close_poll`, `list`, `item`, `assign`, `done` y `delete`. Por grupo caben 1.000 gastos, 100 torneos, 200 votaciones y 100 listas de 60 cosas.
+
+**Funciones anteriores que cambian:** `check_tinder_filters` admite `includeBuiltinParty`; con ese filtro, `save_tinder_settings` no exige biblioteca y `get_tinder_room_pool` y `publish_tinder_deck` incluyen los ocho juegos. `claim_ghost_profile` traslada las quedadas del fantasma. `export_my_data` pasa a `schema_version` 5.
+
+## Canales de Realtime
+
+| Canal (privado) | Quién escucha | Quién habla | Qué viaja |
+|---|---|---|---|
+| `table:<sala>:<epoch>` | Miembros de la mesa | Miembros y la base | Marcador, dados, relojes y trazos de Pictionary (Broadcast), y quién está (Presence). La base solo avisa de que hay que releer |
+| `hangouts:<grupo>` | Miembros del grupo | Solo la base | Solo que algo cambió |
+
+- **Pictionary no escribe trazos ni imágenes en Postgres ni en Storage.** Los puntos viajan por Broadcast y viven en la memoria de cada móvil.
+- **Ningún secreto viaja por un canal.** Cada móvil lee el suyo con `get_live_table`.
+- **Por qué existe `channel_epoch`:** Realtime solo comprueba el permiso al entrar. Cuando alguien sale, la mesa se muda a un canal nuevo y a quien salió le queda uno en el que ya no habla nadie.
+
+## RLS de la Fase 6
+
+44. Un pack lo leen su autor, sus amistades si es `friends` y los miembros del grupo si es `group`. `private`, un bloqueo o salir del grupo cortan el acceso.
+45. Un pack `adult` ajeno no se enseña a menores de 18. En una mesa con un menor no se puede repartir uno, y un menor no puede entrar mientras haya uno repartido. Sin año de nacimiento no se trata a nadie como menor: para eso está el filtro parental.
+46. Una mesa solo la ven quienes están sentados en ella. Un bloqueo con el anfitrión o salir de su grupo levanta a esa persona al momento.
+47. Nadie, ni el anfitrión, puede leer `secret` ni `secret_state` desde la API. El narrador de Hombres Lobo recibe los roles porque no juega.
+48. Una quedada la ven y la escriben los miembros del grupo. Editar o borrar un gasto, cerrar una votación y borrar torneos o listas corresponde a quien los creó, o a `owner` y `admin`.
+49. Un gasto solo puede nombrar a miembros del grupo o a invitados escritos a mano, y las partes suman exactamente el total. Marcar una deuda como pagada corresponde a quien debe, a quien cobra o a quien gestiona el gasto.
+50. Si dos personas apuntan resultados del mismo torneo a la vez, la segunda recibe `stale_hangout` y no pisa nada. La lista de participantes no cambia después de crearlo.
+51. Borrar una cuenta la sustituye por «Persona eliminada xxxx» en gastos y torneos, para que las cuentas del resto sigan cuadrando.
+52. `export_my_data` incluye los packs propios, las mesas abiertas y solo la parte de cada quedada que es de quien exporta.
+
+Verificada por `0008_phase6_rls_verify.sql`; la igualdad entre la base y `packages/core`, por `parity-phase6.test.ts`.
+
+**Límites conocidos:** quien está sentado en una mesa puede mandar por el canal un marcador falso, porque eso no pasa por la base; los demás móviles comprueban la forma de cada mensaje, no que sea cierto. Los roles y las palabras sí los reparte el servidor.
 
 Cuando una tabla futura referencie `profiles`, `claim_ghost_profile` y `export_my_data` deben ampliarse en la misma migración.

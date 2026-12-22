@@ -1,16 +1,19 @@
 <script lang="ts">
   import type { Game } from '@gamebox/core';
+  import { playNowHash } from '../shelf.ts';
   import Cover from './Cover.svelte';
 
   const { game }: { game: Game } = $props();
+  const playNow = $derived(playNowHash(game));
 </script>
 
 <div class="winner">
   <div class="w-20 flex-none text-[0.6875rem]"><Cover {game} /></div>
-  <p class="min-w-0">
+  <p class="min-w-0 flex-1">
     <span class="block font-semibold">Hoy toca</span>
     <strong class="block font-display text-2xl leading-tight break-words">{game.title}</strong>
   </p>
+  {#if playNow}<a class="btn flex-none" href={playNow}>Jugar ahora</a>{/if}
 </div>
 
 <style>
