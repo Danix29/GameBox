@@ -111,12 +111,25 @@ export async function encryptPayload(
   return concat(salt, size, new Uint8Array([sender.length]), sender, new Uint8Array(sealed));
 }
 
+/** Same list as the check of push_subscriptions.endpoint. Nothing else is a push service. */
+const PUSH_ENDPOINT =
+  /^https:\/\/(fcm\.googleapis\.com|jmt17\.google\.com|([a-z0-9-]+\.)*(push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com))\//;
+
+/**
+ * The database already checks it. Repeated here because this server, which holds the service key,
+ * would otherwise write to any address that got into the table. No ports, users nor bare IPs.
+ */
+export const isPushEndpoint = (endpoint: string): boolean =>
+  endpoint.length <= 1000 && PUSH_ENDPOINT.test(endpoint) && URL.canParse(endpoint);
+
+/** Throws `invalid_endpoint` before signing anything for an address that is not a push service. */
 export async function buildPushRequest(
   target: PushTarget,
   payload: string,
   keys: VapidKeys,
   nowMs: number,
 ): Promise<Request> {
+  if (!isPushEndpoint(target.endpoint)) throw new Error('invalid_endpoint');
   return new Request(target.endpoint, {
     method: 'POST',
     headers: {

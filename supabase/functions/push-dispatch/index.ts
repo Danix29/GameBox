@@ -14,6 +14,7 @@ const env: DispatchEnv = {
   VAPID_PUBLIC_KEY: Deno.env.get('VAPID_PUBLIC_KEY'),
   VAPID_PRIVATE_KEY: Deno.env.get('VAPID_PRIVATE_KEY'),
   VAPID_SUBJECT: Deno.env.get('VAPID_SUBJECT'),
+  ALLOWED_ORIGINS: Deno.env.get('ALLOWED_ORIGINS'),
   PUSH_DISPATCH_SECRET: Deno.env.get('PUSH_DISPATCH_SECRET'),
 };
 
