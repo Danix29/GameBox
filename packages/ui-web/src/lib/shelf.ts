@@ -7,8 +7,8 @@ import {
   type RecommenderFilters,
   type RecommenderParticipant,
 } from '@gamebox/core';
-import { indexCatalog, type Catalog } from '../../lib/catalog-index.ts';
-import type { PersonPool } from './pool.ts';
+import { indexCatalog, type Catalog } from './catalog-index.ts';
+import type { PersonPool } from './pools.ts';
 
 export interface ShelfSources {
   mine: readonly LibraryItem[];

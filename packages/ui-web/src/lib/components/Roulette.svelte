@@ -2,11 +2,11 @@
   import type { Game } from '@gamebox/core';
   import { tick } from 'svelte';
   import Winner from './Winner.svelte';
-  import { landingRotation, pickIndex, sliceColor } from './tiebreak.ts';
+  import { landingRotation, pickIndex, sliceColor } from '../tiebreak.ts';
 
   const SPIN_MS = 4200;
 
-  const { games, onclose }: { games: readonly Game[]; onclose: () => void } = $props();
+  const { games, onaccept }: { games: readonly Game[]; onaccept: (winner: Game) => void } = $props();
 
   let discarded = $state.raw<readonly string[]>([]);
   let winner = $state.raw<Game | null>(null);
@@ -93,7 +93,7 @@
   </div>
   <div class="mt-4 flex flex-wrap gap-3">
     {#if winner}
-      <button type="button" class="btn" onclick={onclose}>¡A jugar!</button>
+      <button type="button" class="btn" onclick={() => winner && onaccept(winner)}>¡A jugar!</button>
       {#if options.length > 1}
         <button type="button" class="btn btn-quiet" onclick={spinWithoutWinner}>
           {options.length === 2 ? 'Mejor el otro' : 'Girar otra vez sin este'}

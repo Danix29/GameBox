@@ -1,10 +1,10 @@
 <script lang="ts">
   import type { Game } from '@gamebox/core';
   import Modal from '../../lib/components/Modal.svelte';
-  import Chip from './Chip.svelte';
+  import Chip from '../../lib/components/Chip.svelte';
   import Elimination from './Elimination.svelte';
-  import Roulette from './Roulette.svelte';
-  import { TIEBREAK_MAX } from './tiebreak.ts';
+  import Roulette from '../../lib/components/Roulette.svelte';
+  import { TIEBREAK_MAX } from '../../lib/tiebreak.ts';
 
   const COUNT_MIN = 3;
 
@@ -24,7 +24,7 @@
 
 <Modal title="¿No os decidís?" {onclose}>
   {#if mode === 'roulette'}
-    <Roulette games={finalists} {onclose} />
+    <Roulette games={finalists} onaccept={onclose} />
   {:else if mode === 'elimination'}
     <Elimination games={finalists} {names} {onclose} />
   {:else}

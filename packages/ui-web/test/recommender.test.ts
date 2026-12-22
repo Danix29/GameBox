@@ -3,15 +3,15 @@ import type { RecommenderPool } from '@gamebox/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { indexCatalog } from '../src/lib/catalog-index.ts';
 import { clearDatabase, db } from '../src/lib/db.ts';
-import { loadMeta, loadPools, splitPool } from '../src/modules/recommender/pool.ts';
+import { toggle } from '../src/lib/players.ts';
+import { loadMeta, loadPools, splitPool } from '../src/lib/pools.ts';
 import {
   DEFAULT_SETUP,
   listParticipants,
   setupSchema,
-  toggle,
   toggleGroup,
 } from '../src/modules/recommender/setup.ts';
-import { gatherCandidates, type ShelfSources } from '../src/modules/recommender/shelf.ts';
+import { gatherCandidates, type ShelfSources } from '../src/lib/shelf.ts';
 import {
   landingRotation,
   pickIndex,
@@ -19,7 +19,7 @@ import {
   sliceColor,
   TIEBREAK_MAX,
   turnOf,
-} from '../src/modules/recommender/tiebreak.ts';
+} from '../src/lib/tiebreak.ts';
 import { makeGame, makeItem, ME, uuid } from './fixtures.ts';
 
 const server = vi.hoisted(() => ({
