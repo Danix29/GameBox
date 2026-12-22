@@ -1,12 +1,12 @@
 # GameBox
 
-Local-first, zero-cost organizer for board games, video games and party utilities. Early stage: accounts, friends, groups, an offline-first game library with imports from Steam, BoardGameGeek, IGDB and CSV files, and a recommender that explains what to play tonight and why. The interface is in Spanish.
+Local-first, zero-cost organizer for board games, video games and party utilities. Early stage: accounts, friends, groups, an offline-first game library with imports from Steam, BoardGameGeek, IGDB and CSV files, a recommender that explains what to play tonight and why, and Tinder-style rooms to agree on a game live, over several days or on a single phone without connection. The interface is in Spanish.
 
 ## Structure
 
 | Path | Content |
 |---|---|
-| `packages/core` | Pure domain: schemas, visibility, cross-play, library view, recommender and file importer |
+| `packages/core` | Pure domain: schemas, visibility, cross-play, library view, recommender, Tinder rooms and file importer |
 | `packages/ui-web` | Svelte 5 PWA |
 | `services/worker-proxy` | Cloudflare Worker for third-party APIs |
 | `supabase` | Postgres migrations and RLS tests |

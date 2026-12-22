@@ -6,6 +6,8 @@ Fase 1: implementada en `0004_phase1_catalog_library.sql` y verificada por `0002
 
 Fase 2: implementada en `0006_phase2_recommender_helpers.sql` y verificada por `0004_phase2_rls_verify.sql`. No añade tablas.
 
+Fase 3: implementada en `0007_phase3_tinder_rooms.sql` y verificada por `0005_phase3_rls_verify.sql`.
+
 ## Tablas
 
 ### `public.profiles`
@@ -235,11 +237,84 @@ Dos RPC de solo lectura. Solo `authenticated` puede ejecutarlas; `private.age_ti
 
 La app pide el pool sin `group_ids`: las estanterías ya están en el dispositivo, con las ediciones sin enviar. Ese parámetro sirve a quien no tenga réplica local.
 
+# Fase 3: salas Tinder
+
+## Tablas de la Fase 3
+
+### `public.tinder_rooms`
+
+| Columna | Definición |
+|---|---|
+| `id` | `uuid PK DEFAULT gen_random_uuid()` |
+| `code` | `text UNIQUE NOT NULL`, 10 caracteres sin `I`, `O`, `0` ni `1` |
+| `host_profile_id` | `uuid NOT NULL REFERENCES profiles ON DELETE CASCADE` |
+| `group_id` | `uuid REFERENCES groups ON DELETE SET NULL`; si existe, solo entra gente del grupo |
+| `mode` | `live`, `async` o `pass_and_play`. El último está reservado: esas partidas no salen del dispositivo |
+| `status` | `text DEFAULT 'configuring'`: `configuring`, `swiping`, `tiebreak`, `finished`, `cancelled` |
+| `selected_library_profile_ids`, `selected_library_group_ids` | `uuid[]`, hasta 50 y 20. **No se leen por la API**; solo los recibe quien creó la sala |
+| `active_filters` | `jsonb`: lo que difiere de los filtros por defecto del motor |
+| `deck_version`, `deck_game_ids`, `deck_ready` | Mazo compartido. La versión sube cuando cambian los filtros o la gente |
+| `match_threshold_pct` | `smallint DEFAULT 100 CHECK (51..100)` |
+| `vetoes_per_player` | `smallint DEFAULT 1 CHECK (0..2)` |
+| `matched_game_id` | `uuid REFERENCES games ON DELETE SET NULL` |
+| `expires_at` | Cierre de la votación: por defecto 1 día (`live`) o 7 (`async`), entre 5 minutos y 31 días |
+| `created_at`, `updated_at` | `timestamptz` |
+
+### `public.tinder_room_participants`
+
+`id`, `room_id`, `profile_id` **o** `guest_name` (`CHECK`: exactamente uno), `age_tier`, `experience_level`, `is_host` y `joined_at`. Una fila por perfil y sala. Los invitados cuentan como jugadores para el motor, pero no votan. `age_tier` y `experience_level` no se leen directamente.
+
+### `public.tinder_filter_proposals` y `public.tinder_proposal_votes`
+
+Propuesta: `room_id`, `proposer_profile_id`, `proposed_patch jsonb`, `summary` (hasta 200), `status` (`open`, `accepted`, `rejected`, `expired`), `created_at` y `resolved_at`. Voto: PK `(proposal_id, voter_profile_id)` y `approve`.
+
+### `public.tinder_votes`
+
+PK `(room_id, deck_version, game_id, participant_id)` y `vote`: `no`, `yes`, `superlike` o `veto`. Al publicar un mazo nuevo, los votos de los juegos que siguen pasan a su versión.
+
+## RPC de la Fase 3
+
+Solo `authenticated`. Toda escritura bloquea antes la fila de la sala (`FOR UPDATE`), así que vetos, mayorías y matches se cuentan de uno en uno.
+
+| RPC | Regla |
+|---|---|
+| `create_tinder_room(...)` | Crea la sala con sus bibliotecas, filtros, mayoría, vetos, invitados (hasta 10) y plazo. Máximo 20 salas abiertas |
+| `update_tinder_room(...)` | Quien la creó, solo antes de empezar |
+| `join_tinder_room(code)` | Hasta 20 participantes. Un único error para código erróneo, bloqueo o grupo ajeno |
+| `remove_tinder_participant(participant_id)` | Salir, o sacar a alguien: entonces cambia el código. Si sale quien la creó, se cancela |
+| `start_tinder_room(room_id)` | Quien la creó, con dos cuentas o más |
+| `get_tinder_room(room_id)` | Sala, participantes, propuestas abiertas y mis votos |
+| `get_tinder_room_pool(room_id)` | Copias, juegos, cross-play y medias para construir el mazo |
+| `get_tinder_room_progress(room_id)` | Totales por carta y persona. Qué se votó, solo al acabar la votación |
+| `list_my_tinder_rooms()` | Mis 30 salas más recientes |
+| `publish_tinder_deck(room_id, deck_version, game_ids)` | Vale el primer mazo de cada versión. El servidor quita lo que no esté en las bibliotecas, lo vetado y, con filtro parental, lo de 16 o más |
+| `cast_tinder_vote(room_id, game_id, vote)` | Vota o cambia el voto. Un veto no se deshace |
+| `propose_tinder_filter_change(room_id, patch, summary)` | Cualquier participante; una abierta por persona, durante un día |
+| `vote_tinder_filter_proposal(proposal_id, approve)` | Se aplica con más de la mitad de las cuentas de la sala |
+| `close_tinder_voting(room_id)` | Quien la creó pasa al desempate |
+| `relax_tinder_filters(room_id, patch)` | Quien la creó, en el desempate. Nunca cambia el filtro parental |
+| `resolve_tinder_tiebreak(room_id, game_id)` | Quien la creó elige entre los juegos no vetados |
+| `my_tinder_room_ids()` | Salas a las que tengo acceso ahora. La usan las políticas |
+
+## RLS de la Fase 3
+
+24. Una sala y lo suyo solo los ve quien participa. Un bloqueo con quien la creó o salir del grupo de la sala lo corta en el acto.
+25. Ninguna tabla de salas acepta escrituras directas.
+26. El voto es secreto hasta que la sala termina: cada persona lee solo los suyos. Mientras se vota se sabe cuántos han votado cada carta y si está vetada. En el desempate se ven los totales; al terminar, quién votó qué.
+27. Se juega con lo que puede ver quien creó la sala. Los ítems `private` nunca entran, tampoco los suyos, ni los de quien tenga un bloqueo con alguien de la sala.
+28. Un juego propio solo entra si lo puede ver toda la sala.
+29. El dueño de una copia solo se nombra a quien ya podía verla.
+30. Con alguien menor de 16 en la sala, solo quien la creó, y si es mayor, puede quitar el filtro parental. Si entra otro menor, se reactiva.
+31. El canal de Realtime `tinder:<id>` es privado: participantes reciben y anuncian su presencia, y nadie puede emitir. Los avisos `room` y `progress` los manda la base, sin datos.
+
+`claim_ghost_profile` y `export_my_data` (versión 3) incluyen las salas.
+
+**Límites conocidos:** quien participa publica el orden del mazo, así que podría alterar el orden o dejar juegos fuera, pero no colar ninguno. En una sala de dos, el resultado revela el voto de la otra persona.
+
 ## Reserved Future Tables (no crear todavía)
 
 | Fase | Tablas previstas |
 |---|---|
-| 3 | `tinder_rooms`, `tinder_room_members`, `tinder_votes` |
 | 4 | `matches`, `match_players`, `elo_ratings`, `achievements`, `profile_achievements` |
 | 6 | `utility_presets`, `party_packs`, `party_sessions` |
 
