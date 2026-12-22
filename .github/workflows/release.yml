@@ -175,7 +175,11 @@ jobs:
           mkdir release
           cp apps/desktop-agent/src-tauri/target/release/bundle/nsis/*-setup.exe "release/GameBox-$VERSION-setup.exe"
       - name: Open the app and check it
-        run: node scripts/smoke-desktop.mjs "$(ls apps/desktop-agent/src-tauri/target/release/*.exe | head -1)"
+        # Runners are administrators, and for them WebView2 only takes arguments from this key.
+        run: |
+          MSYS_NO_PATHCONV=1 reg add 'HKLM\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments' \
+            /v gamebox-desktop.exe /t REG_SZ /d --remote-debugging-port=9333 /f
+          node scripts/smoke-desktop.mjs apps/desktop-agent/src-tauri/target/release/gamebox-desktop.exe
         timeout-minutes: 3
       - uses: actions/upload-artifact@v7
         with:

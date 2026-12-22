@@ -46,9 +46,11 @@ En este ordenador hay JDK 17 y Android SDK, pero no JDK 21, Rust ni MSVC. Por es
 | APK de CI en un emulador (Android 14) | Sí | |
 | Rust: `fmt`, `clippy -D warnings` y tests (50 en Linux, 49 en Windows) | | `desktop-verify` |
 | Publicación completa sin publicar: web, APK firmado con una clave de usar y tirar e instalador de Windows | Huellas comprobadas | `release.yml`, ejecución temporal |
-| App de Windows abierta: interfaz, escáneres, comandos vetados y navegación | | `release.yml`, `scripts/smoke-desktop.mjs` |
+| App de Windows abierta: interfaz, escáneres, comandos vetados y navegación (`scripts/smoke-desktop.mjs`) | Sí, compilada en CI | Sí, en `windows-latest` con los mismos comandos que `release.yml` |
 
 **En el emulador:** la app abre en 1,1 s, confirma el arranque, distingue un juego de una app normal, y rechaza una dirección ajena y una huella mal formada.
+
+**En un PC real:** la app compilada en CI lee las bibliotecas de Steam y Hydra que hay instaladas. No se ha guardado nada en ninguna cuenta.
 
 ## Rendimiento del motor
 
@@ -173,7 +175,7 @@ Chromium a 384×824 y 1280×800, con la base real en PGlite y los puentes de Cap
 - **Escritorio:** cada estado de una fuente, carpeta de ROMs, guardar tres cambios y volver a escanear sin que proponga nada. Los ajustes sobreviven a la recarga.
 - **Consola:** 0 errores de la app y 0 avisos de CSP.
 
-**No probado:** un Samsung S23 Ultra real, 120 Hz, una actualización real de principio a fin (no hay ninguna release publicada), las bibliotecas reales de Steam, Epic, Hydra y Playnite de un ordenador, iniciar sesión dentro de las apps contra el Supabase real, y lo pendiente de la Fase 4 (Web Push real, Safari y Firefox).
+**No probado:** un Samsung S23 Ultra real, 120 Hz, una actualización real de principio a fin (no hay ninguna release publicada), las bibliotecas reales de Epic y Playnite, iniciar sesión dentro de las apps contra el Supabase real, y lo pendiente de la Fase 4 (Web Push real, Safari y Firefox).
 
 ## Limitaciones conocidas
 

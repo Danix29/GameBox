@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 
+/** As administrator it has to come from the registry instead: see release.yml. */
 const PORT = 9333;
 const exe = process.argv[2];
 if (!exe) throw new Error('Usage: node scripts/smoke-desktop.mjs <exe>');
