@@ -4,6 +4,8 @@ on:
   pull_request:
     paths: &paths
       - apps/desktop-agent/**
+      # Its version is the one of the app.
+      - package.json
       - .github/workflows/desktop.yml
   push:
     branches: [main]
