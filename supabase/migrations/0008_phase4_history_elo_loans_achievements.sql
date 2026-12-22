@@ -1692,7 +1692,7 @@ begin
     'ratings', coalesce((
       select jsonb_agg(to_jsonb(r)) from public.player_ratings r
       join public.profiles p on p.id = r.profile_id
-      where p.id = me or public.can_view_resource(p.id, p.privacy_default)), '[]'::jsonb),
+      where p.created_by_profile_id = me or public.can_view_resource(p.id, p.privacy_default)), '[]'::jsonb),
     'metrics', private.achievement_metrics(me),
     'achievements', coalesce((
       select jsonb_agg(to_jsonb(a) - 'created_by_profile_id' || jsonb_build_object(
