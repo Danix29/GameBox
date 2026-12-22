@@ -8,7 +8,7 @@
   import type { Owner } from './importer.ts';
   import { library } from '../../lib/library.svelte.ts';
   import LibraryView from './LibraryView.svelte';
-  import SyncStatus from './SyncStatus.svelte';
+  import SyncStatus from '../../lib/components/SyncStatus.svelte';
 
   const TABS = [
     { id: 'mine', label: 'Mi biblioteca' },

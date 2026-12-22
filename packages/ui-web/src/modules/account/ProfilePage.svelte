@@ -148,7 +148,7 @@
   {#if pendingChanges > 0}
     <ConfirmDialog
       title="Hay cambios sin guardar en tu cuenta"
-      body={`No hemos podido enviar ${pendingChanges === 1 ? '1 cambio' : `${pendingChanges} cambios`} de tu biblioteca. Si cierras sesión ahora se perderán. Conéctate y vuelve a intentarlo para conservarlos.`}
+      body={`No hemos podido enviar ${pendingChanges === 1 ? '1 cambio' : `${pendingChanges} cambios`} de tus juegos o partidas. Si cierras sesión ahora se perderán. Conéctate y vuelve a intentarlo para conservarlos.`}
       confirmLabel="Cerrar sesión y perderlos"
       onconfirm={() => session.signOut()}
       onclose={() => (pendingChanges = 0)}

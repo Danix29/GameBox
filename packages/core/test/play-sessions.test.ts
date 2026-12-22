@@ -39,7 +39,7 @@ describe('playSessionInputSchema', () => {
   it('accepts a match', () => {
     expect(playSessionInputSchema.parse(input)).toEqual(input);
   });
-  it.each<[string, Partial<Record<keyof PlaySessionInput, unknown>>]>([
+  it.each<[string, Record<string, unknown>]>([
     ['nobody', { participants: [] }],
     ['the same person twice', { participants: [first, first] }],
     ['a player who is both', { participants: [{ ...first, guest_name: 'X' }] }],

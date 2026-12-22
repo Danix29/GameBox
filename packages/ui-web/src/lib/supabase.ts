@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { AUTH_STORAGE_KEY } from './auth-storage.ts';
 import { UserError } from './errors.ts';
+import { createPushNudge } from './push-nudge.ts';
 
 // Zod compiles validators with `new Function`, which our CSP forbids.
 z.config({ jitless: true });
@@ -38,8 +39,16 @@ export async function unwrap(request: PromiseLike<Result>): Promise<unknown> {
   return data;
 }
 
-export const rpc = (name: string, args?: Record<string, unknown>) =>
-  unwrap(supabase().rpc(name, args));
+/** Public half of the VAPID pair. Without it Web Push does not exist, and nothing calls it. */
+export const PUSH_PUBLIC_KEY: string = import.meta.env['VITE_VAPID_PUBLIC_KEY'] ?? '';
+
+const nudgePush = createPushNudge(() => supabase().functions.invoke('push-dispatch'));
+
+export async function rpc(name: string, args?: Record<string, unknown>): Promise<unknown> {
+  const data = await unwrap(supabase().rpc(name, args));
+  if (PUSH_PUBLIC_KEY) nudgePush(name);
+  return data;
+}
 
 export function check<T>(schema: z.ZodType<T>, value: unknown, message: string): T {
   const result = schema.safeParse(value);

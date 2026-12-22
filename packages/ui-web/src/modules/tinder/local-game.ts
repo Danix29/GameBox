@@ -1,4 +1,5 @@
 import {
+  buildPlaySummariesFromSessions,
   createPassAndPlay,
   passAndPlayStateSchema,
   playPassAndPlay,
@@ -12,6 +13,7 @@ import { z } from 'zod';
 import { readSnapshot, writeSnapshot } from '../../lib/cache.ts';
 import { indexCatalog } from '../../lib/catalog-index.ts';
 import { db } from '../../lib/db.ts';
+import { readSessions } from '../../lib/plays-db.ts';
 import { loadOverrides, loadPools } from '../../lib/pools.ts';
 import { gatherCandidates } from '../../lib/shelf.ts';
 import { listDeckIds } from './deck.ts';
@@ -40,17 +42,19 @@ export interface LocalTable {
 
 export async function gatherTable(
   libraries: SavedGame['libraries'],
-  players: number,
+  /** Everyone at the table, guests too. */
+  playerIds: readonly string[],
   myId: string,
 ): Promise<LocalTable> {
   const others = libraries.profileIds.filter((id) => id !== myId);
-  const [items, games, crossplay, pools, overrides] = await Promise.all([
+  const [items, games, crossplay, pools, overrides, sessions] = await Promise.all([
     db.user_library_items.toArray(),
     db.games.toArray(),
     db.game_crossplay_matrix.toArray(),
     loadPools(others),
     // Without them the games keep their usual time and difficulty.
     loadOverrides().catch((): CommunityOverride[] => []),
+    readSessions(db),
   ]);
   return {
     candidates: gatherCandidates({
@@ -61,7 +65,8 @@ export async function gatherTable(
       catalog: indexCatalog({ games, crossplay, translations: [] }),
       theirs: others.map((id) => pools.get(id)).filter((pool) => pool !== undefined),
       overrides: overrides.filter(({ group_id }) => libraries.groupIds.includes(group_id)),
-      players,
+      players: playerIds.length,
+      plays: buildPlaySummariesFromSessions(sessions, { profileIds: playerIds }),
     }),
     missingIds: others.filter((id) => !pools.has(id)),
   };
@@ -88,7 +93,8 @@ export async function startLocalGame(setup: TinderSetup): Promise<void> {
     profileIds: [...setup.libraries.profileIds],
     groupIds: [...setup.libraries.groupIds],
   };
-  const { candidates } = await gatherTable(libraries, participants.length, setup.myId);
+  const playerIds = participants.map(({ id }) => id);
+  const { candidates } = await gatherTable(libraries, playerIds, setup.myId);
   const filters = { ...setup.choices.filters, parentalFilter: setup.hidesMature };
   const deckIds = listDeckIds(candidates, participants, filters);
   const state = createPassAndPlay(

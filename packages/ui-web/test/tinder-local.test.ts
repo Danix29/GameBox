@@ -5,8 +5,11 @@ import { db } from '../src/lib/db.ts';
 import { gatherTable, readSavedGame, startLocalGame } from '../src/modules/tinder/local-game.ts';
 import { LocalGame } from '../src/modules/tinder/pass-and-play.svelte.ts';
 import { TinderSetup } from '../src/modules/tinder/setup.svelte.ts';
+import { openPlayForm, takePlayDraft, toPlayedGame } from '../src/lib/play-draft.ts';
+import { queuePlay } from '../src/lib/plays-db.ts';
 import { loadPools } from '../src/lib/pools.ts';
 import { makeItem, ME, uuid } from './fixtures.ts';
+import { makeInput } from './play-fixtures.ts';
 import { AZUL, CATAN, GAMES, makeView, OTHER, RISK } from './tinder-fixtures.ts';
 
 vi.mock('../src/lib/pools.ts', async (original) => ({
@@ -42,7 +45,7 @@ async function deal(): Promise<LocalGame> {
   await startLocalGame(setup);
   const saved = await readSavedGame();
   if (!saved) throw new Error('nothing was saved');
-  const { candidates } = await gatherTable(saved.libraries, saved.participants.length, ME);
+  const { candidates } = await gatherTable(saved.libraries, saved.participants.map(({ id }) => id), ME);
   return new LocalGame(saved, candidates);
 }
 const titles = (game: LocalGame) => game.remaining.map((card) => card.game.title).toSorted();
@@ -84,7 +87,7 @@ describe('a game on one phone', () => {
     });
     const saved = await readSavedGame();
     if (!saved) throw new Error('nothing was saved');
-    const { candidates } = await gatherTable(saved.libraries, 2, ME);
+    const { candidates } = await gatherTable(saved.libraries, [ME, 'guest'], ME);
     const again = new LocalGame(saved, candidates);
     expect(again.state.phase).toBe('swiping');
     expect(again.remaining).toHaveLength(1);
@@ -96,7 +99,7 @@ describe('a game on one phone', () => {
     const saved = await readSavedGame();
     if (!saved) throw new Error('nothing was saved');
     await db.user_library_items.delete(uuid(101));
-    const { candidates } = await gatherTable(saved.libraries, 2, ME);
+    const { candidates } = await gatherTable(saved.libraries, [ME, 'guest'], ME);
     const again = new LocalGame(saved, candidates);
     expect(again.state.phase).toBe('handoff');
     expect(titles(again)).toEqual(['Azul']);
@@ -122,7 +125,7 @@ describe('a game on one phone', () => {
   });
 
   it('says whose library is missing on this device', async () => {
-    const table = await gatherTable({ profileIds: [ME, OTHER], groupIds: [] }, 2, ME);
+    const table = await gatherTable({ profileIds: [ME, OTHER], groupIds: [] }, [ME, OTHER], ME);
     expect(table.missingIds).toEqual([OTHER]);
     expect(table.candidates).toHaveLength(2);
   });
@@ -199,5 +202,36 @@ describe('preparing', () => {
       vetoes: 2,
       guests: [],
     });
+  });
+});
+
+describe('what has been played before', () => {
+  it('a match still to be sent already sends its game to the end of the deck', async () => {
+    setup.toggleShelf(SHELF);
+    const order = async () => {
+      await startLocalGame(setup);
+      return (await readSavedGame())?.state.deckIds ?? [];
+    };
+    const [first] = await order();
+    if (!first) throw new Error('there are no cards');
+    const payload = makeInput({ game_id: first, played_at: new Date().toISOString() });
+    await queuePlay(db, { payload, game: null, names: {} });
+    const after = await order();
+    expect(after[0]).not.toBe(first);
+    await db.sync_outbox.clear();
+  });
+});
+
+describe('writing down the match from another section', () => {
+  it('hands over the game and the people once', async () => {
+    const [game] = GAMES;
+    if (!game) throw new Error('no games');
+    vi.stubGlobal('location', { hash: '' });
+    const players = [{ id: ME, name: 'Ana', isGuest: false }];
+    await openPlayForm({ game: toPlayedGame(game), players });
+    expect(location.hash).toBe('#/partidas?ver=nueva');
+    expect(await takePlayDraft()).toMatchObject({ game: { id: game.id }, players, groupId: null });
+    expect(await takePlayDraft()).toBeNull();
+    vi.unstubAllGlobals();
   });
 });
