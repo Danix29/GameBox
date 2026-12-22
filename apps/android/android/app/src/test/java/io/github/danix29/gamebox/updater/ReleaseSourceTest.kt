@@ -1,6 +1,8 @@
 package io.github.danix29.gamebox.updater
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -36,6 +38,44 @@ class ReleaseSourceTest {
             "content://evil/GameBox.apk",
         )
         for (url in refused) assertFalse(url, ReleaseSource.isApkUrl(url))
+    }
+
+    @Test
+    fun `accepts the interface of the release that it names`() {
+        assertTrue(ReleaseSource.isBundleUrl("$RELEASE/web-bundle.zip", "0.6.0"))
+        assertFalse(ReleaseSource.isBundleUrl("$RELEASE/web-bundle.zip", "0.7.0"))
+        assertFalse(ReleaseSource.isBundleUrl("$RELEASE/web-bundle.zip", ""))
+    }
+
+    @Test
+    fun `refuses an interface from any other address`() {
+        val refused = listOf(
+            "",
+            "$RELEASE/GameBox-0.6.0.apk",
+            "$RELEASE/web-bundle.zip?x=1",
+            "$RELEASE/web-bundle.zip#x",
+            "$RELEASE/web-bundle.zip\n",
+            "$RELEASE/../v0.1.0/web-bundle.zip",
+            RELEASE.replace("https", "http") + "/web-bundle.zip",
+            RELEASE.replace("github.com", "github.com.evil.example") + "/web-bundle.zip",
+            RELEASE.replace("github.com", "github.com@evil.example") + "/web-bundle.zip",
+            RELEASE.replace("github.com", "github.com:444") + "/web-bundle.zip",
+            RELEASE.replace("Danix29", "evil") + "/web-bundle.zip",
+            "https://evil.example/web-bundle.zip",
+            "https://evil.example/?$RELEASE/web-bundle.zip",
+            "http://localhost/web-bundle.zip",
+        )
+        for (url in refused) assertFalse(url, ReleaseSource.isBundleUrl(url, "0.6.0"))
+    }
+
+    @Test
+    fun `an interface needs our address, its hash and no list of files`() {
+        val hash = "a1".repeat(32)
+        val url = "$RELEASE/web-bundle.zip"
+        assertNull(ReleaseSource.refusalOfBundle(url, "0.6.0", hash, hasFileList = false))
+        assertEquals("invalid_url", ReleaseSource.refusalOfBundle(url, "0.6.0", hash, hasFileList = true))
+        assertEquals("invalid_url", ReleaseSource.refusalOfBundle("https://evil.example/a.zip", "0.6.0", hash, false))
+        assertEquals("invalid_hash", ReleaseSource.refusalOfBundle(url, "0.6.0", "", hasFileList = false))
     }
 
     @Test

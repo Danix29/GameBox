@@ -71,12 +71,13 @@ impl Walk<'_> {
         entries.sort_by_key(DirEntry::file_name);
 
         // A PS3 game is a folder with hundreds of files: its name is in one of them.
-        if let Some(table) = [
-            folder.join("PARAM.SFO"),
-            folder.join("PS3_GAME").join("PARAM.SFO"),
-        ]
-        .into_iter()
-        .find(|path| is_plain_file(path))
+        // The disc folder is checked too: a link there would lead out of the chosen folder.
+        let disc = Some(folder.join("PS3_GAME")).filter(|disc| is_plain_folder(disc));
+        if let Some(table) = [Some(folder.to_path_buf()), disc]
+            .into_iter()
+            .flatten()
+            .map(|place| place.join("PARAM.SFO"))
+            .find(|path| is_plain_file(path))
         {
             self.add_unpacked_game(&table);
             return Vec::new();
@@ -161,6 +162,10 @@ fn parent_name(file: &Path) -> Option<String> {
 
 fn is_plain_file(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|data| data.is_file())
+}
+
+fn is_plain_folder(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|data| data.is_dir())
 }
 
 fn is_hidden(entry: &DirEntry) -> bool {
@@ -309,6 +314,30 @@ mod tests {
         symlink(outside.path().join("Secret.gba"), folder.path().join("Link.gba")).unwrap();
         symlink(folder.path(), folder.path().join("loop")).unwrap();
         assert_eq!(titles(&scan(&folder)), ["Game.gba"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn never_follows_a_link_to_a_disc_folder() {
+        use std::os::unix::fs::symlink;
+        let table = sfo::tests::build(&[("CATEGORY", "DG"), ("TITLE", "Secret")]);
+        let outside = tempfile::tempdir().unwrap();
+        add(outside.path(), "PS3_GAME/PARAM.SFO", &table);
+        let folder = folder_with(&["BLES00001/Game.iso"]);
+        symlink(
+            outside.path().join("PS3_GAME"),
+            folder.path().join("BLES00001/PS3_GAME"),
+        )
+        .unwrap();
+        assert_eq!(
+            titles(&scan_folder(folder.path(), "emulator_ps3")),
+            ["Game.iso"]
+        );
+        // The same folder, without the link.
+        assert_eq!(
+            titles(&scan_folder(outside.path(), "emulator_ps3")),
+            ["Secret"]
+        );
     }
 
     #[test]
