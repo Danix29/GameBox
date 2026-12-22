@@ -33,5 +33,5 @@
       </Chip>
     {/each}
   </div>
-  {#if !setup.hasLibraries}<p class="hint" role="status">Elige al menos una.</p>{/if}
+  {#if !setup.hasGames}<p class="hint" role="status">Elige al menos una, o incluye abajo los juegos de fiesta de la app.</p>{/if}
 </fieldset>

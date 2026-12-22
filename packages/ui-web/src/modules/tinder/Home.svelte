@@ -5,7 +5,7 @@
   import Icon from '../../lib/components/Icon.svelte';
   import { toUserMessage } from '../../lib/errors.ts';
   import { joinRoom, listRooms } from './api.ts';
-  import Glyph from './Glyph.svelte';
+  import Glyph from '../../lib/components/Glyph.svelte';
   import { readSavedGame } from './local-game.ts';
   import { openView, viewHash } from './view.ts';
 

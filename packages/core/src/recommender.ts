@@ -181,7 +181,10 @@ function isUsable(item: PlayableCopy, filters: RecommenderFilters): boolean {
   return isWithin(TEXT_DEPENDENCIES, item.text_dependency, filters.maxTextDependency);
 }
 
+const isBuiltin = (game: Game) => game.external_ids.builtin_slug !== undefined;
+
 const passesCatalogFilters = (game: Game, { filters, hidesMature }: Table) =>
+  (filters.includeBuiltinParty || !isBuiltin(game)) &&
   !(hidesMature && isMature(game)) &&
   (filters.kinds.length === 0 || filters.kinds.includes(game.kind)) &&
   (filters.maxSetupMin === null || (game.setup_min ?? 0) <= filters.maxSetupMin) &&
@@ -229,6 +232,7 @@ const COMPLETE: CopyCheck = { missing: [], platforms: [] };
 
 /** One copy is enough unless the game asks for one each. Null when there is none at all. */
 function checkCopies(candidate: RecommenderCandidate, table: Table): CopyCheck | null {
+  if (isBuiltin(candidate.game)) return COMPLETE;
   const usable = candidate.copies.filter((copy) => isUsable(copy, table.filters));
   if (usable.length === 0) return null;
   const { owners, ownerIndex } = table;

@@ -78,6 +78,13 @@ class LibrarySync {
         // In this order: a match may use a game created a moment ago.
         const { rejected } = await syncLibrary(db, libraryRemote, owner);
         const plays = await syncPlays(db, playsRemote, owner);
+        // Written down without connection in screens that may not be open now.
+        if ((await db.party_packs.where('state').notEqual('synced').count()) > 0) {
+          await (await import('./pack-sync.ts')).syncPacks(db);
+        }
+        if ((await db.hangout_outbox.count()) > 0) {
+          await (await import('./hangout-sync.ts')).syncPendingHangouts(db);
+        }
         return { rejected: [...rejected, ...plays.rejected], unlocked: plays.unlocked };
       });
       if (!report || this.#owner !== owner) return;
@@ -98,4 +105,11 @@ class LibrarySync {
 }
 
 export const librarySync = new LibrarySync();
-export const countPendingChanges = (): Promise<number> => db.sync_outbox.count();
+export async function countPendingChanges(): Promise<number> {
+  const counts = await Promise.all([
+    db.sync_outbox.count(),
+    db.party_packs.where('state').notEqual('synced').count(),
+    db.hangout_outbox.count(),
+  ]);
+  return counts.reduce((total, count) => total + count, 0);
+}

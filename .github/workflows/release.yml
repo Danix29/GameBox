@@ -177,8 +177,11 @@ jobs:
       - name: Open the app and check it
         # Runners are administrators, and for them WebView2 only takes arguments from this key.
         run: |
-          MSYS_NO_PATHCONV=1 reg add 'HKLM\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments' \
-            /v gamebox-desktop.exe /t REG_SZ /d --remote-debugging-port=9333 /f
+          export MSYS_NO_PATHCONV=1
+          key='HKLM\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          # Nothing that runs later may find the debugging port open, not even after a failure.
+          trap 'reg delete "$key" /v gamebox-desktop.exe /f' EXIT
+          reg add "$key" /v gamebox-desktop.exe /t REG_SZ /d --remote-debugging-port=9333 /f
           node scripts/smoke-desktop.mjs apps/desktop-agent/src-tauri/target/release/gamebox-desktop.exe
         timeout-minutes: 3
       - uses: actions/upload-artifact@v7

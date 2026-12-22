@@ -3,6 +3,7 @@
   import Cover from '../../lib/components/Cover.svelte';
   import { playersLabel } from '../../lib/labels.ts';
   import { library } from '../../lib/library.svelte.ts';
+  import { playNowHash } from '../../lib/shelf.ts';
 
   const REASONS_MAX = 4;
   const PARTS: Record<keyof ScoreBreakdown, string> = {
@@ -23,6 +24,7 @@
 
   const { result, isDetailed }: { result: RecommendationResult; isDetailed: boolean } = $props();
   const { game, specs } = $derived(result);
+  const playNow = $derived(playNowHash(game));
   const facts = $derived(
     [
       playersLabel(specs.min_players, specs.max_players),
@@ -69,6 +71,7 @@
         {/each}
       </ul>
     {/if}
+    {#if playNow}<a class="btn justify-self-start" href={playNow} aria-label="Jugar ahora a {game.title}">Jugar ahora</a>{/if}
     {#if isDetailed}
       <details class="text-sm">
         <summary class="w-fit cursor-pointer py-1 font-semibold">Cómo sale esta nota</summary>

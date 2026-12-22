@@ -10,7 +10,7 @@
   import Proposals from './Proposals.svelte';
   import { OnlineRoom } from './room.svelte.ts';
   import Setup from './Setup.svelte';
-  import SoundButton from './SoundButton.svelte';
+  import SoundButton from '../../lib/components/SoundButton.svelte';
   import SwipeDeck from './SwipeDeck.svelte';
   import Tiebreak from './Tiebreak.svelte';
   import { openView, viewHash } from './view.ts';

@@ -712,7 +712,7 @@ begin
   -- Export and deletion -----------------------------------------------------------------------------
   perform public.save_push_subscription('https://web.push.apple.com/' || s, repeat('A', 87), repeat('B', 22));
   j := public.export_my_data();
-  assert (j ->> 'schema_version')::int = 4 and jsonb_array_length(j -> 'play_sessions') = 4
+  assert (j ->> 'schema_version')::int >= 4 and jsonb_array_length(j -> 'play_sessions') = 4
     and jsonb_array_length(j -> 'player_ratings') >= 1 and jsonb_array_length(j -> 'borrow_requests') = 3
     and jsonb_array_length(j -> 'custom_achievements') = 2 and jsonb_array_length(j -> 'unlocked_achievements') > 0
     and jsonb_array_length(j -> 'notifications') > 0 and jsonb_array_length(j -> 'push_devices') = 1

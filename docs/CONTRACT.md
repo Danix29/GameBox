@@ -42,8 +42,9 @@ flowchart LR
 ```
 
 - `core` no importa de ningún otro paquete.
-- Módulos de dominio en `packages/ui-web/src/modules/`: `catalog`, `recommender`, `tinder`, `stats`, `utilities` y `party`, más los transversales `account`, `social` y `devices`. **Ningún módulo importa de otro**; lo compartido vive en `src/lib`. ESLint lo hace cumplir.
-- `party` se crea cuando llegue su fase.
+- Módulos de dominio en `packages/ui-web/src/modules/`: `catalog`, `recommender`, `tinder`, `stats`, `utilities`, `party` y `hangouts`, más los transversales `account`, `social` y `devices`. **Ningún módulo importa de otro**; lo compartido vive en `src/lib`. ESLint lo hace cumplir.
+- `utilities`, `party` y `hangouts` comparten la sección Utilitarios. **Cada herramienta, cada juego y cada diccionario es un chunk propio** que se descarga al abrirlo.
+- Las reglas de los juegos, el reparto de roles, las cuentas y los cuadros de torneo son funciones puras de `packages/core` que reciben el azar y la hora como argumento.
 - `src/lib/native` es el único puente con lo nativo. `@capacitor/*` y `@tauri-apps/*` solo se cargan con `import()` y caen en `assets/native/`. La web no pide esa carpeta ni la guarda sin conexión; lo comprueba `pnpm check:bundle`.
 - El service worker solo se registra en la web. Dentro de las apps se elimina.
 
@@ -75,6 +76,17 @@ flowchart LR
 - Las peticiones van a `boardgamegeek.com`, sin `www`.
 - Añadir anuncios, pagos o donaciones convierte el uso en comercial y exige otra licencia.
 
+## Mesas en vivo, party games y quedadas
+
+- **Todo funciona con un solo móvil y sin conexión.** Varios móviles es un extra que pide cuenta y red.
+- **Los trazos de Pictionary solo viajan por Broadcast.** Nunca se escriben en Postgres ni en Storage.
+- **Los secretos los reparte el servidor.** Roles, palabras y la clave de Codenames llegan a cada persona por RPC, nunca por un canal.
+- **Todo canal nuevo se cierra con `removeChannel`** al salir de la pantalla.
+- **Todo mensaje de un canal se valida con Zod** antes de usarse: lo ha escrito otra persona.
+- **Los textos de otras personas** (palabras, encuestas, torneos y nombres) se pintan siempre como texto.
+- **Packs `adult`:** ocultos con el filtro parental o si hay un menor en la mesa.
+- **Dinero en céntimos enteros.** Los gastos no mueven dinero: solo llevan la cuenta.
+
 ## Rendimiento
 
 - JS inicial **<= 60 KB gzip**: entrada + imports estáticos + scripts bloqueantes de `index.html`. Lo comprueba `pnpm check:bundle`.
@@ -102,6 +114,6 @@ flowchart LR
 | 3 | Tinder en tiempo real |
 | 4 | Historial sin conexión, Elo, préstamos, logros y avisos (en la app y Web Push) |
 | 5 | Android y PC Agent |
-| 6 | Utilitarios y party games |
+| 6 | Utilitarios de mesa, party games (un móvil o varios) y quedadas: gastos, torneos, votaciones, listas y sorteos |
 
 Cada fase se cierra con un `PASS` de `docs/AUDIT_CHECKLIST.md` antes de mergear a `main`.

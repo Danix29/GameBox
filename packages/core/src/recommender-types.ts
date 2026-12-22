@@ -79,6 +79,8 @@ export const recommenderFiltersSchema = z.object({
   experienceLevel: experienceLevelSchema.nullable(),
   showOutOfRange: z.boolean(),
   pileOfShameMode: z.boolean(),
+  /** The party games of the app, which need no copy. */
+  includeBuiltinParty: z.boolean(),
 });
 
 /** What the people of today have done with a game, from the matches I may see. */
@@ -114,6 +116,7 @@ export const DEFAULT_RECOMMENDER_FILTERS: Readonly<RecommenderFilters> = {
   experienceLevel: null,
   showOutOfRange: false,
   pileOfShameMode: false,
+  includeBuiltinParty: false,
 };
 
 /** The history as the engine reads it, with the date already in milliseconds. */

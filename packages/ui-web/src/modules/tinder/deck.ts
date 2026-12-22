@@ -13,6 +13,7 @@ import {
   type TinderPool,
   type TinderProgress,
 } from '@gamebox/core';
+import { builtinPartyCandidates } from '@gamebox/core/party/games';
 import { indexCatalog } from '../../lib/catalog-index.ts';
 import { pickOverrides } from '../../lib/shelf.ts';
 
@@ -31,13 +32,17 @@ export interface RankedCard {
 
 export function gatherRoomCandidates(pool: TinderPool): RecommenderCandidate[] {
   const { games, crossplay } = indexCatalog({ ...pool, translations: [] });
-  return buildRecommenderCandidates({
+  const plays = readPlaySummaries(pool.plays);
+  const owned = buildRecommenderCandidates({
     items: pool.copies,
     games,
     crossplay,
     overrides: pickOverrides(pool.overrides),
-    plays: readPlaySummaries(pool.plays),
+    plays,
   });
+  // The server sends the party games of the app only when the room takes them. Nobody has a copy.
+  const known = new Set(owned.map(({ game }) => game.id));
+  return [...owned, ...builtinPartyCandidates(plays).filter(({ game: { id } }) => games.has(id) && !known.has(id))];
 }
 
 /**

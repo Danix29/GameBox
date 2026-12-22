@@ -138,7 +138,9 @@ describe('preparing', () => {
     const next = new TinderSetup(ME, true);
     await next.restore();
     expect(next.choices.guests.map(({ name }) => name)).toEqual(['Berto']);
-    expect(next.hasLibraries).toBe(false);
+    expect(next.hasGames).toBe(false);
+    next.filter({ includeBuiltinParty: true });
+    expect(next.hasGames).toBe(true);
   });
 
   it('asks again about mature games when someone younger joins, and never remembers it', async () => {

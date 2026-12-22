@@ -15,7 +15,7 @@ use url::Url;
 
 use super::files::{app_data, files_in, read_limited, state_of};
 use super::steam::is_app_id;
-use super::{Confidence, DetectedGame, GameStatus, Source, SourceReport, SourceState};
+use super::{Confidence, DetectedGame, GameStatus, MAX_GAMES, Source, SourceReport, SourceState};
 
 /// Newest first: each version leaves the data of the previous one where it was.
 const FOLDERS: [&str; 3] = ["hydralauncher-native", "hydralauncher", "hydra"];
@@ -188,6 +188,12 @@ fn read_games(copy: MemEnv) -> rusty_leveldb::Result<Vec<Game>> {
 
 /// `immutable` makes SQLite read the file as it is: no locks and no files next to it.
 fn read_sqlite(path: &Path) -> Result<Vec<Game>, SourceState> {
+    // The limits of the other format: no links and no file larger than a library can be.
+    let is_library =
+        fs::symlink_metadata(path).is_ok_and(|data| data.is_file() && data.len() <= MAX_FILE_BYTES);
+    if !is_library {
+        return Err(SourceState::Unreadable);
+    }
     // Fails first with the reason, which SQLite would not tell.
     fs::File::open(path).map_err(|error| state_of(&error))?;
     let mut address = Url::from_file_path(path).map_err(|()| SourceState::Unreadable)?;
@@ -202,7 +208,8 @@ fn query_games(address: &str) -> rusqlite::Result<Vec<Game>> {
     let flags =
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let database = Connection::open_with_flags(address, flags)?;
-    let mut statement = database.prepare("select * from game")?;
+    // One more than the maximum, so that the report can say that some are missing.
+    let mut statement = database.prepare(&format!("select * from game limit {}", MAX_GAMES + 1))?;
     let games = statement.query_map([], |row| Ok(read_row(row)))?;
     games.collect()
 }
@@ -398,6 +405,60 @@ mod tests {
 
         fs::write(folder.join("hydra.db"), "not a database").unwrap();
         assert_eq!(scan_one(&folder).state, SourceState::Unreadable);
+    }
+
+    fn write_old_games(file: &Path, count: usize) {
+        let mut database = Connection::open(file).unwrap();
+        database
+            .execute("create table game (objectID text, title text, shop text)", [])
+            .unwrap();
+        let changes = database.transaction().unwrap();
+        for number in 0..count {
+            changes
+                .execute(
+                    "insert into game values (?1, 'Game', 'steam')",
+                    [number.to_string()],
+                )
+                .unwrap();
+        }
+        changes.commit().unwrap();
+        database.close().unwrap();
+    }
+
+    #[test]
+    fn stops_reading_the_old_format_at_the_limit() {
+        let data = tempfile::tempdir().unwrap();
+        let file = data.path().join("hydra.db");
+        write_old_games(&file, MAX_GAMES + 20);
+        assert_eq!(read_sqlite(&file).unwrap().len(), MAX_GAMES + 1);
+        let report = scan_one(data.path());
+        assert_eq!((report.games.len(), report.is_partial), (MAX_GAMES, true));
+    }
+
+    #[test]
+    fn refuses_an_old_database_over_the_size_limit() {
+        let data = tempfile::tempdir().unwrap();
+        let file = data.path().join("hydra.db");
+        write_old_games(&file, 1);
+        assert_eq!(scan_one(data.path()).state, SourceState::Ok);
+        // Still a valid database: SQLite ignores what comes after its last page.
+        fs::File::options()
+            .write(true)
+            .open(&file)
+            .unwrap()
+            .set_len(MAX_FILE_BYTES + 1)
+            .unwrap();
+        assert_eq!(scan_one(data.path()).state, SourceState::Unreadable);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn never_follows_a_link_to_an_old_database() {
+        let outside = tempfile::tempdir().unwrap();
+        write_old_games(&outside.path().join("other.db"), 1);
+        let data = tempfile::tempdir().unwrap();
+        std::os::unix::fs::symlink(outside.path().join("other.db"), data.path().join("hydra.db")).unwrap();
+        assert_eq!(scan_one(data.path()).state, SourceState::Unreadable);
     }
 
     #[test]

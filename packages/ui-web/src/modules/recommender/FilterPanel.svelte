@@ -11,6 +11,13 @@
 <section class="panel grid gap-5" aria-label="Qué os apetece">
   <MoodFilters filters={night.setup.filters} onfilter={(patch) => night.filter(patch)} />
 
+  <Switch
+    label="Incluir juegos de fiesta de la app"
+    hint="Impostor, Pictionary, Tabú y cinco más. No hace falta tener nada."
+    checked={night.setup.filters.includeBuiltinParty}
+    onchange={(includeBuiltinParty) => night.filter({ includeBuiltinParty })}
+  />
+
   <div>
     <Switch
       label="Filtro parental"
