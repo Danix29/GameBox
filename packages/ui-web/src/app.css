@@ -19,6 +19,7 @@
   --green: #187c43;
   --yellow: #ffc22e;
   --purple: #7a3fd1;
+  --orange: #b84a0a;
   --gap: 1rem;
   --control: 3rem;
 }
@@ -31,6 +32,7 @@
   --muted: #51578a;
   --line: #bfccf2;
   --danger: #b81d2d;
+  --data: #2b5fe3;
 }
 
 [data-theme='dark'] {
@@ -41,6 +43,7 @@
   --muted: #b8beea;
   --line: #454c90;
   --danger: #ff9aa4;
+  --data: #6d8dff;
 }
 
 [data-theme='oled'] {
@@ -51,6 +54,7 @@
   --muted: #b0b6e2;
   --line: #3b4180;
   --danger: #ff9aa4;
+  --data: #6d8dff;
 }
 
 [data-ui-mode='advanced'] {

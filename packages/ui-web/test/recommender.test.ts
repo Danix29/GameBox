@@ -114,6 +114,7 @@ describe('games on the table', () => {
       theirs: [],
       overrides: [],
       players: 3,
+      plays: new Map(),
       ...changes,
     });
   const override = {
@@ -136,6 +137,14 @@ describe('games on the table', () => {
       ['Azul', 1],
     ]);
     expect(candidates[1]?.crossplay).toHaveLength(1);
+  });
+  it('knows what these people have played', () => {
+    const played = { playCount: 1, avgFunRating: 5, lastPlayedAt: '2026-12-20T18:00:00.000Z' };
+    const [candidate] = gather({
+      mine: [makeItem({ game_id: catan.id })],
+      plays: new Map([[catan.id, played]]),
+    });
+    expect(candidate?.plays).toMatchObject(played);
   });
   it('shows what is only mine when nobody else is looking', () => {
     const mine = [makeItem({ game_id: catan.id, visibility: 'private' })];

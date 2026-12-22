@@ -2,6 +2,7 @@ import {
   buildRecommenderCandidates,
   buildTinderDeck,
   computeRelaxedFilters,
+  readPlaySummaries,
   type Game,
   type RankedGame,
   type RecommenderCandidate,
@@ -35,6 +36,7 @@ export function gatherRoomCandidates(pool: TinderPool): RecommenderCandidate[] {
     games,
     crossplay,
     overrides: pickOverrides(pool.overrides),
+    plays: readPlaySummaries(pool.plays),
   });
 }
 

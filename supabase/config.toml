@@ -1,0 +1,7 @@
+# Only what differs from the defaults of the Supabase CLI.
+project_id = "gamebox"
+
+[functions.push-dispatch]
+# The function checks the session itself, because its scheduled caller has none: it brings a
+# secret instead. See supabase/functions/push-dispatch/auth.ts.
+verify_jwt = false

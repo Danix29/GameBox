@@ -1,0 +1,182 @@
+<script lang="ts">
+  import { computeProfileStats } from '@gamebox/core';
+  import { activity } from '../../lib/activity.svelte.ts';
+  import { library } from '../../lib/library.svelte.ts';
+  import { plays } from '../../lib/plays.svelte.ts';
+  import { preferences } from '../../lib/preferences.svelte.ts';
+  import { session } from '../../lib/session.svelte.ts';
+  import Chip from '../../lib/components/Chip.svelte';
+  import Bars from './Bars.svelte';
+  import EloTrend from './EloTrend.svelte';
+  import { formatMinutes, listPlayedGames, listPlayers } from './summary.ts';
+  import Tile from './Tile.svelte';
+  import { viewHash } from './view.ts';
+
+  const RESCUE_SHOWN = 6;
+  const TRENDS_SHOWN = 4;
+
+  const { myId }: { myId: string } = $props();
+
+  // svelte-ignore state_referenced_locally
+  let personId = $state(myId);
+  /** Until someone chooses, the mode of the app decides. */
+  let chosen = $state<boolean | null>(null);
+  const isCompetitive = $derived(chosen ?? preferences.uiMode === 'advanced');
+
+  const sessions = $derived(plays.sessions ?? []);
+  const people = $derived(
+    listPlayers(sessions, { id: myId, name: session.profile?.display_name ?? 'Yo' }),
+  );
+  const person = $derived(people.find(({ id }) => id === personId) ?? people[0]);
+  const isMe = $derived(person?.id === myId);
+  const stats = $derived(
+    computeProfileStats(sessions, activity.ratings, library.items ?? [], person?.id ?? myId),
+  );
+  const { family, competitive } = $derived(stats);
+  const titles = $derived(new Map(listPlayedGames(sessions).map(({ id, title }) => [id, title])));
+  const nameOf = (gameId: string) =>
+    library.catalog.games.get(gameId)?.title ?? titles.get(gameId) ?? 'Un juego que no puedes ver';
+  const count = (total: number, one: string, many: string) => `${total} ${total === 1 ? one : many}`;
+  const decimal = (value: number) => value.toLocaleString('es', { minimumFractionDigits: 1 });
+</script>
+
+{#if plays.sessions === null}
+  <p class="text-muted" role="status">Abriendo tus partidas…</p>
+{:else if sessions.length === 0}
+  <div class="panel grid max-w-xl justify-items-start gap-3">
+    <h2>Todavía no hay partidas</h2>
+    <p>Apunta la próxima al terminar: se tarda diez segundos y funciona sin conexión.</p>
+    <a class="btn" href={viewHash({ name: 'new' })}>Apuntar la primera</a>
+  </div>
+{:else}
+  <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+    <label class="field w-full max-w-xs">
+      De quién
+      <select class="input" bind:value={personId}>
+        {#each people as { id, name } (id)}<option value={id}>{id === myId ? `${name} (yo)` : name}</option>{/each}
+      </select>
+    </label>
+    <div class="flex gap-2" role="group" aria-label="Tipo de estadísticas">
+      <Chip pressed={!isCompetitive} onclick={() => (chosen = false)}>Familiar</Chip>
+      <Chip pressed={isCompetitive} onclick={() => (chosen = true)}>Competitiva</Chip>
+    </div>
+  </div>
+
+  {#if !isCompetitive}
+    <div class="grid gap-4">
+      <dl class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Tile label="Partidas" value={String(family.totalPlays)} />
+        <Tile label="Tiempo jugando" value={formatMinutes(family.minutes)} />
+        <Tile
+          label="Juegos distintos"
+          value={String(family.uniqueGames)}
+          hint={family.noveltyStreak > 1 ? `Las últimas ${family.noveltyStreak} partidas, a juegos nuevos` : ''}
+        />
+        <Tile label="En equipo" value={family.coopPercent === null ? 'Sin datos' : `${family.coopPercent} %`} hint="de las partidas" />
+      </dl>
+      <div class="grid items-start gap-4 lg:grid-cols-2">
+        <section class="panel grid gap-3" aria-labelledby="fun-title">
+          <h2 id="fun-title">Los que más gustan</h2>
+          {#if family.topByFun.length > 0}
+            <Bars
+              label="Diversión media de 1 a 5"
+              max={5}
+              rows={family.topByFun.map(({ gameId, fun, plays: total }) => ({
+                id: gameId,
+                name: nameOf(gameId),
+                value: fun,
+                text: `${decimal(fun)} de 5`,
+                detail: count(total, 'partida', 'partidas'),
+              }))}
+            />
+          {:else}
+            <p class="text-muted">
+              {isMe ? 'Di cuánto te gusta cada partida y saldrán aquí.' : 'Aún no ha valorado ninguna partida.'}
+            </p>
+          {/if}
+        </section>
+        {#if isMe && family.toRescue.length > 0}
+          <section class="panel grid gap-3" aria-labelledby="rescue-title">
+            <h2 id="rescue-title">Esperan su primera partida</h2>
+            <ul class="flex flex-wrap gap-2">
+              {#each family.toRescue.slice(0, RESCUE_SHOWN) as gameId (gameId)}
+                <li class="rounded-full border-2 border-line px-3 py-1">{nameOf(gameId)}</li>
+              {/each}
+            </ul>
+            {#if family.toRescue.length > RESCUE_SHOWN}
+              <p class="hint">Y {family.toRescue.length - RESCUE_SHOWN} más de tu biblioteca.</p>
+            {/if}
+          </section>
+        {/if}
+      </div>
+    </div>
+  {:else}
+    <div class="grid gap-4">
+      <dl class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Tile label="Partidas competitivas" value={String(competitive.gamesPlayed)} />
+        <Tile
+          label="Victorias"
+          value={competitive.winPercent === null ? 'Sin datos' : `${competitive.winPercent} %`}
+          hint={count(competitive.wins, 'ganada', 'ganadas')}
+        />
+        <Tile label="Racha actual" value={String(competitive.currentStreak)} hint="victorias seguidas" />
+        <Tile label="Mejor racha" value={String(competitive.bestStreak)} hint="victorias seguidas" />
+      </dl>
+      {#if competitive.byGame.length === 0}
+        <p class="text-muted">
+          El Elo aparece con la primera partida competitiva en la que sepamos quién ganó.
+        </p>
+      {:else}
+        <section class="panel overflow-x-auto" aria-labelledby="elo-title">
+          <h2 id="elo-title" class="mb-3">Elo por juego</h2>
+          <table class="w-full tabular-nums">
+            <thead>
+              <tr>
+                <th scope="col">Juego</th><th scope="col">Elo</th><th scope="col">Partidas</th>
+                <th scope="col">Victorias</th><th scope="col">Racha</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each competitive.byGame as row (row.gameId)}
+                <tr>
+                  <th scope="row">{nameOf(row.gameId)}</th>
+                  <td class="font-semibold">{row.elo}</td>
+                  <td>{row.gamesPlayed}</td>
+                  <td>{row.winPercent} %</td>
+                  <td>{row.bestStreak}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </section>
+        <div class="grid gap-4 lg:grid-cols-2">
+          {#each competitive.byGame.filter(({ trend }) => trend.length > 1).slice(0, TRENDS_SHOWN) as { gameId, trend } (gameId)}
+            <div class="panel min-w-0"><EloTrend title={nameOf(gameId)} {trend} /></div>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  {/if}
+{/if}
+
+<style>
+  th,
+  td {
+    padding: 0.375rem 0.75rem 0.375rem 0;
+    text-align: right;
+  }
+
+  th:first-child {
+    text-align: left;
+  }
+
+  thead th {
+    color: var(--muted);
+    font-size: 0.875rem;
+    font-weight: 400;
+  }
+
+  tbody tr {
+    border-top: 1px solid var(--line);
+  }
+</style>

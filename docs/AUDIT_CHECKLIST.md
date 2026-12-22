@@ -7,7 +7,9 @@ Lista para el agente auditor (Antigravity). Un fallo **BLOQUEANTE** impide el `P
 - [ ] `git ls-files` no contiene `.env*` salvo `.env.example`.
 - [ ] El historial está limpio: `git log --all -p | grep -nE "eyJ[A-Za-z0-9_-]{20,}|sb_secret_|service_role.*eyJ|gho_|ghp_|-----BEGIN"` no devuelve secretos.
 - [ ] `.gitignore` bloquea `.env*`, `*.jks`, `*.keystore`, `*.pem`, `dist/`, `node_modules/`, `.wrangler/`, `.svelte-kit/`, `*.sqlite*` y `.supabase/`.
-- [ ] `SUPABASE_SERVICE_ROLE_KEY` no aparece en código, workflows ni GitHub Secrets (`gh secret list`).
+- [ ] El valor de `SUPABASE_SERVICE_ROLE_KEY` no aparece en el repo, `.env.example`, workflows ni GitHub Secrets (`gh secret list`). Su nombre solo sale en documentación, comentarios y `supabase/functions/push-dispatch` (y sus tests), que lo lee del entorno de Supabase.
+- [ ] `VAPID_PRIVATE_KEY` y `PUSH_DISPATCH_SECRET` no tienen valor en el repo ni aparecen en `packages/ui-web/dist`.
+- [ ] `push-dispatch` responde `401` sin sesión válida ni secreto, también con la `anon key`, y quien la llama no elige destinatarios ni texto.
 - [ ] El Worker rechaza con `403` los `Origin` fuera de `ALLOWED_ORIGINS` y nunca responde `*`.
 - [ ] `wrangler.toml` no contiene secretos.
 - [ ] Las rutas `/api/*` del Worker exigen una sesión válida de Supabase y tienen límite de peticiones.
@@ -20,7 +22,7 @@ Lista para el agente auditor (Antigravity). Un fallo **BLOQUEANTE** impide el `P
 Comprobar en la migración **y** en la base de datos viva.
 
 - [ ] RLS activo en toda tabla: `select relname, relrowsecurity from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r';`
-- [ ] En `public` solo existen las tablas de `SCHEMA.md`: 4 de la Fase 0, 6 de la Fase 1 y 5 de la Fase 3.
+- [ ] En `public` solo existen las tablas de `SCHEMA.md`: 4 de la Fase 0, 6 de la Fase 1, 5 de la Fase 3 y 8 de la Fase 4 (23).
 - [ ] Todos los `supabase/tests/*_verify.sql` terminan con `RLS_VERIFY_OK` y no dejan datos.
 - [ ] La persona extraña no ve perfiles, amistades ni grupos ajenos.
 - [ ] `private` oculta el perfil a amigos y miembros de grupo.
@@ -43,6 +45,16 @@ Comprobar en la migración **y** en la base de datos viva.
 - [ ] Las tablas de salas no aceptan escrituras directas y las bibliotecas elegidas no se pueden leer.
 - [ ] Con un menor en la sala, solo quien la creó, y si es mayor, puede quitar el filtro parental.
 - [ ] Los ítems `private` nunca entran en el mazo.
+- [ ] Enviar dos veces la misma partida (`client_id`) crea una sola, sin repetir Elo, logros ni avisos.
+- [ ] Una partida `private` solo la ve quien la apuntó y no cambia Elo, medias ni avisos de nadie.
+- [ ] Un bloqueo, una amistad pendiente o salir del grupo cortan el acceso al historial.
+- [ ] Solo quien apuntó una partida la edita o la borra, y el Elo se recalcula desde esa fecha.
+- [ ] Ninguna tabla de la Fase 4 acepta escrituras directas, y `player_ratings` no se puede editar por ninguna vía.
+- [ ] Quien pide un préstamo no puede aprobarlo ni entregarlo, y una copia no se entrega a dos personas.
+- [ ] `rule_json` solo admite las reglas de `SCHEMA.md`: ni claves de más ni métricas desconocidas.
+- [ ] Cada persona lee solo su bandeja y sus dispositivos, y nadie puede emitir en `inbox:<perfil>`.
+- [ ] `p256dh` y `auth` no se pueden leer desde la API, y `endpoint` solo admite servicios push conocidos.
+- [ ] `claim_push_notifications` y `settle_push_notifications` solo las ejecuta `service_role`.
 
 Aviso esperado del linter: "SECURITY DEFINER function executable by authenticated". Es intencionado en las RPC de `SCHEMA.md`.
 
@@ -53,9 +65,10 @@ Aviso esperado del linter: "SECURITY DEFINER function executable by authenticate
 - [ ] Cero `any`, `@ts-ignore` y stores de Svelte 4.
 - [ ] Los módulos de `src/modules/` no se importan entre sí.
 - [ ] Las rutas usan `import()` y generan chunks separados.
-- [ ] No hay tablas, RPC ni lógica de las Fases 4-6.
+- [ ] No hay tablas, RPC ni lógica de las Fases 5-6.
 - [ ] El motor recomendador es puro: sin red, reloj propio ni azar, y cada punto y aviso sale explicado en el resultado.
 - [ ] El canal de una sala se cierra con `removeChannel` al salir, y al volver la red o la pestaña se relee todo.
+- [ ] El Elo, las rachas, los resúmenes y los logros dan lo mismo en `core` y en la base (`supabase/tests/parity.test.ts`).
 - [ ] La sincronización guarda primero en local, envía la cola al reconectar y aplica *last-write-wins*.
 - [ ] Cada fallo de un proveedor externo da un mensaje claro, incluido BGG sin token.
 
@@ -68,6 +81,9 @@ Aviso esperado del linter: "SECURITY DEFINER function executable by authenticate
 - [ ] Pass-and-play funciona de principio a fin sin conexión.
 - [ ] Votar se puede con gestos, botones y teclado, y el sonido está apagado de serie.
 - [ ] El código de Tinder, Realtime, los gestos y el audio no están en el JS inicial.
+- [ ] Se puede apuntar una partida sin conexión, cerrar la app y recuperarla; al volver la red se envía sola.
+- [ ] Las partidas sin conexión cuentan en el recomendador.
+- [ ] Las gráficas son CSS o SVG propio, sin librerías, y el código de la Fase 4 no está en el JS inicial.
 - [ ] Las animaciones y transiciones solo tocan `transform` y `opacity`.
 - [ ] `prefers-reduced-motion` respetado.
 - [ ] En `oled` el fondo calculado es `rgb(0, 0, 0)`.

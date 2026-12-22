@@ -40,6 +40,8 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
+          // Web Push: the generated worker knows nothing about it.
+          importScripts: ['/push-sw.js'],
           globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
           globIgnores: ['**/*hebrew*'],
           runtimeCaching: [

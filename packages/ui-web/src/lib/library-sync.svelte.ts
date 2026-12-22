@@ -2,6 +2,8 @@ import { db } from './db.ts';
 import { isNetworkError, toUserMessage } from './errors.ts';
 import { libraryRemote } from './library-api.ts';
 import { ensureOwner, syncLibrary } from './library-db.ts';
+import { playsRemote } from './plays-api.ts';
+import { syncPlays } from './plays-db.ts';
 
 /** Keeps this device and the server in step. Runs on opening, on reconnecting and after edits. */
 class LibrarySync {
@@ -9,6 +11,10 @@ class LibrarySync {
   error = $state('');
   /** Edits the server refused in this session. They were undone here. */
   rejected = $state(0);
+  /** Why the last match was refused, in words. */
+  playProblem = $state('');
+  /** Achievements won with matches sent from here, waiting to be celebrated. */
+  unlocked = $state.raw<readonly string[]>([]);
   #owner = '';
   #running: Promise<void> | null = null;
   #isStale = false;
@@ -33,7 +39,13 @@ class LibrarySync {
     this.#owner = '';
     this.status = 'idle';
     this.error = '';
+    this.unlocked = [];
+    this.forgetRejected();
+  }
+
+  forgetRejected(): void {
     this.rejected = 0;
+    this.playProblem = '';
   }
 
   /** Requests made during a round start one more, so the last edit always goes out. */
@@ -61,11 +73,18 @@ class LibrarySync {
     this.status = 'syncing';
     try {
       // The lock keeps two tabs from sending the same queue at once.
-      const report = await navigator.locks.request('gamebox-sync', async () =>
-        this.#owner === owner ? syncLibrary(db, libraryRemote, owner) : null,
-      );
+      const report = await navigator.locks.request('gamebox-sync', async () => {
+        if (this.#owner !== owner) return null;
+        // In this order: a match may use a game created a moment ago.
+        const { rejected } = await syncLibrary(db, libraryRemote, owner);
+        const plays = await syncPlays(db, playsRemote, owner);
+        return { rejected: [...rejected, ...plays.rejected], unlocked: plays.unlocked };
+      });
       if (!report || this.#owner !== owner) return;
       this.rejected += report.rejected.length;
+      const refused = report.rejected.findLast(({ type }) => type === 'play');
+      if (refused) this.playProblem = toUserMessage({ message: refused.reason });
+      if (report.unlocked.length > 0) this.unlocked = [...this.unlocked, ...report.unlocked];
       this.error = '';
       this.status = 'idle';
     } catch (error) {

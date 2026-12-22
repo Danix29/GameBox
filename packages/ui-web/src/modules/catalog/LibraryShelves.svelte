@@ -8,7 +8,8 @@
   import type { Owner } from './importer.ts';
   import { library } from '../../lib/library.svelte.ts';
   import LibraryView from './LibraryView.svelte';
-  import SyncStatus from './SyncStatus.svelte';
+  import SyncStatus from '../../lib/components/SyncStatus.svelte';
+  import Tabs from '../../lib/components/Tabs.svelte';
 
   const TABS = [
     { id: 'mine', label: 'Mi biblioteca' },
@@ -43,17 +44,6 @@
       groupsError = toUserMessage(error);
     },
   );
-
-  /** Arrow keys move between tabs, as screen readers announce. */
-  function onkeydown(event: KeyboardEvent) {
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-    if (!step) return;
-    const index = TABS.findIndex(({ id }) => id === tab);
-    const next = TABS[(index + step + TABS.length) % TABS.length];
-    if (!next) return;
-    tab = next.id;
-    document.getElementById(`tab-${next.id}`)?.focus();
-  }
 </script>
 
 <div class="flex flex-wrap items-center justify-between gap-3">
@@ -61,22 +51,7 @@
   <button class="btn" onclick={() => (isAdding = true)}><Icon name="plus" size={16} />Añadir juegos</button>
 </div>
 
-<div role="tablist" aria-label="Bibliotecas" class="tabs">
-  {#each TABS as { id, label } (id)}
-    <button
-      type="button"
-      role="tab"
-      id="tab-{id}"
-      aria-selected={tab === id}
-      aria-controls="shelf-panel"
-      tabindex={tab === id ? 0 : -1}
-      onclick={() => (tab = id)}
-      {onkeydown}
-    >
-      {label}
-    </button>
-  {/each}
-</div>
+<Tabs label="Bibliotecas" tabs={TABS} selected={tab} panelId="shelf-panel" onselect={(id) => (tab = id)} />
 
 <div class="grid gap-3 empty:hidden"><SyncStatus /></div>
 
@@ -131,32 +106,3 @@
     <AddGames {owner} groups={groups ?? []} onclose={() => (isAdding = false)} />
   {/await}
 {/if}
-
-<style>
-  .tabs {
-    display: flex;
-    gap: 0.5rem;
-    margin-block: 1.25rem 0.75rem;
-    padding-bottom: 0.25rem;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  [role='tab'] {
-    flex: none;
-    min-height: var(--control);
-    padding-inline: 1rem;
-    border: 2px solid var(--line);
-    border-radius: 999px;
-    background: var(--surface);
-    font-family: var(--font-display);
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  [role='tab'][aria-selected='true'] {
-    border-color: var(--red);
-    background: var(--red);
-    color: #ffffff;
-  }
-</style>

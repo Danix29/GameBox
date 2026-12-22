@@ -1,5 +1,6 @@
 <script lang="ts">
   import { library } from '../../lib/library.svelte.ts';
+  import { plays } from '../../lib/plays.svelte.ts';
   import AdvancedFilters from '../../lib/components/AdvancedFilters.svelte';
   import FilterPanel from './FilterPanel.svelte';
   import { GameNight } from './night.svelte.ts';
@@ -30,6 +31,7 @@
   const label = $derived(total === 1 ? '1 juego' : `${total} juegos`);
 
   $effect(() => library.connect());
+  $effect(() => plays.connect());
   const ready = night.restore().then(() => void night.load());
 
   $effect(() => {

@@ -1,4 +1,5 @@
 import {
+  buildPlaySummariesFromSessions,
   DEFAULT_RECOMMENDER_FILTERS,
   isMinor,
   type CommunityOverride,
@@ -11,6 +12,7 @@ import { toUserMessage } from '../../lib/errors.ts';
 import { library } from '../../lib/library.svelte.ts';
 import { loadCircle, type Circle } from '../../lib/people.ts';
 import { describeMe, toggle, type Guest } from '../../lib/players.ts';
+import { plays } from '../../lib/plays.svelte.ts';
 import { loadMeta, loadOverrides, loadPools, mergePools, type PersonPool } from '../../lib/pools.ts';
 import { preferences } from '../../lib/preferences.svelte.ts';
 import { session } from '../../lib/session.svelte.ts';
@@ -85,6 +87,11 @@ export class GameNight {
   readonly hiddenPrivate = $derived(
     this.#mine.filter((item) => !isShownTo(this.players, item)).length,
   );
+  readonly #plays = $derived(
+    buildPlaySummariesFromSessions(plays.sessions ?? [], {
+      profileIds: this.participants.map(({ id }) => id),
+    }),
+  );
   readonly candidates = $derived.by(() => {
     const { skippedGroupIds, usesTheirs, personIds } = this.setup;
     const isUsed = (groupId: string | null) =>
@@ -96,6 +103,7 @@ export class GameNight {
       theirs: usesTheirs ? personIds.flatMap((id) => this.#pools?.get(id) ?? []) : [],
       overrides: this.#overrides.filter((row) => isUsed(row.group_id)),
       players: this.players,
+      plays: this.#plays,
     });
   });
 

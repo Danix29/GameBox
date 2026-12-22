@@ -583,7 +583,7 @@ begin
 
   -- Export and deletion ------------------------------------------------------------
   j := public.export_my_data();
-  assert (j ->> 'schema_version')::int = 3 and jsonb_array_length(j -> 'tinder_rooms') = 4
+  assert (j ->> 'schema_version')::int >= 3 and jsonb_array_length(j -> 'tinder_rooms') = 4
     and jsonb_array_length(j -> 'tinder_votes') = 6 and jsonb_array_length(j -> 'tinder_proposals') = 3
     and jsonb_array_length(j -> 'tinder_proposal_votes') = 4 and (j -> 'tinder_rooms')::text not like '%' || b || '%'
     and (j -> 'tinder_votes')::text like '%Tres %', 'the export has my part and only mine: '

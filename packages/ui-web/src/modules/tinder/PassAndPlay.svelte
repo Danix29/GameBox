@@ -12,7 +12,7 @@
   async function open(): Promise<LocalGame | null> {
     const saved = await readSavedGame();
     if (!saved) return null;
-    const table = await gatherTable(saved.libraries, saved.participants.length, myId);
+    const table = await gatherTable(saved.libraries, saved.participants.map(({ id }) => id), myId);
     missing = table.missingIds.length;
     return new LocalGame(saved, table.candidates);
   }

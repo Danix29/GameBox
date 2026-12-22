@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Game } from '@gamebox/core';
   import Cover from '../../lib/components/Cover.svelte';
+  import { openPlayForm, toPlayedGame, type PlayDraft } from '../../lib/play-draft.ts';
   import { WHEEL_COLORS } from '../../lib/tiebreak.ts';
   import { effects } from './effects.svelte.ts';
   import { viewHash } from './view.ts';
@@ -11,12 +12,15 @@
     game,
     isMatch,
     detail = '',
+    players,
     onagain,
   }: {
     game: Game;
     /** False when the tiebreak chose it. */
     isMatch: boolean;
     detail?: string;
+    /** Everyone who voted, to write the match down without typing them again. */
+    players: PlayDraft['players'];
     onagain?: () => void;
   } = $props();
 
@@ -53,8 +57,15 @@
   <p class="font-display text-3xl leading-tight font-bold break-words">{game.title}</p>
   {#if detail}<p>{detail}</p>{/if}
   <div class="flex flex-wrap justify-center gap-3">
+    <button
+      type="button"
+      class="btn"
+      onclick={() => void openPlayForm({ game: toPlayedGame(game), players })}
+    >
+      Apuntar partida
+    </button>
     {#if onagain}<button type="button" class="btn btn-quiet" onclick={onagain}>Otra partida</button>{/if}
-    <a class="btn" href={viewHash({ name: 'home', code: '' })}>¡A jugar!</a>
+    <a class="btn btn-quiet" href={viewHash({ name: 'home', code: '' })}>¡A jugar!</a>
   </div>
 </section>
 

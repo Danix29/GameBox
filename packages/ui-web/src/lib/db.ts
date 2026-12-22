@@ -1,10 +1,19 @@
 import type {
+  Achievement,
+  AppNotification,
+  BorrowRequest,
   CrossplayEntry,
   CustomGameInput,
   Game,
   GameTranslation,
   LibraryItem,
   Platform,
+  PlayedGame,
+  PlayerRating,
+  PlaySession,
+  PlaySessionInput,
+  SessionPlayer,
+  UnlockedAchievement,
 } from '@gamebox/core';
 import { Dexie, type EntityTable, type Table } from 'dexie';
 
@@ -20,7 +29,25 @@ interface OutboxFields {
   version: string;
 }
 export type OutboxEntry = OutboxFields &
-  ({ type: 'game'; payload: CustomGameInput } | { type: 'item'; payload: LibraryItem });
+  (
+    | { type: 'game'; payload: CustomGameInput }
+    | { type: 'item'; payload: LibraryItem }
+    | ({ type: 'play' } & QueuedPlay)
+  );
+
+/** A match written down here that the server may not know yet. */
+export interface QueuedPlay {
+  payload: PlaySessionInput;
+  /** To show it meanwhile. The server works out its own. */
+  game: PlayedGame | null;
+  names: Record<string, string>;
+  /** Changed after it was queued: a first version may have arrived without us knowing. */
+  isRevised: boolean;
+}
+
+/** The players live in their own table, as on the server. */
+export type SessionRow = Omit<PlaySession, 'participants'>;
+export type SessionPlayerRow = SessionPlayer & { session_id: string };
 
 export interface CoverRow {
   /** Same value as games.cover_url: manual-covers/<profile>/<uuid>.webp */
@@ -30,7 +57,7 @@ export interface CoverRow {
 }
 
 export interface MetaRow {
-  key: 'owner' | 'cursor';
+  key: 'owner' | 'cursor' | 'play_cursor' | 'play_full_at' | 'metrics';
   value: string;
 }
 
@@ -44,6 +71,13 @@ export type GameBoxDatabase = Dexie & {
   sync_outbox: EntityTable<OutboxEntry, 'key'>;
   covers: EntityTable<CoverRow, 'path'>;
   meta: EntityTable<MetaRow, 'key'>;
+  play_sessions: EntityTable<SessionRow, 'id'>;
+  session_participants: EntityTable<SessionPlayerRow, 'id'>;
+  player_ratings: Table<PlayerRating, [string, string]>;
+  borrow_requests: EntityTable<BorrowRequest, 'id'>;
+  achievements: EntityTable<Achievement, 'id'>;
+  user_achievements: EntityTable<UnlockedAchievement, 'achievement_id'>;
+  notification_inbox: EntityTable<AppNotification, 'id'>;
 };
 
 export function createDatabase(name: string): GameBoxDatabase {
@@ -58,6 +92,15 @@ export function createDatabase(name: string): GameBoxDatabase {
     sync_outbox: 'key, type',
     covers: 'path, state',
     meta: 'key',
+  });
+  database.version(3).stores({
+    play_sessions: 'id, game_id',
+    session_participants: 'id, session_id',
+    player_ratings: '[profile_id+game_id]',
+    borrow_requests: 'id',
+    achievements: 'id',
+    user_achievements: 'achievement_id',
+    notification_inbox: 'id',
   });
   return database;
 }

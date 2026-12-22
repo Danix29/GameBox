@@ -16,6 +16,7 @@
   import type { Catalog } from '../../lib/catalog-index.ts';
   import Cover from '../../lib/components/Cover.svelte';
   import CrossplayEditor from './CrossplayEditor.svelte';
+  import BorrowPanel from './BorrowPanel.svelte';
   import ItemForm from './ItemForm.svelte';
   import {
     KINDS,
@@ -30,6 +31,8 @@
   } from '../../lib/labels.ts';
   import { library } from '../../lib/library.svelte.ts';
   import Modal from '../../lib/components/Modal.svelte';
+  import { openPlayForm, toPlayedGame } from '../../lib/play-draft.ts';
+  import { session } from '../../lib/session.svelte.ts';
   import { pickDescription, translateDescription } from './translation.ts';
 
   const {
@@ -72,6 +75,13 @@
   );
   const specs = $derived(game && resolveOwnedSpecs(game, expansions));
   const isAdvanced = $derived(preferences.uiMode === 'advanced');
+  const isBorrowable = $derived(item.owner_user_id !== session.profile?.id);
+
+  /** An expansion that cannot be played alone is a match of its base game. */
+  function writeMatch() {
+    const played = game && !game.standalone_playable && parent ? parent : game;
+    if (played) void openPlayForm({ game: toPlayedGame(played), groupId: item.owner_group_id });
+  }
 
   const facts = $derived.by((): [string, string][] => {
     if (!game || !specs) return [];
@@ -184,6 +194,7 @@
               {/each}
             </ul>
           {/if}
+          <button type="button" class="btn justify-self-start" onclick={writeMatch}>Apuntar partida</button>
           {#if game.is_mine && game.is_custom && canEdit}
             <button class="btn btn-quiet justify-self-start" onclick={() => (isEditing = true)}>
               Editar ficha
@@ -272,6 +283,7 @@
 
       <section class="mine">
         <h3 class="mb-3">{canEdit ? 'Tu copia' : 'Su copia'}</h3>
+        {#if isBorrowable}<div class="mb-4"><BorrowPanel {item} /></div>{/if}
         {#if canEdit}
           <ItemForm {item} ondone={onclose} />
         {:else}

@@ -32,7 +32,7 @@ export const SECTIONS: readonly Route[] = [
   {
     path: '/recomendador',
     label: 'Recomendador',
-    shortLabel: 'Recomendar',
+    shortLabel: 'Elegir',
     icon: 'die',
     color: 'var(--yellow)',
     ink: NAVY,
@@ -47,6 +47,15 @@ export const SECTIONS: readonly Route[] = [
     ink: WHITE,
     requiresAccount: false,
     load: () => import('../modules/tinder/TinderPage.svelte'),
+  },
+  {
+    path: '/partidas',
+    label: 'Partidas',
+    icon: 'trophy',
+    color: 'var(--orange)',
+    ink: WHITE,
+    requiresAccount: false,
+    load: () => import('../modules/stats/StatsPage.svelte'),
   },
   {
     path: '/grupos',

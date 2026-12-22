@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { librarySync } from '../../lib/library-sync.svelte.ts';
-  import { library } from '../../lib/library.svelte.ts';
+  import { librarySync } from '../library-sync.svelte.ts';
+  import { library } from '../library.svelte.ts';
 
   const pending = $derived(
     library.pending === 1 ? 'Hay 1 cambio' : `Hay ${library.pending} cambios`,
@@ -30,7 +30,8 @@
       {librarySync.rejected === 1
         ? 'El servidor no ha aceptado un cambio y se ha deshecho.'
         : `El servidor no ha aceptado ${librarySync.rejected} cambios y se han deshecho.`}
+      {librarySync.playProblem}
     </p>
-    <button class="btn btn-quiet" onclick={() => (librarySync.rejected = 0)}>Entendido</button>
+    <button class="btn btn-quiet" onclick={() => librarySync.forgetRejected()}>Entendido</button>
   </div>
 {/if}

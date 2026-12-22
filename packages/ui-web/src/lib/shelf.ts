@@ -2,6 +2,7 @@ import {
   buildRecommenderCandidates,
   recommendGames,
   type CommunityOverride,
+  type GamePlaySummary,
   type LibraryItem,
   type RecommenderCandidate,
   type RecommenderFilters,
@@ -18,6 +19,8 @@ export interface ShelfSources {
   /** Only those of the chosen groups. */
   overrides: readonly CommunityOverride[];
   players: number;
+  /** What the people of today have played, by game. */
+  plays: ReadonlyMap<string, GamePlaySummary>;
 }
 
 /** Games marked "only me" stay off a screen that other people are looking at. */
@@ -52,6 +55,7 @@ export function gatherCandidates(sources: ShelfSources): RecommenderCandidate[] 
     games,
     crossplay,
     overrides: pickOverrides(sources.overrides),
+    plays: sources.plays,
   });
 }
 
