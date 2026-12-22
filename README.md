@@ -104,6 +104,7 @@ Elegir a qué jugar en grupo suele terminar igual: **veinte minutos mirando caja
 - **Motor recomendador explicable y desempate (Fase 2):** evaluación pura y determinista (`O(n)` + ordenación final), metadatos por tramos de edad (`age_tier`, jamás expone `birth_year`), filtro parental automático con menores, detección de copias compatibles en `online_each_copy`, medias comunitarias (`sample_count >= 2`), ruleta y descarte por turnos.
 - **Salas Tinder (Fase 3):** votar juegos deslizando cartas, **en vivo**, **durante varios días** o **pasando un solo móvil** sin conexión. Se eligen las bibliotecas que entran, el voto es secreto hasta el final, hay vetos limitados y los filtros se cambian por mayoría. Si no hay *match*: los tres más votados, relajar filtros o ruleta. Sonido opcional, apagado de serie.
 - **Partidas, préstamos y logros (Fase 4):** apunta partidas **sin conexión** (se envían solas, sin duplicarse) y valora cómo fue cada una. El historial alimenta al recomendador y a Tinder. Vista **familiar** (horas, juegos favoritos, compañía) o **competitiva** (Elo por juego, rachas y tabla), préstamos entre amistades y grupos, 29 logros más los que crees tú, y avisos en directo. Web Push está preparado y opcional.
+- **Apps para Android y Windows (Fase 5):** encuentran los juegos instalados (en PC: **Steam**, **Epic**, **Hydra**, **Playnite** y carpetas de **ROMs**), te enseñan la diferencia con tu biblioteca y guardan solo lo que marques. Se actualizan desde GitHub Releases comprobando el SHA-256.
 
 <details>
 <summary><b>🧮 Ver la fórmula exacta de puntuación del recomendador (0–100)</b></summary>
@@ -144,6 +145,7 @@ Elegir a qué jugar en grupo suele terminar igual: **veinte minutos mirando caja
 | **Partidas y Elo** | Una partida `private` solo la ve quien la apuntó y no deja rastro en Elo ni medias. El Elo lo calcula el servidor y nadie puede editarlo. |
 | **Avisos y Web Push** | Canal privado por persona, sin contenido. Las claves de cada dispositivo no se pueden leer desde la API y el push va cifrado (RFC 8291). La clave de servicio solo existe en el entorno de la Edge Function. |
 | **Proxy (Cloudflare Workers)** | Cero `SUPABASE_SERVICE_ROLE_KEY`. JWT verificado contra `/auth/v1/user`, CORS estricto (`403`), `redirect: 'manual'`, lectura acotada y parser XML protegido contra DTD/XXE. |
+| **Apps nativas** | Cuatro permisos en Android y ninguna lectura libre de archivos en escritorio. Actualizaciones solo desde las releases de este repositorio, con SHA-256 y la misma firma. |
 | **Cliente PWA** | CSP inyectada en build con `script-src 'self'`, cero `{@html}`/`innerHTML`/`eval`, validación Zod *jitless* de todo dato externo. |
 
 </details>
@@ -159,6 +161,8 @@ flowchart LR
   UI -->|Bearer JWT| W["services/worker-proxy\n(Cloudflare Worker)"]
   W -->|Bearer secreto| BGG["BGG XML API2"]
   W -->|Claves secretas| EXT["Steam · IGDB · DeepL"]
+  A["apps/android\n(Capacitor 7 + Kotlin)"] --> UI
+  T["apps/desktop-agent\n(Tauri v2 + Rust)"] --> UI
   UI -->|Bearer JWT| P["supabase/functions/push-dispatch\n(Edge Function)"]
   P --> DB
   P -->|VAPID + cifrado| PUSH["Servicios push"]
@@ -168,9 +172,11 @@ flowchart LR
 | :--- | :--- |
 | `packages/core` | Dominio 100 % puro (solo depende de `zod`): esquemas, visibilidad, cross-play, vista de biblioteca, recomendador, salas Tinder, Elo, estadísticas, logros e importador CSV/JSON. |
 | `packages/ui-web` | PWA en Svelte 5 Runes, Vite, Tailwind CSS v4, Dexie.js y Workbox (caché separada para portadas con CORS y opacas de BGG). |
+| `apps/android` | La PWA como app de Android, con el escáner y el actualizador en Kotlin. |
+| `apps/desktop-agent` | La PWA como app de escritorio, con los escáneres en Rust. |
 | `services/worker-proxy` | Proxy autenticado en Cloudflare Workers con CORS estricto, *rate limiting* y secretos aislados del cliente. |
-| `supabase/` | Migraciones `0001..0008`, la Edge Function `push-dispatch` y 6 suites de verificación RLS ejecutables sobre PGlite y Postgres real con `ROLLBACK`. |
-| `docs/` | [`CONTRACT.md`](docs/CONTRACT.md) · [`SCHEMA.md`](docs/SCHEMA.md) · [`AUDIT_CHECKLIST.md`](docs/AUDIT_CHECKLIST.md) · [`PHASE_STATUS.md`](docs/PHASE_STATUS.md) |
+| `supabase/` | Migraciones `0001..0009`, la Edge Function `push-dispatch` y 7 suites de verificación RLS ejecutables sobre PGlite y Postgres real con `ROLLBACK`. |
+| `docs/` | [`CONTRACT.md`](docs/CONTRACT.md) · [`SCHEMA.md`](docs/SCHEMA.md) · [`AUDIT_CHECKLIST.md`](docs/AUDIT_CHECKLIST.md) · [`PHASE_STATUS.md`](docs/PHASE_STATUS.md) · [`NATIVE_RELEASES.md`](docs/NATIVE_RELEASES.md) |
 
 ---
 
@@ -194,7 +200,7 @@ cp packages/ui-web/.env.example packages/ui-web/.env.local
 # Edita VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY
 
 # Aplica en tu proyecto Supabase las migraciones en orden:
-# supabase/migrations/0001_*.sql ... 0008_*.sql
+# supabase/migrations/0001_*.sql ... 0009_*.sql
 
 # Arranca la PWA en http://localhost:3000
 pnpm dev
@@ -275,7 +281,7 @@ Cada persona lo activa después en **Perfil → Notificaciones Push**. En iPhone
 - [x] **Fase 2 — Recomendador:** motor explicable puro (`< 5 ms`), metadatos por `age_tier`, interfaz simple/avanzada, ruleta sin sesgo y descarte por turnos.
 - [x] **Fase 3 — Salas Tinder:** en vivo con Supabase Realtime, en quedadas de varios días y en un solo móvil sin conexión, con votación de filtros y desempate.
 - [x] **Fase 4 — Historial, Elo y logros:** partidas sin conexión e idempotentes, historial real en el recomendador y Tinder, Elo, préstamos, logros declarativos y avisos con Web Push.
-- [ ] **Fase 5 — Apps nativas:** Android APK (Capacitor 7 + AppScanner) y PC Agent (Tauri v2).
+- [x] **Fase 5 — Apps nativas:** Android (Capacitor 7 + Kotlin) y escritorio (Tauri v2 + Rust) que encuentran tus juegos instalados, con actualizaciones verificadas desde GitHub Releases.
 - [ ] **Fase 6 — Utilitarios y party games:** suite modular *lazy-loaded* (temporizadores, contadores y juegos de fiesta).
 
 ---

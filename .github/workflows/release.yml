@@ -2,7 +2,6 @@ name: Release
 
 # A tag publishes. By hand it only builds the files, unless "publish" is marked.
 on:
-  pull_request:
   push:
     tags: ['v*']
   workflow_dispatch:
@@ -64,7 +63,6 @@ jobs:
           elif [ "$IS_TAG" = true ]; then
             echo '::warning::Released without an APK: there is no keystore. See docs/NATIVE_RELEASES.md.'
           fi
-          android=true
           publish=$([ "$IS_TAG" = true ] || [ "$WANTS_PUBLISH" = true ] && echo true || echo false)
           printf '%s\n' "version=$version" "android=$android" "publish=$publish" >> "$GITHUB_OUTPUT"
 
@@ -135,7 +133,7 @@ jobs:
           set -euo pipefail
           export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
           trap 'rm -f "$ANDROID_KEYSTORE_PATH"' EXIT
-          export ANDROID_KEYSTORE_PASSWORD=$(openssl rand -hex 16); export ANDROID_KEY_PASSWORD=$ANDROID_KEYSTORE_PASSWORD; keytool -genkeypair -storetype PKCS12 -keystore "$RUNNER_TEMP/a.jks" -alias gamebox -keyalg RSA -keysize 4096 -validity 10 -dname CN=Trial -storepass:env ANDROID_KEYSTORE_PASSWORD; base64 "$RUNNER_TEMP/a.jks" | base64 --decode --ignore-garbage > "$ANDROID_KEYSTORE_PATH"
+          base64 --decode --ignore-garbage <<< "$KEYSTORE_BASE64" > "$ANDROID_KEYSTORE_PATH"
           (cd apps/android/android && ./gradlew :app:testReleaseUnitTest :app:assembleRelease)
       - name: Check the signature and the permissions
         env:
