@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { createPushNudge } from '../src/lib/push-nudge.ts';
+import { createPushNudge, NOTIFYING } from '../src/lib/push-nudge.ts';
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -27,4 +27,18 @@ it('forgets a failure: the notice is still in the inbox', async () => {
   nudge('request_borrow');
   await vi.advanceTimersByTimeAsync(200);
   expect(dispatch).toHaveBeenCalledTimes(2);
+});
+
+it('listens to calls that exist, including every one that can end a room with a match', () => {
+  const migrations = Object.values(
+    import.meta.glob<string>('../../../supabase/migrations/*.sql', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    }),
+  ).join('\n');
+  expect([...NOTIFYING].filter((name) => !migrations.includes(`function public.${name}(`))).toEqual([]);
+  for (const name of ['cast_tinder_vote', 'publish_tinder_deck', 'resolve_tinder_tiebreak']) {
+    expect(NOTIFYING).toContain(name);
+  }
 });

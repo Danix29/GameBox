@@ -339,6 +339,13 @@ begin
     'the group sees its match, without the notes';
   assert (select x.play_count = 1 and x.avg_fun_rating = 4 and x.last_played_at < now() - interval '9 days'
     from public.get_play_summaries(array[g1, g2], '{}', g) x), 'summary of the group';
+  perform set_config('role', 'postgres', true);
+  update public.play_sessions set visibility = 'friends' where id = m1;
+  perform set_config('role', 'authenticated', true);
+  assert not exists (select 1 from public.play_sessions), 'one for friends stays with friends, even if it was with the group';
+  perform set_config('role', 'postgres', true);
+  update public.play_sessions set visibility = 'group' where id = m1;
+  perform set_config('role', 'authenticated', true);
   -- F is a friend outside the group.
   perform set_config('request.jwt.claims', cf, true);
   assert (select array_agg(x.id) = array[m3] from public.play_sessions x), 'a friend sees the one for friends';
@@ -352,6 +359,12 @@ begin
       and not exists (select 1 from public.get_play_summaries(array[g1, shared_game], array[a, b], g))
       and (public.get_activity() -> 'ratings') = '[]'::jsonb, 'strangers and blocked people see nothing';
   end loop;
+  perform set_config('request.jwt.claims', cc, true);
+  perform public.request_friendship(a);
+  assert not exists (select 1 from public.play_sessions) and (public.get_play_history() ->> 'total')::int = 0,
+    'asking to be friends opens nothing';
+  delete from public.friendships where requester_id = c;
+  perform set_config('request.jwt.claims', ce, true);
   message := '';
   begin perform public.rate_play_session(m1, 1, 1); exception when raise_exception then message := sqlerrm; end;
   assert message = 'session_not_found', 'only players rate: ' || message;
@@ -455,6 +468,11 @@ begin
   perform set_config('request.jwt.claims', cb, true);
   perform public.get_activity(); perform public.get_activity();
   assert (select count(*) from public.notification_inbox x where x.kind = 'borrow_due') = 1, 'one reminder';
+  perform set_config('role', 'postgres', true);
+  update public.notification_inbox set created_at = now() - interval '2 days' where kind = 'borrow_due';
+  perform set_config('role', 'authenticated', true);
+  perform public.get_activity();
+  assert (select count(*) from public.notification_inbox x where x.kind = 'borrow_due') = 1, 'nor another one days later';
   -- A block does not lose the game: the lender can still take it back.
   perform public.block_profile(a);
   perform set_config('request.jwt.claims', ca, true);

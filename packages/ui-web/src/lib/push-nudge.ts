@@ -1,10 +1,11 @@
 /** Calls after which someone else may have a notice waiting. */
-const NOTIFYING: ReadonlySet<string> = new Set([
+export const NOTIFYING: ReadonlySet<string> = new Set([
   'request_friendship',
   'accept_friendship',
   'create_tinder_room',
   'cast_tinder_vote',
-  'choose_tinder_winner',
+  'publish_tinder_deck',
+  'resolve_tinder_tiebreak',
   'request_borrow',
   'transition_borrow_request',
   'log_play_session',
