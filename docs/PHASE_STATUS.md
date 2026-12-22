@@ -4,7 +4,7 @@
 - **Estado:** `READY_FOR_AUDIT` (2026-12-22). Migraciones 0001 a 0007 aplicadas en la base viva.
 - **BGG_TOKEN_STATUS:** `BGG_TOKEN_LOADED` (2026-12-22). Solicitud no comercial "GameBox" aprobada y token cargado en el Worker. Falta comprobar con una sesión real que BGG lo acepta.
 - **Rama:** `feat/phase-3-tinder-rooms`. No se mergea a `main` sin `PASS` de la auditoría.
-- **Fase 2:** cerrada. PR 3 y 4 mergeadas en `main`.
+- **Fase 2:** cerrada. PR 3 y 4 mergeadas en `main`. La PR 5 solo renovó el README.
 - **Fase 1:** cerrada. PR 2 mergeada el 2026-12-21 (`3fe178a`) por orden de quien dirige el proyecto; el repositorio no guarda un `PASS` escrito.
 - **Fase 0:** cerrada. PR 1 mergeada el 2026-12-21.
 
