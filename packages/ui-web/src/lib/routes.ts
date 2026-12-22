@@ -87,7 +87,17 @@ export const ACCOUNT: Route = {
   load: () => import('../modules/account/ProfilePage.svelte'),
 };
 
-const ALL = [...SECTIONS, ACCOUNT];
+export const DEVICES: Route = {
+  path: '/dispositivos',
+  label: 'Dispositivos',
+  icon: 'shelf',
+  color: 'var(--surface)',
+  ink: 'var(--ink)',
+  requiresAccount: false,
+  load: () => import('../modules/devices/DevicesPage.svelte'),
+};
+
+const ALL = [...SECTIONS, ACCOUNT, DEVICES];
 
 /** Hash routing works on any static host and inside a native shell without rewrites. */
 export function matchRoute(hash: string): Route {

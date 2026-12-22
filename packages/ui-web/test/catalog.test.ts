@@ -10,7 +10,7 @@ import {
   saveExternalGames,
   withBggDetails,
   type Destination,
-} from '../src/modules/catalog/importer.ts';
+} from '../src/lib/importer.ts';
 import { KINDS, options, playersLabel, STATUSES, SUBSCRIPTIONS } from '../src/lib/labels.ts';
 import { pickDescription, translateDescription } from '../src/modules/catalog/translation.ts';
 import { makeGame, ME, uuid } from './fixtures.ts';

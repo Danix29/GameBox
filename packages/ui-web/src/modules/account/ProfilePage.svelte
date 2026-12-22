@@ -9,6 +9,7 @@
   import * as api from '../../lib/api.ts';
   import ConfirmDialog from '../../lib/components/ConfirmDialog.svelte';
   import { downloadJson } from '../../lib/download.ts';
+  import { runtime } from '../../lib/native/runtime.ts';
   import { session } from '../../lib/session.svelte.ts';
   import PreferencesPanel from './PreferencesPanel.svelte';
   import PushPanel from './PushPanel.svelte';
@@ -124,14 +125,24 @@
       <PreferencesPanel />
       <PushPanel />
 
+      <section class="panel grid justify-items-start gap-4" aria-labelledby="devices-title">
+        <h2 id="devices-title">Dispositivos</h2>
+        <p class="text-muted">Encuentra los juegos que ya tienes instalados y mira si hay una versión nueva.</p>
+        <a class="btn btn-quiet" href="#/dispositivos">Ver este dispositivo</a>
+      </section>
+
       <section class="panel grid justify-items-start gap-4" aria-labelledby="account-title">
         <h2 id="account-title">Tu cuenta</h2>
         <p class="text-muted">
           Puedes llevarte una copia de todo lo que guardamos sobre ti, en formato JSON.
         </p>
-        <button class="btn btn-quiet" disabled={account.busy} onclick={download}>
-          Descargar mis datos
-        </button>
+        {#if runtime === 'android'}
+          <p class="hint">Desde la aplicación no se puede. Entra en GameBox con un navegador para descargarla.</p>
+        {:else}
+          <button class="btn btn-quiet" disabled={account.busy} onclick={download}>
+            Descargar mis datos
+          </button>
+        {/if}
         <button
           class="btn btn-quiet"
           disabled={account.busy}

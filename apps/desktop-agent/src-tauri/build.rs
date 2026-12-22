@@ -5,7 +5,6 @@ const COMMANDS: &[&str] = &[
     "pick_hydra_folder",
     "pick_playnite_export",
     "fetch_update_manifest",
-    "open_release_page",
 ];
 
 fn main() {

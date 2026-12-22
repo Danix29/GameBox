@@ -5,7 +5,6 @@ use std::time::Duration;
 use ureq::Agent;
 use url::Url;
 
-pub const LATEST_RELEASE_PAGE: &str = "https://github.com/Danix29/GameBox/releases/latest";
 const MANIFEST_URL: &str = "https://github.com/Danix29/GameBox/releases/latest/download/ota-manifest.json";
 /// GitHub answers a download with a redirect to one of its own file servers.
 const HOSTS: [&str; 3] = [

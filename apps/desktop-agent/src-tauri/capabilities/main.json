@@ -8,7 +8,6 @@
     "allow-pick-rom-folder",
     "allow-pick-hydra-folder",
     "allow-pick-playnite-export",
-    "allow-fetch-update-manifest",
-    "allow-open-release-page"
+    "allow-fetch-update-manifest"
   ]
 }

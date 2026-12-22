@@ -1,10 +1,15 @@
+import { readFileSync } from 'node:fs';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, loadEnv } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { CORS_COVER_ORIGINS, OPAQUE_COVER_ORIGIN } from './build/cover-hosts.ts';
 import { cspPlugin } from './build/csp.ts';
+import { chunkFolder, NATIVE_FOLDER } from './build/native-chunks.ts';
 
+const { version } = JSON.parse(
+  readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
+) as { version: string };
 const DAY = 24 * 60 * 60;
 /** Workbox only matches other origins when the pattern covers the start of the address. */
 const startsWith = (origins: readonly string[]) =>
@@ -12,18 +17,29 @@ const startsWith = (origins: readonly string[]) =>
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, import.meta.dirname, 'VITE_');
+  const isDesktop = mode === 'desktop';
   return {
+    define: { 'import.meta.env.VITE_APP_VERSION': JSON.stringify(version) },
     // 3000 is the default Site URL of a new Supabase project.
     server: { port: 3000, strictPort: true },
     preview: { port: 4173, strictPort: true },
-    build: { target: 'es2022', manifest: true },
+    build: {
+      target: 'es2022',
+      manifest: true,
+      rolldownOptions: {
+        output: { chunkFileNames: (chunk) => `${chunkFolder(chunk.moduleIds)}/[name]-[hash].js` },
+      },
+    },
     plugins: [
       tailwindcss(),
       svelte({ compilerOptions: { runes: true } }),
-      cspPlugin({ supabaseUrl: env['VITE_SUPABASE_URL'], proxyUrl: env['VITE_PROXY_URL'] }),
+      cspPlugin({ supabaseUrl: env['VITE_SUPABASE_URL'], proxyUrl: env['VITE_PROXY_URL'], isDesktop }),
       VitePWA({
+        // The desktop app has its files at hand and does not need a worker.
+        disable: isDesktop,
         registerType: 'autoUpdate',
-        injectRegister: 'script-defer',
+        // main.ts registers it, and only on the web.
+        injectRegister: null,
         manifest: {
           name: 'GameBox',
           short_name: 'GameBox',
@@ -43,7 +59,7 @@ export default defineConfig(({ mode }) => {
           // Web Push: the generated worker knows nothing about it.
           importScripts: ['/push-sw.js'],
           globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-          globIgnores: ['**/*hebrew*'],
+          globIgnores: ['**/*hebrew*', `${NATIVE_FOLDER}/**`],
           runtimeCaching: [
             {
               urlPattern: startsWith(CORS_COVER_ORIGINS),

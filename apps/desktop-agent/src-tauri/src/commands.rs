@@ -5,7 +5,6 @@ use std::path::PathBuf;
 use serde::Deserialize;
 use tauri::{AppHandle, State, async_runtime};
 use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, FilePath};
-use tauri_plugin_opener::open_url;
 
 use crate::picked_paths::PickedPaths;
 use crate::scanners::{ScanReport, Source, SourceReport, SourceState, epic, hydra, playnite, roms, steam};
@@ -40,10 +39,11 @@ pub async fn scan_pc_sources(
     let is_picked = |path: &PathBuf| picked.contains(path);
     let hydra_folder = config.hydra_folder.filter(is_picked);
     let playnite_export = config.playnite_export.filter(is_picked);
-    let (rom_folders, unknown): (Vec<_>, Vec<_>) = config
+    let rom_folders: Vec<_> = config
         .rom_folders
         .into_iter()
-        .partition(|folder| is_picked(&folder.path));
+        .map(|folder| (is_picked(&folder.path), folder))
+        .collect();
 
     let scan = move || {
         let mut sources = Vec::new();
@@ -59,16 +59,11 @@ pub async fn scan_pc_sources(
         if config.playnite {
             sources.push(playnite::scan_installed(playnite_export.as_deref()));
         }
-        sources.extend(
-            rom_folders
-                .iter()
-                .map(|folder| roms::scan_folder(&folder.path, &folder.platform_id)),
-        );
-        sources.extend(
-            unknown
-                .iter()
-                .map(|_| SourceReport::without_games(Source::EmulatorRom, SourceState::NotFound)),
-        );
+        // In the order of the page, which shows a result next to each folder.
+        sources.extend(rom_folders.iter().map(|(is_picked, folder)| match is_picked {
+            true => roms::scan_folder(&folder.path, &folder.platform_id),
+            false => SourceReport::without_games(Source::EmulatorRom, SourceState::NotFound),
+        }));
         ScanReport { sources }
     };
     async_runtime::spawn_blocking(scan).await.map_err(|error| {
@@ -142,13 +137,4 @@ pub async fn fetch_update_manifest() -> Result<String, String> {
             Err("unknown".to_owned())
         }
     }
-}
-
-/// Opens the browser at a fixed address, so the page cannot open any other.
-#[tauri::command]
-pub fn open_release_page() -> Result<(), String> {
-    open_url(updates::LATEST_RELEASE_PAGE, None::<&str>).map_err(|error| {
-        log::warn!("The browser did not open: {error}");
-        "no_browser".to_owned()
-    })
 }

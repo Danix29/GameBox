@@ -4,6 +4,7 @@ on:
   pull_request:
     paths: &paths
       - apps/android/**
+      - packages/**
       - package.json
       - pnpm-lock.yaml
       - .github/workflows/android.yml

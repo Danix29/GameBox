@@ -26,7 +26,7 @@
 }}>Saltar al contenido</a>
 
 <div class="shell">
-  <header class="flex items-center justify-between gap-3 px-4 pt-4 md:px-0 md:pt-0">
+  <header class="flex items-center justify-between gap-3 px-4 pt-[calc(1rem+env(safe-area-inset-top))] md:px-0 md:pt-0">
     <a href="#/biblioteca" class="font-display text-2xl font-bold">GameBox</a>
     <div class="flex gap-2">
       {#if session.profile}
@@ -171,7 +171,8 @@
       max-width: 80rem;
       min-height: 100dvh;
       margin-inline: auto;
-      padding: 2rem;
+      padding: max(2rem, env(safe-area-inset-top)) max(2rem, env(safe-area-inset-right))
+        max(2rem, env(safe-area-inset-bottom)) max(2rem, env(safe-area-inset-left));
     }
 
     .shell > header {
