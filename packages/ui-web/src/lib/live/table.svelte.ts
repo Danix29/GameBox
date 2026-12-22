@@ -42,7 +42,6 @@ export class LiveTable {
       window.removeEventListener('online', onreturn);
       document.removeEventListener('visibilitychange', onreturn);
       this.#hangUp();
-      this.#listeners = [];
     };
   }
 

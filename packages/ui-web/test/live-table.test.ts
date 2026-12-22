@@ -109,3 +109,17 @@ it('knows when the room is gone', async () => {
   expect(client.removeChannel).toHaveBeenCalledOnce();
   close();
 });
+
+it('keeps telling whoever listens after the room is opened again', async () => {
+  const table = new LiveTable(ROOM);
+  const listener = vi.fn();
+  table.listen(listener);
+  const close = table.open();
+  await settle();
+  close();
+  const closeAgain = table.open();
+  await settle();
+  handlers.get('stroke')?.({ payload: { a: 1 } });
+  expect(listener).toHaveBeenCalledWith('stroke', { a: 1 });
+  closeAgain();
+});

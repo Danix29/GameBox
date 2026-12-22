@@ -151,9 +151,9 @@
         {#each QUICK as points (points)}
           {#if points === 1}
             <input
-              class="input px-1 text-center font-display text-xl font-semibold"
-              type="number"
+              class="input px-0 text-center font-display text-lg font-semibold"
               inputmode="numeric"
+              maxlength="6"
               aria-label="Puntos exactos"
               value={sheet.cells[picked.row]?.[picked.player] ?? 0}
               onfocus={(event) => event.currentTarget.select()}

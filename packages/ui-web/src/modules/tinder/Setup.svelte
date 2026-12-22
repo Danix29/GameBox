@@ -41,7 +41,7 @@
   let circleError = $state('');
 
   const isLocal = $derived(mode === 'local');
-  const isReady = $derived(setup.hasLibraries && setup.listPlayers(setup.people).length > 0);
+  const isReady = $derived(setup.hasGames && setup.listPlayers(setup.people).length > 0);
 
   async function prepare() {
     if (room) setup.edit(room);

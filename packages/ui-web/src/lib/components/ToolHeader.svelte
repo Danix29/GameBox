@@ -11,6 +11,6 @@
       <path d="M14.500 3.500l3.500 3.500-5 5 5 5-3.500 3.500L6 12z" />
     </svg>
   </a>
-  <h1 class="min-w-0 flex-1 text-[1.625rem] break-words">{title}</h1>
+  <h1 class="min-w-0 flex-1 basis-36 text-[1.625rem] break-words">{title}</h1>
   {@render children?.()}
 </header>

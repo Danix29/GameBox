@@ -77,7 +77,8 @@
     onpointerleave={(event) => picker.up(event.pointerId)}
     oncontextmenu={(event) => event.preventDefault()}
   >
-    <p class="message" role="status">
+    <p class={['message', { 'is-aside': fingers.length > 0 }]} role="status">
+      <span>
       {#if winnerId !== null}
         ¡Empieza este dedo!
       {:else if fingers.length >= FINGERS_MIN}
@@ -85,6 +86,7 @@
       {:else}
         Poned cada uno un dedo aquí y mantenedlo
       {/if}
+      </span>
     </p>
     {#each fingers as finger (finger.id)}
       {const color = $derived(colorOf(finger))}
@@ -155,6 +157,20 @@
     font-weight: 600;
     text-align: center;
     pointer-events: none;
+  }
+
+  /* Readable with the hands on top of it. */
+  .message.is-aside {
+    z-index: 1;
+    place-items: start center;
+    padding: 0.75rem;
+    font-size: 1.125rem;
+  }
+
+  .is-aside span {
+    padding: 0.375rem 1rem;
+    border-radius: 2rem;
+    background: var(--surface);
   }
 
   .finger {

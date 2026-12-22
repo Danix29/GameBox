@@ -23,6 +23,7 @@
   let color = $state(0);
   let width = $state(1);
   let count = $state(0);
+  let pad: HTMLElement;
   let canvas: HTMLCanvasElement;
   let drawing: Drawing | undefined;
   let penId: number | null = null;
@@ -71,6 +72,9 @@
     };
   });
 
+  // The clock is running: nobody should have to scroll to find the pens.
+  $effect(() => pad.scrollIntoView({ block: 'nearest' }));
+
   const toPoint = ({ clientX, clientY }: { clientX: number; clientY: number }, box: DOMRect): Point => ({
     x: ((clientX - box.left) / box.width) * CANVAS_UNITS,
     y: ((clientY - box.top) / box.height) * CANVAS_UNITS,
@@ -97,7 +101,7 @@
   }
 </script>
 
-<div class="grid gap-3">
+<div bind:this={pad} class="pad grid gap-3">
   <canvas
     bind:this={canvas}
     class={{ 'is-mine': canDraw }}
@@ -111,31 +115,38 @@
     onpointercancel={onup}
   ></canvas>
   {#if canDraw}
-    <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Color">
+    <div class="inks" role="group" aria-label="Color">
       {#each PEN_COLORS as pen, index (pen)}
         <button type="button" class="ink" style:background={pen} aria-label={PEN_NAMES[index]} aria-pressed={color === index} onclick={() => (color = index)}></button>
       {/each}
     </div>
     <div class="flex flex-wrap items-center gap-2">
-      <div class="flex gap-2" role="group" aria-label="Grosor">
+      <div class="flex gap-1.5" role="group" aria-label="Grosor">
         {#each PEN_WIDTHS as size, index (size)}
           <button type="button" class="nib" aria-label="Grosor {index + 1}" aria-pressed={width === index} onclick={() => (width = index)}>
             <span style:width="{6 + index * 6}px" style:height="{6 + index * 6}px"></span>
           </button>
         {/each}
       </div>
-      <span class="flex-1"></span>
-      <button type="button" class="btn btn-quiet px-3" aria-label="Deshacer" disabled={count === 0} onclick={() => drawing?.undo()}><Glyph name="undo" size={20} /></button>
-      <button type="button" class="btn btn-quiet" disabled={count === 0} onclick={() => drawing?.clear()}>Borrar</button>
+      <button type="button" class="btn btn-quiet ml-auto px-3" aria-label="Deshacer" disabled={count === 0} onclick={() => drawing?.undo()}><Glyph name="undo" size={20} /></button>
+      <button type="button" class="btn btn-quiet px-3" disabled={count === 0} onclick={() => drawing?.clear()}>Borrar</button>
     </div>
   {/if}
 </div>
 
 <style>
+  .pad {
+    /* Clear of the bottom navigation. */
+    scroll-margin-block: 5.5rem;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
   canvas {
     display: block;
     width: 100%;
-    max-width: min(100%, 68dvh);
+    /* Clock, word, sheet and pens fit together on a small phone. */
+    max-width: min(100%, max(14rem, 100dvh - 23.75rem));
     aspect-ratio: 1;
     margin-inline: auto;
     border: 3px solid var(--line);
@@ -149,12 +160,25 @@
     touch-action: none;
   }
 
+  .inks {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 2.5rem));
+    gap: 0.375rem;
+  }
+
+  .ink {
+    aspect-ratio: 1;
+  }
+
+  .nib {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
   .ink,
   .nib {
     display: grid;
     place-items: center;
-    width: 2.5rem;
-    height: 2.5rem;
     border: 3px solid var(--line);
     border-radius: 50%;
     cursor: pointer;

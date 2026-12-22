@@ -3,9 +3,10 @@
 
   const {
     label = 'Mantén pulsado para ver',
+    isLow = false,
     onseen,
     children,
-  }: { label?: string; onseen?: () => void; children: Snippet } = $props();
+  }: { label?: string; /** Leaves room for something else on the screen. */ isLow?: boolean; onseen?: () => void; children: Snippet } = $props();
 
   let isHeld = $state(false);
 
@@ -33,7 +34,7 @@
 <!-- What is hidden is not even in the page until someone holds it. -->
 <button
   type="button"
-  class={['card', { 'is-held': isHeld }]}
+  class={['card', { 'is-held': isHeld, 'is-low': isLow }]}
   onpointerdown={show}
   onpointerup={hide}
   onpointercancel={hide}
@@ -71,6 +72,12 @@
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
+  }
+
+  .card.is-low {
+    min-height: 6.5rem;
+    padding: 0.5rem;
+    gap: 0;
   }
 
   .card.is-held {

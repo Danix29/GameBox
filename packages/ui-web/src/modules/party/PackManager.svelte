@@ -28,7 +28,7 @@
 
   $effect(() => packs.connect());
   $effect(() => {
-    if (session.profile) void packs.refresh();
+    if (session.myId) void packs.refresh();
   });
 
   async function remove(pack: PackRow) {

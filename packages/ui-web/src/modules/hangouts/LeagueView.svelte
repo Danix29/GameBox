@@ -16,7 +16,7 @@
       <thead>
         <tr>
           <th scope="col"><span class="sr-only">Puesto</span></th>
-          <th scope="col" class="text-left">Clasificación</th>
+          <th scope="col">Clasificación</th>
           <th scope="col"><abbr title="Jugados">J</abbr></th>
           <th scope="col"><abbr title="Ganados">G</abbr></th>
           <th scope="col"><abbr title="Empatados">E</abbr></th>
@@ -29,7 +29,7 @@
         {#each table as row, index (row.player.id)}
           <tr>
             <td>{index + 1}</td>
-            <th scope="row" class="max-w-36 truncate text-left">{row.player.name}</th>
+            <th scope="row" class="max-w-36 truncate">{row.player.name}</th>
             <td>{row.played}</td><td>{row.won}</td><td>{row.drawn}</td><td>{row.lost}</td>
             <td>{row.scored - row.conceded}</td>
             <td class="font-bold">{row.points}</td>
@@ -70,6 +70,11 @@
   th {
     padding: 0.625rem 0.5rem;
     text-align: center;
+  }
+
+  /* The name of each one. */
+  tr > :nth-child(2) {
+    text-align: left;
   }
 
   abbr {

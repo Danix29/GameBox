@@ -1573,6 +1573,62 @@ as $$
   select coalesce((room.active_filters -> 'includeBuiltinParty')::boolean, false);
 $$;
 
+-- As in 0008, but nobody needs a library to play with the games of the app.
+create or replace function private.save_tinder_settings(
+  target_room_id uuid, library_profile_ids uuid[], library_group_ids uuid[], filters jsonb,
+  threshold_pct int, vetoes int, guests jsonb
+)
+returns void
+language plpgsql security definer
+set search_path = public
+as $$
+declare
+  me uuid := public.require_profile_id();
+begin
+  if coalesce(cardinality(library_profile_ids), 0) + coalesce(cardinality(library_group_ids), 0) = 0
+    and filters -> 'includeBuiltinParty' is distinct from 'true'::jsonb then
+    raise exception 'no_libraries';
+  end if;
+  if cardinality(library_profile_ids) > 50 or cardinality(library_group_ids) > 20
+    or jsonb_typeof(guests) is distinct from 'array' or jsonb_array_length(guests) > 10 then
+    raise exception 'invalid_batch';
+  end if;
+  if (
+    select count(*) from public.tinder_room_participants p
+    where p.room_id = target_room_id and p.profile_id is not null
+  ) + jsonb_array_length(guests) > 20 then
+    raise exception 'room_full';
+  end if;
+  if exists (
+    select 1 from unnest(library_profile_ids) x (id)
+    where x.id is null or not (
+      public.can_view_resource(x.id, 'friends') or public.can_view_resource(x.id, 'group')
+    )
+  ) or exists (
+    select 1 from unnest(library_group_ids) x (id)
+    where x.id is null or not public.is_group_member(x.id)
+  ) then
+    raise exception 'library_not_available';
+  end if;
+
+  delete from public.tinder_room_participants p
+  where p.room_id = target_room_id and p.guest_name is not null;
+  insert into public.tinder_room_participants (room_id, guest_name, age_tier, experience_level)
+  select target_room_id, coalesce(btrim(x.name), ''), coalesce(x.age_tier, 'unknown'),
+    coalesce(x.experience_level, 3)
+  from jsonb_to_recordset(guests) x (name text, age_tier text, experience_level smallint);
+
+  if not private.can_apply_tinder_patch(target_room_id, me, private.check_tinder_filters(filters)) then
+    raise exception 'parental_locked';
+  end if;
+  update public.tinder_rooms r set
+    selected_library_profile_ids = coalesce(library_profile_ids, '{}'),
+    selected_library_group_ids = coalesce(library_group_ids, '{}'),
+    active_filters = filters, match_threshold_pct = threshold_pct, vetoes_per_player = vetoes
+  where r.id = target_room_id;
+end;
+$$;
+
 -- As in 0008, plus the party games of the app when the room asks for them: they need no copy.
 create or replace function public.publish_tinder_deck(room_id uuid, deck_version int, game_ids uuid[])
 returns void

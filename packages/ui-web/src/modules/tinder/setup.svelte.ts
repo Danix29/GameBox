@@ -81,8 +81,10 @@ export class TinderSetup {
     this.isLocal = isLocal;
   }
 
-  readonly hasLibraries = $derived(
-    this.libraries.profileIds.length + this.libraries.groupIds.length > 0,
+  /** The games of the app are enough: they need no library. */
+  readonly hasGames = $derived(
+    this.libraries.profileIds.length + this.libraries.groupIds.length > 0 ||
+      this.choices.filters.includeBuiltinParty,
   );
   /** The people known before anyone joins, in the order the phone goes around. */
   listPlayers(people: readonly Person[]): RecommenderParticipant[] {

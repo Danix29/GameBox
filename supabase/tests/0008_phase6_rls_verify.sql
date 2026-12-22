@@ -504,6 +504,8 @@ begin
   perform public.publish_tinder_deck(room, (select x.deck_version from public.tinder_rooms x where x.id = room),
     array['6a3eb0c5-0000-4000-8000-000000000001']::uuid[]);
   assert (select cardinality(x.deck_game_ids) from public.tinder_rooms x where x.id = room) = 0, 'unless nobody asked for them';
+  room := public.create_tinder_room('async', '{}', '{}', '{"includeBuiltinParty": true}');
+  assert room is not null, 'they need no library';
 
   -- Claiming a ghost keeps H1 and takes its hangouts ---------------------------------
   secret_code := public.create_ghost_claim_code(ghost);

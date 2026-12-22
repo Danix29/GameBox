@@ -39,7 +39,7 @@
   }
   $effect(() => {
     if (isLoading) return;
-    loadScope(session.profile !== null).then(
+    loadScope(session.myId !== null).then(
       (next) => (scope = next),
       (error: unknown) => console.warn('Groups not available', error),
     );
@@ -47,8 +47,7 @@
 
   $effect(() => {
     if (isLoading) return;
-    const { profile } = session;
-    const me: PersonRef = { profile_id: profile?.id ?? null, name: profile?.display_name.slice(0, 40) ?? 'Yo' };
+    const me: PersonRef = { profile_id: session.myId, name: session.myName?.slice(0, 40) ?? 'Yo' };
     const current = new HangoutStore(scope, me);
     let isOpen = true;
     [store, crowd] = [current, null];
@@ -80,14 +79,14 @@
   <label class="field mb-4 max-w-md">
     Quién lo ve
     <select class="input" value={scope} onchange={(event) => choose(event.currentTarget.value)}>
-      <option value={DEVICE_SCOPE}>Solo este móvil</option>
+      <option value={DEVICE_SCOPE}>Solo este dispositivo</option>
       {#each groups as { id, name } (id)}<option value={id}>{name}</option>{/each}
     </select>
   </label>
 {:else if session.profile}
-  <p class="hint mb-4">Se guarda en este móvil. Para compartirlo, crea un grupo en Social.</p>
+  <p class="hint mb-4">Se guarda en este dispositivo. Para compartirlo, crea un grupo en Social.</p>
 {:else if !isLoading}
-  <p class="hint mb-4">Se guarda en este móvil. Con cuenta y un grupo lo veríais todos desde el vuestro.</p>
+  <p class="hint mb-4">Se guarda en este dispositivo. Con cuenta y un grupo, cada persona lo ve en su móvil.</p>
 {/if}
 
 {#if store?.error}<p class="mb-4 text-danger" role="alert">{store.error}</p>{/if}

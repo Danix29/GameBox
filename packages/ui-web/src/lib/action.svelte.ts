@@ -1,4 +1,4 @@
-import { toUserMessage } from './errors.ts';
+import { toUserMessage, UserError } from './errors.ts';
 
 /** Busy and error state for one button or form. Ignores clicks while a run is in flight. */
 export class Action {
@@ -13,7 +13,8 @@ export class Action {
       await task();
       return true;
     } catch (error) {
-      console.error(error);
+      // Something typed wrong is not a fault of the app.
+      if (!(error instanceof UserError)) console.error(error);
       this.error = toUserMessage(error);
       return false;
     } finally {

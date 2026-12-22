@@ -22,7 +22,7 @@
   let isOpen = $state(false);
 
   $effect(() => {
-    if (session.profile) return table.open();
+    if (session.myId) return table.open();
   });
   // The address may have been written by hand, or be of another tool.
   $effect(() => {

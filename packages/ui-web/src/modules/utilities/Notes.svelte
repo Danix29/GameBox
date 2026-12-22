@@ -54,7 +54,7 @@
 
 {#await ready then}
   <div class="grid gap-4">
-    <section class="panel p-0" aria-label="Cuadrícula de pistas">
+    <section class="panel overflow-hidden p-0" aria-label="Cuadrícula de pistas">
       <div class="overflow-x-auto">
         <table>
           <thead>

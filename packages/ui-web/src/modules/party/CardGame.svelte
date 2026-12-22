@@ -103,9 +103,9 @@
       {#if card}
         {#if game === 'pictionary' && me === null}
           <!-- One phone: the rest of the team looks at this same screen. -->
-          {#key card}<HoldToSee label="Ver la palabra">{@render word(card)}</HoldToSee>{/key}
+          {#key card}<HoldToSee label="Ver la palabra" isLow>{@render word(card)}</HoldToSee>{/key}
         {:else}
-          <div class="word" aria-live="polite">{@render word(card)}</div>
+          <div class={['word', { 'is-low': game === 'pictionary' }]} aria-live="polite">{@render word(card)}</div>
         {/if}
       {:else if drawing.error}
         <div class="panel grid justify-items-start gap-3" role="alert">
@@ -200,6 +200,12 @@
     background: var(--yellow);
     color: #1b1f4b;
     text-align: center;
+  }
+
+  .word.is-low {
+    gap: 0.25rem;
+    min-height: 6.5rem;
+    padding: 0.5rem;
   }
 
   .forbidden {

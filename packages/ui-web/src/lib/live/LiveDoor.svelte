@@ -25,6 +25,9 @@
     });
 </script>
 
+<!-- Creating or joining a room changes the address. -->
+<svelte:window onhashchange={onclose} />
+
 <Modal title="Jugar con varios móviles" {onclose}>
   {#if session.profile}
     <div class="grid gap-3">
