@@ -6,7 +6,11 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
-    "./constants": "./src/constants.ts"
+    "./constants": "./src/constants.ts",
+    "./random": "./src/random.ts",
+    "./table/*": "./src/table/*.ts",
+    "./party/*": "./src/party/*.ts",
+    "./hangouts/*": "./src/hangouts/*.ts"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
