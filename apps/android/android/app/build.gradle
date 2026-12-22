@@ -53,6 +53,8 @@ android {
     lint {
         abortOnError true
         checkReleaseBuilds false
+        // Crashes with this version of Kotlin, and the app has no LiveData to check.
+        disable 'NullSafeMutableLiveData'
     }
 }
 

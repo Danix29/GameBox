@@ -41,7 +41,7 @@ jobs:
       - run: pnpm --filter @gamebox/android sync
       - name: Test, lint and build an APK without secrets
         working-directory: apps/android/android
-        run: ./gradlew test lintDebug assembleDebug --stacktrace
+        run: ./gradlew test :app:lintDebug :app:assembleDebug
       - name: Check that no library adds permissions
         run: bash apps/android/check-permissions.sh apps/android/android/app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v7
