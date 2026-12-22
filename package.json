@@ -12,7 +12,7 @@
     "dev": "pnpm --filter @gamebox/ui-web dev",
     "dev:worker": "pnpm --filter @gamebox/worker-proxy dev",
     "build": "pnpm -r build",
-    "typecheck": "pnpm -r typecheck",
+    "typecheck": "pnpm -r typecheck && tsc -p supabase",
     "test": "pnpm -r test && pnpm test:db",
     "test:db": "vitest run --root supabase",
     "lint": "eslint . --max-warnings 0",
@@ -20,6 +20,7 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
+    "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",
     "eslint-plugin-svelte": "^3.24.1",
