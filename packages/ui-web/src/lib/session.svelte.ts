@@ -97,6 +97,7 @@ class Session {
   async signOut(): Promise<void> {
     (await loadSync()).librarySync.stop();
     const api = await loadApi();
+    await this.#stopPush();
     await api.signOut();
     this.#reset();
   }
@@ -105,8 +106,18 @@ class Session {
     if (!this.profile) return;
     const { id } = this.profile;
     const api = await loadApi();
+    await this.#stopPush();
     await api.deleteMyAccount(id);
     this.#reset();
+  }
+
+  /** Whoever uses this device next must not read notices of this account. */
+  async #stopPush(): Promise<void> {
+    try {
+      await (await import('./push.ts')).disablePush();
+    } catch (error) {
+      console.warn('The push subscription is still on the server', error);
+    }
   }
 
   #reset(): void {

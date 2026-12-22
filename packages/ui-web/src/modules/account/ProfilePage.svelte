@@ -11,6 +11,7 @@
   import { downloadJson } from '../../lib/download.ts';
   import { session } from '../../lib/session.svelte.ts';
   import PreferencesPanel from './PreferencesPanel.svelte';
+  import PushPanel from './PushPanel.svelte';
 
   const PRIVACY: readonly { value: Visibility; label: string }[] = [
     { value: 'friends', label: 'Mis amigos' },
@@ -121,6 +122,7 @@
 
     <div class="grid gap-6">
       <PreferencesPanel />
+      <PushPanel />
 
       <section class="panel grid justify-items-start gap-4" aria-labelledby="account-title">
         <h2 id="account-title">Tu cuenta</h2>

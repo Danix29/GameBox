@@ -28,14 +28,21 @@
 <div class="shell">
   <header class="flex items-center justify-between gap-3 px-4 pt-4 md:px-0 md:pt-0">
     <a href="#/biblioteca" class="font-display text-2xl font-bold">GameBox</a>
-    <a
-      href="#{ACCOUNT.path}"
-      class="account"
-      aria-label={session.profile ? `Perfil de ${session.profile.display_name}` : 'Entrar'}
-      aria-current={route === ACCOUNT ? 'page' : undefined}
-    >
-      <Icon name="meeple" />
-    </a>
+    <div class="flex gap-2">
+      {#if session.profile}
+        {#await import('./lib/components/Inbox.svelte') then { default: Inbox }}
+          {#key session.profile.id}<Inbox profileId={session.profile.id} />{/key}
+        {:catch}<!-- The rest of the app does not need it. -->{/await}
+      {/if}
+      <a
+        href="#{ACCOUNT.path}"
+        class="account"
+        aria-label={session.profile ? `Perfil de ${session.profile.display_name}` : 'Entrar'}
+        aria-current={route === ACCOUNT ? 'page' : undefined}
+      >
+        <Icon name="meeple" />
+      </a>
+    </div>
   </header>
 
   <nav aria-label="Secciones" class="shelf">
@@ -128,9 +135,9 @@
     inset: auto 0 0;
     z-index: 10;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 0.375rem;
-    padding: 0.625rem 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.25rem;
+    padding: 0.625rem 0.375rem calc(0.5rem + env(safe-area-inset-bottom));
     background: var(--ground);
     border-top: 2px solid var(--line);
   }
@@ -139,7 +146,7 @@
     display: grid;
     justify-items: center;
     gap: 0.125rem;
-    padding: 0.5rem 0.125rem 0.375rem;
+    padding: 0.5rem 0 0.375rem;
     border-radius: 0.75rem;
     font-family: var(--font-display);
     font-size: 0.6875rem;
@@ -172,6 +179,7 @@
       top: 2rem;
       grid-column: 1;
       min-height: 3rem;
+      z-index: 15;
     }
 
     .account {

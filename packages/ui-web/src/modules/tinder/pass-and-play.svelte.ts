@@ -60,6 +60,12 @@ export class LocalGame {
     Math.max(1, Math.ceil(this.state.deckIds.length / this.state.settings.roundSize)),
   );
 
+  /** Everyone at the table, to write the match down. */
+  get players() {
+    const { guestIds } = this.#saved;
+    return this.state.players.map(({ id, name }) => ({ id, name, isGuest: guestIds.includes(id) }));
+  }
+
   play(action: PassAndPlayAction): void {
     this.#save({ ...this.#saved, state: playPassAndPlay(this.state, action) });
   }

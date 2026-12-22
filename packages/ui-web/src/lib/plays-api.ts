@@ -46,3 +46,7 @@ export const deleteAchievement = (id: string) => rpc('delete_achievement', { ach
 /** Without ids, all of them. */
 export const markRead = (ids: string[] | null = null) =>
   rpc('mark_notifications_read', { notification_ids: ids });
+
+/** Also counts what does not come from a match, like the library. Returns the ones just won. */
+export const evaluateAchievements = async (): Promise<string[]> =>
+  z.array(z.uuid()).parse(await rpc('evaluate_my_achievements'));

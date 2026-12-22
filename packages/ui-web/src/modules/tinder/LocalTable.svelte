@@ -57,6 +57,7 @@
     <MatchScreen
       game={game.winner}
       isMatch={game.isMatch}
+      players={game.players}
       onagain={() => openView({ name: 'new', mode: 'local' })}
     />
   {:else}

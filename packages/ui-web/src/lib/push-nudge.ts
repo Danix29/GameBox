@@ -12,14 +12,25 @@ const NOTIFYING: ReadonlySet<string> = new Set([
 const WAIT_MS = 1500;
 
 /**
- * Asks the server to send what is pending, once for each burst of calls and without waiting for
- * the answer: a notice that does not go out now stays in the inbox and goes with the next one.
+ * Asks the server to send what is pending: at once, because the app may be closed right after, and
+ * once more for whatever else happens in the meantime. Nobody waits for the answer: a notice that
+ * does not go out now stays in the inbox and goes with the next one.
  */
 export function createPushNudge(dispatch: () => Promise<unknown>, wait = WAIT_MS) {
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let isWaiting = false;
+  let hasMore = false;
+  const send = (): void => {
+    hasMore = false;
+    isWaiting = true;
+    void dispatch().catch(() => undefined);
+    setTimeout(() => {
+      isWaiting = false;
+      if (hasMore) send();
+    }, wait);
+  };
   return (rpcName: string): void => {
     if (!NOTIFYING.has(rpcName)) return;
-    clearTimeout(timer);
-    timer = setTimeout(() => void dispatch().catch(() => undefined), wait);
+    if (isWaiting) hasMore = true;
+    else send();
   };
 }

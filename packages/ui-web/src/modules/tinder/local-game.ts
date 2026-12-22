@@ -26,6 +26,8 @@ export const ROUND_SIZE = 10;
 const savedGameSchema = z.object({
   libraries: z.object({ profileIds: z.array(z.string()), groupIds: z.array(z.string()) }),
   participants: z.array(recommenderParticipantSchema).min(1),
+  /** Those who are only a name. */
+  guestIds: z.array(z.string()).default([]),
   filters: recommenderFiltersSchema,
   state: passAndPlayStateSchema,
 });
@@ -107,5 +109,6 @@ export async function startLocalGame(setup: TinderSetup): Promise<void> {
       roundSize: ROUND_SIZE,
     },
   );
-  await saveGame({ libraries, participants, filters, state });
+  const guestIds = setup.choices.guests.map(({ id }) => id);
+  await saveGame({ libraries, participants, guestIds, filters, state });
 }

@@ -36,10 +36,12 @@ const playKey = (clientId: string) => `play:${clientId}`;
 export async function queuePlay(
   db: GameBoxDatabase,
   play: Omit<QueuedPlay, 'isRevised'>,
+  /** It may have been sent while it was being edited. */
+  isEdit = false,
 ): Promise<void> {
   const key = playKey(play.payload.client_id);
   await db.transaction('rw', db.sync_outbox, async () => {
-    const isRevised = (await db.sync_outbox.get(key)) !== undefined;
+    const isRevised = isEdit || (await db.sync_outbox.get(key)) !== undefined;
     const entry: OutboxEntry = {
       ...play,
       key,
@@ -76,6 +78,10 @@ export function toLocalSession({ payload, game, names }: QueuedPlay, myId: strin
     })),
   };
 }
+
+/** Still to be sent: the server gives its own id later. */
+export const isPendingPlay = ({ id, client_id }: Pick<PlaySession, 'id' | 'client_id'>): boolean =>
+  id === client_id;
 
 /** Every match on this device, those still to be sent included, newest first. */
 export async function readSessions(db: GameBoxDatabase): Promise<PlaySession[]> {

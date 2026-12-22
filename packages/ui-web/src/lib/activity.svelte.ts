@@ -1,0 +1,58 @@
+import {
+  achievementMetricsSchema,
+  type Achievement,
+  type AchievementMetrics,
+  type AppNotification,
+  type BorrowRequest,
+  type PlayerRating,
+  type UnlockedAchievement,
+} from '@gamebox/core';
+import { liveQuery } from 'dexie';
+import { db } from './db.ts';
+
+async function readMetrics(): Promise<Partial<AchievementMetrics>> {
+  const stored = await db.meta.get('metrics');
+  return achievementMetricsSchema.safeParse(JSON.parse(stored?.value ?? '{}')).data ?? {};
+}
+
+const newestFirst = <T extends { created_at: string }>(rows: T[]): T[] =>
+  rows.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+
+/** Live view of ratings, achievements, loans and notices on this device. */
+class ActivityView {
+  ratings = $state.raw<readonly PlayerRating[]>([]);
+  metrics = $state.raw<Partial<AchievementMetrics>>({});
+  achievements = $state.raw<readonly Achievement[]>([]);
+  unlocked = $state.raw<readonly UnlockedAchievement[]>([]);
+  /** Null until they have been read. */
+  loans = $state.raw<readonly BorrowRequest[] | null>(null);
+  notices = $state.raw<readonly AppNotification[]>([]);
+
+  /** Call from an effect: returns the function that stops listening. */
+  connect(): () => void {
+    const onError = (error: unknown) => console.error(error);
+    const subscriptions = [
+      liveQuery(() => db.player_ratings.toArray()).subscribe((rows) => (this.ratings = rows), onError),
+      liveQuery(readMetrics).subscribe((metrics) => (this.metrics = metrics), onError),
+      liveQuery(() => db.achievements.toArray()).subscribe(
+        (rows) => (this.achievements = rows),
+        onError,
+      ),
+      liveQuery(() => db.user_achievements.toArray()).subscribe(
+        (rows) => (this.unlocked = rows),
+        onError,
+      ),
+      liveQuery(() => db.borrow_requests.toArray()).subscribe(
+        (rows) => (this.loans = newestFirst(rows)),
+        onError,
+      ),
+      liveQuery(() => db.notification_inbox.toArray()).subscribe(
+        (rows) => (this.notices = newestFirst(rows)),
+        onError,
+      ),
+    ];
+    return () => subscriptions.forEach((subscription) => subscription.unsubscribe());
+  }
+}
+
+export const activity = new ActivityView();

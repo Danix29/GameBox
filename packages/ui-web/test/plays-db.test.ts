@@ -5,6 +5,7 @@ import { createDatabase, type GameBoxDatabase } from '../src/lib/db.ts';
 import { ensureOwner } from '../src/lib/library-db.ts';
 import {
   discardPlay,
+  isPendingPlay,
   queuePlay,
   readSessions,
   syncPlays,
@@ -209,5 +210,23 @@ describe('the history on this device', () => {
     expect(await db.user_achievements.count()).toBe(0);
     expect(await sync()).toEqual({ rejected: [], unlocked: [] });
     expect(remote.since).toHaveLength(1);
+  });
+});
+
+describe('editing', () => {
+  it('does not lose the changes when the match was sent while the form was open', async () => {
+    await queue();
+    await sync();
+    const payload = makeInput({ duration_actual_min: 90 });
+    await queuePlay(db, { payload, game: null, names: {} }, true);
+    await sync();
+    expect(remote.stored.get(uuid(0x700))?.input.duration_actual_min).toBe(90);
+    expect(remote.stored.size).toBe(1);
+  });
+  it('tells the ones still to be sent', async () => {
+    await queue();
+    expect((await readSessions(db)).map(isPendingPlay)).toEqual([true]);
+    await sync();
+    expect((await readSessions(db)).map(isPendingPlay)).toEqual([false]);
   });
 });
