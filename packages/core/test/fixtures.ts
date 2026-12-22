@@ -1,6 +1,8 @@
 import {
+  indexPlays,
   normalizeTitle,
   type Game,
+  type GamePlaySummary,
   type LibraryItem,
   type RecommenderCandidate,
   type RecommenderParticipant,
@@ -95,7 +97,9 @@ export const makeParticipant = (
 
 export const makeCandidate = (
   game: Partial<Game> = {},
-  changes: Partial<RecommenderCandidate> = {},
+  { plays = null, ...changes }: Partial<Omit<RecommenderCandidate, 'plays'>> & {
+    plays?: GamePlaySummary | null;
+  } = {},
 ): RecommenderCandidate => {
   const full = makeGame(game);
   return {
@@ -104,7 +108,7 @@ export const makeCandidate = (
     expansions: [],
     crossplay: [],
     override: null,
-    plays: null,
+    plays: plays && indexPlays(plays),
     ...changes,
   };
 };
