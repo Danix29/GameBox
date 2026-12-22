@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/ground</item>
+        <item name="colorPrimary">@color/brand</item>
+        <item name="colorAccent">@color/brand</item>
+    </style>
+
+    <!-- The name that Capacitor's BridgeActivity applies once the app is open. -->
+    <style name="AppTheme.NoActionBar" />
+
+    <style name="AppTheme.Launch" parent="Theme.SplashScreen.IconBackground">
+        <item name="windowSplashScreenBackground">@color/ground</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/brand</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+    </style>
+</resources>

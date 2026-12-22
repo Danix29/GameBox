@@ -1,0 +1,11 @@
+ext {
+    // 26 brings ApplicationInfo.category and adaptive icons, and covers every phone since 2017.
+    minSdkVersion = 26
+    compileSdkVersion = 35
+    targetSdkVersion = 35
+    kotlin_version = '2.1.21'
+    androidxAppCompatVersion = '1.7.0'
+    androidxCoordinatorLayoutVersion = '1.2.0'
+    coreSplashScreenVersion = '1.0.1'
+    junitVersion = '4.13.2'
+}

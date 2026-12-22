@@ -1,0 +1,21 @@
+{
+  "name": "@gamebox/android",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "minNativeVersion": "0.5.0",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "sync": "cap sync android",
+    "test:native": "cd android && ./gradlew testDebugUnitTest",
+    "apk:debug": "cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
+    "@capgo/capacitor-updater": "^7.54.14"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.6.11"
+  }
+}
