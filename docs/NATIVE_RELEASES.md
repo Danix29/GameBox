@@ -4,7 +4,7 @@ GitHub Releases es el único sitio del que se actualizan Android y Windows. No h
 
 ## Una sola vez: la clave de Android
 
-Android solo instala una actualización si lleva la misma firma que la anterior. Ejecuta estos tres comandos en PowerShell. El primero y el tercero piden la contraseña: usa la misma y guárdala en tu gestor.
+Android solo instala una actualización si lleva la misma firma que la anterior. Ejecuta estos tres comandos en PowerShell. No hace falta `pnpm`: solo Java (`keytool`) y la CLI de GitHub (`gh`). El primero y el tercero piden la contraseña: usa la misma y guárdala en tu gestor.
 
 ```powershell
 keytool -genkeypair -storetype PKCS12 -keystore "$HOME\gamebox-release.jks" -alias gamebox -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=GameBox"
@@ -30,7 +30,7 @@ Secretos opcionales, con el mismo `gh secret set`: `PROXY_URL` (dirección del W
 3. Mergea a `main` y crea la etiqueta:
 
 ```powershell
-git tag v0.6.0; git push origin v0.6.0
+git tag v1.0.0; git push origin v1.0.0
 ```
 
 `release.yml` compila, calcula los SHA-256 y publica:
