@@ -73,7 +73,8 @@ test.concurrent.each(sqlFiles('.'))('%s passes on a fresh database', { timeout: 
 
     const leftovers = await db.query(
       `select id from public.profiles union all select id from public.games
-       union all select id from public.tinder_rooms union all select id from realtime.messages`,
+       union all select id from public.tinder_rooms union all select id from realtime.messages
+       union all select id from public.play_sessions union all select id from public.notification_inbox`,
     );
     expect(leftovers.rows).toHaveLength(0);
   } finally {
