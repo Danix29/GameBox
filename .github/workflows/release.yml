@@ -2,7 +2,6 @@ name: Release
 
 # A tag publishes. By hand it only builds the files, unless "publish" is marked.
 on:
-  pull_request:
   push:
     tags: ['v*']
   workflow_dispatch:
