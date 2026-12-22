@@ -1,0 +1,215 @@
+name: Release
+
+# A tag publishes. By hand it only builds the files, unless "publish" is marked.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      signed_apk:
+        description: Include the signed APK (needs the keystore in the secrets)
+        type: boolean
+        default: true
+      publish:
+        description: Publish in GitHub Releases, not only build
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      android: ${{ steps.plan.outputs.android }}
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: plan
+        env:
+          IS_TAG: ${{ github.ref_type == 'tag' }}
+          TAG: ${{ github.ref_name }}
+          HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+          HAS_SERVER: ${{ secrets.SUPABASE_URL != '' && secrets.SUPABASE_ANON_KEY != '' }}
+          WANTS_APK: ${{ inputs.signed_apk }}
+          WANTS_PUBLISH: ${{ inputs.publish }}
+        run: |
+          set -euo pipefail
+          version=$(jq --raw-output .version package.json)
+          if [ "$IS_TAG" = true ] && [ "$TAG" != "v$version" ]; then
+            echo "::error::The tag is $TAG but package.json says $version. They must match."
+            exit 1
+          fi
+          if [ "$HAS_SERVER" != true ]; then
+            echo '::error::SUPABASE_URL and SUPABASE_ANON_KEY are missing in the secrets.'
+            exit 1
+          fi
+          if [ "$WANTS_APK" = true ] && [ "$HAS_KEYSTORE" != true ]; then
+            echo '::error::A signed APK was requested but the keystore is not in the secrets. See docs/NATIVE_RELEASES.md.'
+            exit 1
+          fi
+          android=false
+          if [ "$HAS_KEYSTORE" = true ] && { [ "$IS_TAG" = true ] || [ "$WANTS_APK" = true ]; }; then
+            android=true
+          elif [ "$IS_TAG" = true ]; then
+            echo '::warning::Released without an APK: there is no keystore. See docs/NATIVE_RELEASES.md.'
+          fi
+          publish=$([ "$IS_TAG" = true ] || [ "$WANTS_PUBLISH" = true ] && echo true || echo false)
+          printf '%s\n' "version=$version" "android=$android" "publish=$publish" >> "$GITHUB_OUTPUT"
+
+  web:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @gamebox/ui-web build
+        env: &server
+          # Public by design: they end up in the page. As secrets, they stay out of the logs.
+          VITE_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          VITE_PROXY_URL: ${{ secrets.PROXY_URL }}
+          VITE_VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+      - run: pnpm check:bundle
+      - run: |
+          mkdir release
+          cd packages/ui-web/dist
+          zip --quiet --recurse-paths "$GITHUB_WORKSPACE/release/web-bundle.zip" . --exclude '.vite/*'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-web
+          path: release
+
+  android:
+    needs: [plan, web]
+    if: needs.plan.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: pnpm install --frozen-lockfile
+      # The APK carries exactly the interface that is published.
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-web
+          path: release
+      - run: unzip -q release/web-bundle.zip -d packages/ui-web/dist && rm release/web-bundle.zip
+      - run: pnpm --filter @gamebox/android sync
+      - name: Build and sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: gamebox
+        run: |
+          set -euo pipefail
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
+          trap 'rm -f "$ANDROID_KEYSTORE_PATH"' EXIT
+          base64 --decode --ignore-garbage <<< "$KEYSTORE_BASE64" > "$ANDROID_KEYSTORE_PATH"
+          (cd apps/android/android && ./gradlew :app:testReleaseUnitTest :app:assembleRelease)
+      - name: Check the signature and the permissions
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          apk="release/GameBox-$VERSION.apk"
+          cp apps/android/android/app/build/outputs/apk/release/app-release.apk "$apk"
+          "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --verbose --print-certs "$apk"
+          bash apps/android/check-permissions.sh "$apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-android
+          path: release
+
+  desktop:
+    needs: plan
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: pnpm --filter @gamebox/desktop-agent bundle -- --locked
+        env: *server
+      - env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          mkdir release
+          cp apps/desktop-agent/src-tauri/target/release/bundle/nsis/*-setup.exe "release/GameBox-$VERSION-setup.exe"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-desktop
+          path: release
+
+  publish:
+    needs: [plan, web, android, desktop]
+    # A skipped APK is fine; a failed one is not.
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: release
+          merge-multiple: true
+      - run: node scripts/release-manifest.mjs release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: release
+      # Devices look at the latest release. It becomes visible with all its files or not at all.
+      - if: needs.plan.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: gh release create "v$VERSION" release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "GameBox $VERSION" --generate-notes --latest

@@ -52,6 +52,8 @@ jobs:
             apps/desktop-agent/src-tauri/target
           key: cargo-${{ runner.os }}-${{ hashFiles('apps/desktop-agent/src-tauri/Cargo.lock') }}
           restore-keys: cargo-${{ runner.os }}-
-      - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
+      # Last, so that a matter of style does not hide a real failure.
+      - if: ${{ !cancelled() }}
+        run: cargo fmt --check

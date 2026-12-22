@@ -14,7 +14,12 @@ type Failure = Box<dyn std::error::Error>;
 /// The window only shows GameBox. A link to another site opens in the browser of the person,
 /// where none of the commands of this app exist.
 fn open_main_window(app: &App) -> Result<(), Failure> {
-    let config = app.config().app.windows.first().ok_or("tauri.conf.json has no window")?;
+    let config = app
+        .config()
+        .app
+        .windows
+        .first()
+        .ok_or("tauri.conf.json has no window")?;
     WebviewWindowBuilder::from_config(app, config)?
         .on_navigation(is_own_page)
         .on_new_window(|url, _| {
@@ -65,10 +70,19 @@ mod tests {
 
     #[test]
     fn stays_in_its_own_pages() {
-        for url in ["https://tauri.localhost/", "https://tauri.localhost/index.html#/perfil", "tauri://localhost"] {
+        for url in [
+            "https://tauri.localhost/",
+            "https://tauri.localhost/index.html#/perfil",
+            "tauri://localhost",
+        ] {
             assert!(is_own_page(&Url::parse(url).unwrap()), "{url}");
         }
-        for url in ["https://example.com/", "https://tauri.localhost.example.com/", "file:///C:/x", "data:text/html,x"] {
+        for url in [
+            "https://example.com/",
+            "https://tauri.localhost.example.com/",
+            "file:///C:/x",
+            "data:text/html,x",
+        ] {
             assert!(!is_own_page(&Url::parse(url).unwrap()), "{url}");
         }
     }
