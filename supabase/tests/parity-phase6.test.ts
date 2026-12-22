@@ -203,7 +203,8 @@ describe('parity of Phase 6 between the database and packages/core', () => {
 
   it('knows every filter of the recommender', async () => {
     await db.exec('reset role');
-    const { playerCount: _count, ...filters } = DEFAULT_RECOMMENDER_FILTERS;
+    const filters: Record<string, unknown> = { ...DEFAULT_RECOMMENDER_FILTERS };
+    delete filters.playerCount;
     expect(await call('private.check_tinder_filters($1::jsonb)', [asJson({ ...filters, includeBuiltinParty: true })])).toMatchObject({
       includeBuiltinParty: true,
     });

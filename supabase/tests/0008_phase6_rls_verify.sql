@@ -370,6 +370,18 @@ begin
   assert public.draw_table_card(other) <> public.draw_table_card(other), 'a different card each time';
   assert public.draw_table_card(other) ? 'text', 'and it starts over when they end';
   assert public.get_live_table(other)::text not like '%Playa%', 'the deck does not travel with the table';
+  -- Someone under 18 can neither be there when it is dealt nor come in later.
+  perform public.remove_live_table_member((
+    select m.id from public.live_table_members m where m.room_id = other and m.profile_id = d));
+  select x.code into t from public.live_table_rooms x where x.id = other;
+  assert public.get_live_table(other) -> 'room' -> 'public_state' ->> 'tier' = 'kids', 'the round says for whom it is';
+  perform set_config('role', 'postgres', true);
+  update public.live_table_rooms x set public_state = x.public_state || '{"tier":"adult"}' where x.id = other;
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', cd, true);
+  message := '';
+  begin perform public.join_live_table(t); exception when raise_exception then message := sqlerrm; end;
+  assert message = 'adult_pack_not_allowed', 'nobody under 18 joins an adult round: ' || message;
 
   -- Hangouts --------------------------------------------------------------------
   perform set_config('request.jwt.claims', ca, true);

@@ -738,6 +738,9 @@ begin
   if (select count(*) from public.live_table_members m where m.room_id = room.id) >= 20 then
     raise exception 'room_full';
   end if;
+  if room.public_state ->> 'tier' = 'adult' and private.is_under_18(me) then
+    raise exception 'adult_pack_not_allowed';
+  end if;
   insert into public.live_table_members (room_id, profile_id) values (room.id, me)
   on conflict do nothing;
   perform private.notify_live_table(room.id, room.channel_epoch);
@@ -976,6 +979,8 @@ begin
   update public.live_table_rooms r set
     round = r.round + 1, is_revealed = false, secret_state = hidden,
     public_state = shown || jsonb_build_object(
+      -- Someone under 18 cannot come in while a pack for adults is on the table.
+      'tier', setup ->> 'tier',
       'starter_id', seats[1 + floor(random() * players)::int])
   where r.id = room.id;
   perform private.notify_live_table(room.id, room.channel_epoch);
