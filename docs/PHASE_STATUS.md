@@ -1,7 +1,7 @@
 # PHASE STATUS
 
 - **Fase actual:** 3 (salas Tinder en vivo, en quedada y en un solo móvil)
-- **Estado:** `READY_FOR_AUDIT` (2026-12-22), salvo la base viva: migraciones 0001 a 0006 aplicadas y **0007 pendiente**.
+- **Estado:** `READY_FOR_AUDIT` (2026-12-22). Migraciones 0001 a 0007 aplicadas en la base viva.
 - **BGG_TOKEN_STATUS:** `BGG_TOKEN_LOADED` (2026-12-22). Solicitud no comercial "GameBox" aprobada y token cargado en el Worker. Falta comprobar con una sesión real que BGG lo acepta.
 - **Rama:** `feat/phase-3-tinder-rooms`. No se mergea a `main` sin `PASS` de la auditoría.
 - **Fase 2:** cerrada. PR 3 y 4 mergeadas en `main`.
@@ -33,8 +33,8 @@ Media de 100 llamadas a `recommendGames` tras 100 de calentamiento, con 2.000 ju
 | Caso | Media | Límite del test |
 |---|---|---|
 | Biblioteca mixta (1.800 candidatos, 1.100 resultados) | **1,87-2,05 ms** | 5 ms |
-| Todo en línea, una copia por persona y sin filtros (1.800 resultados) | 3,43-3,84 ms | 10 ms |
-| Unir bibliotecas (`buildRecommenderCandidates`) | 0,77-0,81 ms | sin límite |
+| Todo en línea, una copia por persona y sin filtros (1.800 resultados) | 3,43-3,88 ms | 10 ms |
+| Unir bibliotecas (`buildRecommenderCandidates`) | 0,77-0,88 ms | sin límite |
 
 - **Cambio respecto a la Fase 2.** La fecha de la última partida se convierte una sola vez al unir bibliotecas (`lastPlayedMs`), no en cada cálculo.
 - **Depende de la máquina.** El mismo código dio entre 4,56 y 5,32 ms en ese portátil mientras el procesador iba a menos velocidad. El test lo reintenta hasta 2 veces.
@@ -68,19 +68,24 @@ Las reglas de partidas están probadas, pero en la app todos los juegos figuran 
 | Elemento | Estado |
 |---|---|
 | Migraciones 0001 a 0007 en Postgres embebido (PGlite) | `RLS_VERIFY_OK` en los cinco ficheros de verificación |
-| Migraciones en la BD viva | 0001 a 0006. **0007 pendiente de aplicar** |
-| Test RLS en la BD viva | `RLS_VERIFY_OK` en `0004` tras la 0006, con `rollback` y 0 filas después. `0001` a `0003` no se han repetido: la 0006 solo añade tres funciones |
-| Paridad con el repo | Mismo hash en las 49 funciones (código y permisos) y en las 15 políticas de `public` |
+| Migraciones en la BD viva | 0001 a 0007 (`phase3_tinder_rooms`, 2026-12-22) |
+| Test RLS en la BD viva | `RLS_VERIFY_OK` en `0005` y `0001` tras la 0007, con `rollback` y 0 filas después. `0002` a `0004` no se han repetido en vivo; pasan en PGlite con la 0007 aplicada |
+| Paridad con el repo | Mismo hash en 88 funciones (código y permisos), 22 políticas (2 en `realtime.messages`), 141 columnas con sus permisos, 121 restricciones, 51 índices y 15 triggers |
+| Realtime en vivo | Un cliente sin sesión recibe `Unauthorized` al entrar al canal privado de una sala |
 
-### Advisors en vivo (2026-12-21, tras la 0006)
+**Particiones de Realtime.** `realtime.messages` está partida por días y Supabase crea las particiones cuando se conecta un cliente. Tras días sin uso, el primer intento da `MissingPartition` y los avisos no se guardan (`realtime.send` solo avisa, no falla). La app se recupera sola: el cliente reintenta a los pocos segundos y mientras tanto relee la sala. La primera pasada de `0005` en vivo falló por esto, porque nunca se había conectado nadie; ahora el test lo comprueba al empezar.
+
+### Advisors en vivo (2026-12-22, tras la 0007)
 
 | `name` | `level` | Entidades |
 |---|---|---|
 | `rls_enabled_no_policy` | INFO | `private.ghost_claim_codes` |
-| `authenticated_security_definer_function_executable` | WARN | 30 funciones: las 28 de las Fases 0 y 1, más `get_participants_recommender_meta` y `get_recommender_pool` |
-| `unused_index` | INFO (rendimiento) | 4 índices de la 0004: `games_normalized_title_idx`, `games_cover_idx`, `game_crossplay_platform_idx`, `user_library_items_platform_idx` |
+| `authenticated_security_definer_function_executable` | WARN | 47 funciones: las 30 de las Fases 0 a 2 y las 17 de la 0007 |
+| `auth_leaked_password_protection` | WARN | Auth |
+| `unused_index` | INFO (rendimiento) | 14 índices: los 4 de la 0004 y 10 de la 0007 |
 
-- **WARN, aceptados:** son las RPC de `SCHEMA.md`. Cada una fija `search_path` y comprueba la identidad.
+- **WARN de funciones, aceptados:** son las RPC de `SCHEMA.md`. Cada una fija `search_path` y comprueba la identidad.
+- **WARN de contraseñas, nuevo:** no viene de la migración. Es un ajuste de Auth que compara las contraseñas con filtraciones conocidas y Supabase solo lo ofrece en planes de pago.
 - **INFO de seguridad, aceptado:** ningún rol de la API accede a esa tabla.
 - **INFO de rendimiento, esperados:** las tablas están vacías.
 
@@ -145,7 +150,7 @@ Chromium a 375×667 y 1280×800, con dos cuentas en dos navegadores, contra un b
 
 La prueba destapó dos fallos, ya corregidos: una carta duplicada al deshacer y votar deprisa, y lecturas que seguían tras cerrar la sala.
 
-**No probado:** Realtime de Supabase real, dos votos simultáneos sobre un Postgres con varias conexiones (PGlite solo tiene una; el bloqueo de la sala se comprueba en el código), vibración en un móvil, Safari, Firefox y la instalación de la PWA.
+**No probado:** la app con dos cuentas contra el Supabase real, dos votos simultáneos sobre un Postgres con varias conexiones (PGlite solo tiene una; el bloqueo de la sala se comprueba en el código), vibración en un móvil, Safari, Firefox y la instalación de la PWA.
 
 ## Limitaciones conocidas
 

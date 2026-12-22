@@ -33,6 +33,13 @@ begin
   ce := json_build_object('sub', ue, 'role', 'authenticated');
   ck := json_build_object('sub', uk, 'role', 'authenticated');
 
+  -- Realtime creates its daily partitions when a client connects. Until then send() only warns.
+  assert (select relkind = 'r' from pg_class where oid = 'realtime.messages'::regclass) or exists (
+    select 1 from pg_inherits i join pg_class c on c.oid = i.inhrelid
+    where i.inhparent = 'realtime.messages'::regclass
+      and c.relname = 'messages_' || to_char(now() at time zone 'utc', 'YYYY_MM_DD')
+  ), 'no partition for today: connect any client to Realtime and run this again';
+
   -- Structure ---------------------------------------------------------------
   select count(*) into n from pg_proc p
   where p.pronamespace = 'public'::regnamespace and p.proname like '%tinder%';
