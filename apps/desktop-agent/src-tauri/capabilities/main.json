@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "All that the page can ask for. There is no permission for files, shell, dialogs or windows.",
+  "windows": ["main"],
+  "permissions": [
+    "allow-scan-pc-sources",
+    "allow-pick-rom-folder",
+    "allow-pick-hydra-folder",
+    "allow-pick-playnite-export",
+    "allow-fetch-update-manifest",
+    "allow-open-release-page"
+  ]
+}

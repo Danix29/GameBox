@@ -1,0 +1,15 @@
+{
+  "name": "@gamebox/desktop-agent",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "bundle": "tauri build",
+    "test:native": "cd src-tauri && cargo test --locked"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}
