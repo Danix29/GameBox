@@ -7,6 +7,8 @@ export interface DispatchEnv {
   VAPID_PUBLIC_KEY?: string | undefined;
   VAPID_PRIVATE_KEY?: string | undefined;
   VAPID_SUBJECT?: string | undefined;
+  /** Where the app is served from, separated by commas. Nobody else can call from a browser. */
+  ALLOWED_ORIGINS?: string | undefined;
   /** For a scheduled call, which has no session. */
   PUSH_DISPATCH_SECRET?: string | undefined;
 }

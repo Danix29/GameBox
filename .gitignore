@@ -19,6 +19,16 @@ coverage/
 .svelte-kit/
 *.tsbuildinfo
 
+# Native apps
+*.apk
+*.aab
+*.exe
+*.msi
+target/
+.gradle/
+local.properties
+/release/
+
 # Local data
 *.sqlite*
 .supabase/

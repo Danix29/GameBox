@@ -10,12 +10,19 @@ Lista para el agente auditor (Antigravity). Un fallo **BLOQUEANTE** impide el `P
 - [ ] El valor de `SUPABASE_SERVICE_ROLE_KEY` no aparece en el repo, `.env.example`, workflows ni GitHub Secrets (`gh secret list`). Su nombre solo sale en documentación, comentarios y `supabase/functions/push-dispatch` (y sus tests), que lo lee del entorno de Supabase.
 - [ ] `VAPID_PRIVATE_KEY` y `PUSH_DISPATCH_SECRET` no tienen valor en el repo ni aparecen en `packages/ui-web/dist`.
 - [ ] `push-dispatch` responde `401` sin sesión válida ni secreto, también con la `anon key`, y quien la llama no elige destinatarios ni texto.
+- [ ] `push-dispatch` solo envía a los servicios push conocidos (`buildPushRequest`) y rechaza con `403` los `Origin` fuera de `ALLOWED_ORIGINS`, sin responder `*`.
 - [ ] El Worker rechaza con `403` los `Origin` fuera de `ALLOWED_ORIGINS` y nunca responde `*`.
 - [ ] `wrangler.toml` no contiene secretos.
 - [ ] Las rutas `/api/*` del Worker exigen una sesión válida de Supabase y tienen límite de peticiones.
 - [ ] Cero `{@html}`, `innerHTML` y `eval`.
 - [ ] El `index.html` del build lleva CSP con `script-src 'self'`.
-- [ ] Los workflows declaran `permissions` mínimos.
+- [ ] Los workflows declaran `permissions` mínimos. Solo el job `publish` de `release.yml` tiene `contents: write`.
+- [ ] `git ls-files | grep -iE "\.(jks|keystore|apk|aab|exe|msi)$|/target/"` no devuelve nada, y tampoco lo hay en el historial.
+- [ ] El APK solo pide los cuatro permisos de `CONTRACT.md` (`apps/android/check-permissions.sh`).
+- [ ] El `FileProvider` solo comparte `cache/updates/`.
+- [ ] El APK se instala solo desde una release de `Danix29/GameBox`, con su SHA-256, el mismo paquete, la misma firma y más nuevo.
+- [ ] La app de escritorio solo expone los comandos de `capabilities/main.json`; ninguno lee un archivo elegido por JavaScript.
+- [ ] Los escáneres de Rust no escriben fuera de la carpeta de configuración de GameBox.
 
 ## Gate 2: Supabase RLS & Data Integrity (BLOQUEANTE)
 
@@ -54,6 +61,8 @@ Comprobar en la migración **y** en la base de datos viva.
 - [ ] `rule_json` solo admite las reglas de `SCHEMA.md`: ni claves de más ni métricas desconocidas.
 - [ ] Cada persona lee solo su bandeja y sus dispositivos, y nadie puede emitir en `inbox:<perfil>`.
 - [ ] `p256dh` y `auth` no se pueden leer desde la API, y `endpoint` solo admite servicios push conocidos.
+- [ ] Quien sale de un grupo deja de ver los fantasmas que creó allí y su Elo.
+- [ ] Borrar una cuenta no cambia el Elo de quienes jugaron con ella en partidas ajenas.
 - [ ] `claim_push_notifications` y `settle_push_notifications` solo las ejecuta `service_role`.
 
 Aviso esperado del linter: "SECURITY DEFINER function executable by authenticated". Es intencionado en las RPC de `SCHEMA.md`.
@@ -65,11 +74,14 @@ Aviso esperado del linter: "SECURITY DEFINER function executable by authenticate
 - [ ] Cero `any`, `@ts-ignore` y stores de Svelte 4.
 - [ ] Los módulos de `src/modules/` no se importan entre sí.
 - [ ] Las rutas usan `import()` y generan chunks separados.
-- [ ] No hay tablas, RPC ni lógica de las Fases 5-6.
+- [ ] No hay tablas, RPC ni lógica de la Fase 6.
 - [ ] El motor recomendador es puro: sin red, reloj propio ni azar, y cada punto y aviso sale explicado en el resultado.
 - [ ] El canal de una sala se cierra con `removeChannel` al salir, y al volver la red o la pestaña se relee todo.
 - [ ] El Elo, las rachas, los resúmenes y los logros dan lo mismo en `core` y en la base (`supabase/tests/parity.test.ts`).
 - [ ] La sincronización guarda primero en local, envía la cola al reconectar y aplica *last-write-wins*.
+- [ ] Los imports de `@capacitor/*`, `@tauri-apps/*` y `@capgo/*` en `ui-web` son dinámicos o solo de tipos; ESLint lo exige.
+- [ ] La lógica de comparación del escaneo y de las actualizaciones está en `packages/core`, sin nada nativo.
+- [ ] Un escaneo nunca borra ni cambia nada por su cuenta: solo guarda lo marcado.
 - [ ] Cada fallo de un proveedor externo da un mensaje claro, incluido BGG sin token.
 
 ## Gate 4: Performance & UX (ALTO)
@@ -84,6 +96,9 @@ Aviso esperado del linter: "SECURITY DEFINER function executable by authenticate
 - [ ] Se puede apuntar una partida sin conexión, cerrar la app y recuperarla; al volver la red se envía sola.
 - [ ] Las partidas sin conexión cuentan en el recomendador.
 - [ ] Las gráficas son CSS o SVG propio, sin librerías, y el código de la Fase 4 no está en el JS inicial.
+- [ ] La web no pide ni guarda sin conexión nada de `assets/native/`, y en ella no se ofrece escanear.
+- [ ] El service worker funciona en la web y no existe dentro de las apps.
+- [ ] Sin conexión, el centro de actualizaciones lo dice y no rompe nada.
 - [ ] Las animaciones y transiciones solo tocan `transform` y `opacity`.
 - [ ] `prefers-reduced-motion` respetado.
 - [ ] En `oled` el fondo calculado es `rgb(0, 0, 0)`.
@@ -94,7 +109,8 @@ Aviso esperado del linter: "SECURITY DEFINER function executable by authenticate
 
 - [ ] `pnpm install --frozen-lockfile` en un clon limpio.
 - [ ] `pnpm typecheck`, `pnpm test`, `pnpm lint`, `pnpm build` y `pnpm check:bundle` pasan.
-- [ ] `ci.yml` en verde en el PR.
+- [ ] `verify`, `android-verify` y `desktop-verify` (Linux y Windows) en verde en el PR.
+- [ ] `release.yml` para si la etiqueta no coincide con `version`, y si se pide un APK firmado sin clave.
 - [ ] `supabase-keepalive.yml` válido, cada 4 días, con las claves leídas de GitHub Secrets.
 
 ## Resultado

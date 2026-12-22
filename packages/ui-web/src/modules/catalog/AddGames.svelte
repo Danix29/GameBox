@@ -23,7 +23,7 @@
     type Destination,
     type ImportSummary,
     type Owner,
-  } from './importer.ts';
+  } from '../../lib/importer.ts';
   import { library } from '../../lib/library.svelte.ts';
   import Modal from '../../lib/components/Modal.svelte';
 

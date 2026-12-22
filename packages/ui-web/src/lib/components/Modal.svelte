@@ -14,7 +14,7 @@
   bind:this={dialog}
   {onclose}
   aria-labelledby="{id}-title"
-  class="panel m-auto max-h-[calc(100dvh-2rem)] w-[min(48rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain text-ink"
+  class="panel m-auto max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-[min(48rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain text-ink"
 >
   <div class="mb-4 flex items-start justify-between gap-3">
     <h2 id="{id}-title" class="min-w-0 pt-2 break-words">{title}</h2>

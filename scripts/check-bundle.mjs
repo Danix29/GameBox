@@ -28,6 +28,19 @@ entries.forEach(collect);
 // Plain scripts and preloads written directly in the HTML count too.
 for (const [, path] of html.matchAll(/(?:src|href)="\/([^"]+\.js)"/g)) files.add(path);
 
+// The web must neither need native code nor keep it for offline use.
+const NATIVE = 'assets/native/';
+const isNative = (chunk) => chunk.file.startsWith(NATIVE);
+const leaks = Object.values(manifest)
+  .filter((chunk) => !isNative(chunk) && chunk.imports?.some((key) => isNative(manifest[key])))
+  .map((chunk) => chunk.file);
+if (!Object.values(manifest).some(isNative)) leaks.push('no native chunk was found');
+if (readFileSync(new URL('sw.js', DIST), 'utf8').includes(NATIVE)) leaks.push('sw.js');
+if (leaks.length > 0) {
+  console.error(`The web loads code of the native apps: ${leaks.join(', ')}`);
+  process.exit(1);
+}
+
 let total = 0;
 for (const file of files) {
   const size = gzipSync(readFileSync(new URL(file, DIST)), { level: 9 }).length;

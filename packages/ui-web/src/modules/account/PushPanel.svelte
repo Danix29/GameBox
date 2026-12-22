@@ -76,7 +76,7 @@
       recarga la página.
     </p>
   {:else if support === 'unsupported'}
-    <p>Este navegador no admite notificaciones. Los avisos siguen en la campana.</p>
+    <p>Aquí no se pueden recibir notificaciones. Los avisos siguen en la campana.</p>
   {:else if support === 'not-configured'}
     <p>El servidor todavía no puede enviar notificaciones. Mientras tanto, los avisos están en la campana.</p>
   {:else}
