@@ -4,8 +4,10 @@ import {
   type Game,
   type GamePlaySummary,
   type LibraryItem,
+  type PlaySession,
   type RecommenderCandidate,
   type RecommenderParticipant,
+  type SessionPlayer,
 } from '../src/index.ts';
 
 export const uuid = (n: number): string =>
@@ -112,3 +114,37 @@ export const makeCandidate = (
     ...changes,
   };
 };
+
+export const makePlayer = (changes: Partial<SessionPlayer> = {}): SessionPlayer => ({
+  id: uuid(0x900),
+  profile_id: ME,
+  name: 'Ana',
+  rank: null,
+  score: null,
+  is_winner: false,
+  faction_or_role: null,
+  fun_rating: null,
+  perceived_weight: null,
+  elo_before: null,
+  elo_after: null,
+  ...changes,
+});
+
+export const makeSession = (changes: Partial<PlaySession> = {}): PlaySession => ({
+  id: uuid(0x800),
+  client_id: uuid(0x801),
+  created_by_profile_id: ME,
+  updated_at: NOW,
+  game_id: uuid(1),
+  group_id: null,
+  played_at: NOW,
+  duration_actual_min: null,
+  difficulty_level: null,
+  is_coop: false,
+  coop_won: null,
+  notes: null,
+  visibility: 'friends',
+  game: null,
+  participants: [makePlayer()],
+  ...changes,
+});

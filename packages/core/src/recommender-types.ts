@@ -13,7 +13,9 @@ import type { CrossplayMatrix } from './crossplay.ts';
 import { experienceLevelSchema } from './schemas.ts';
 import type { GameSpecs } from './specs.ts';
 
-const minutesSchema = z.number().int().min(0).max(10_000);
+/** The longest that a filter accepts, here and in the database. */
+export const FILTER_MINUTES_MAX = 10_000;
+const minutesSchema = z.number().int().min(0).max(FILTER_MINUTES_MAX);
 
 export const ageTierSchema = z.enum(AGE_TIERS);
 
@@ -79,7 +81,7 @@ export const recommenderFiltersSchema = z.object({
   pileOfShameMode: z.boolean(),
 });
 
-/** What a group has done with a game. Phase 4 will fill it from the match history. */
+/** What the people of today have done with a game, from the matches I may see. */
 export const gamePlaySummarySchema = z.object({
   playCount: z.number().int().min(0),
   avgFunRating: z.number().min(1).max(5).nullable(),
