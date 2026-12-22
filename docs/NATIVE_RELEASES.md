@@ -30,7 +30,7 @@ Secretos opcionales, con el mismo `gh secret set`: `PROXY_URL` (dirección del W
 3. Mergea a `main` y crea la etiqueta:
 
 ```powershell
-git tag v0.5.0; git push origin v0.5.0
+git tag v0.6.0; git push origin v0.6.0
 ```
 
 `release.yml` compila, calcula los SHA-256 y publica:

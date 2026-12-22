@@ -275,8 +275,8 @@ begin
   perform set_config('request.jwt.claims', cb, true);
   assert (select count(*) from jsonb_object_keys(public.get_live_table(room) -> 'secrets')) = 3, 'at the end everyone sees everything';
   perform set_config('role', 'postgres', true);
-  assert not exists (select 1 from realtime.messages m where m.topic like 'table:%' and m.event = 'room' and m.payload <> '{}'::jsonb),
-    'what the server says on the channel is empty';
+  assert not exists (select 1 from realtime.messages m where m.topic like 'table:%' and m.event = 'room' and m.payload - 'id' <> '{}'::jsonb),
+    'what the server says on the channel is empty (Supabase adds a random id)';
 
   -- Leaving moves the others to a new channel.
   perform set_config('role', 'authenticated', true), set_config('request.jwt.claims', ca, true);

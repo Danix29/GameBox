@@ -1,56 +1,50 @@
 # PHASE STATUS
 
-- **Fase actual:** 5 (apps nativas de Android y escritorio, escaneo local y actualizaciones)
-- **Estado:** `READY_FOR_AUDIT` (2026-12-22). Migraciones 0001 a 0009 aplicadas en la base viva.
+- **Fase actual:** 6 (utilitarios de mesa, party games y quedadas). Es la última del producto.
+- **Estado:** `READY_FOR_AUDIT` (2026-12-22). Migraciones 0001 a 0010 aplicadas en la base viva.
 - **BGG_TOKEN_STATUS:** `BGG_TOKEN_LOADED` (2026-12-22). Falta comprobar con una sesión real que BGG lo acepta.
 - **WEB_PUSH_STATUS:** `NOT_DEPLOYED`. Hasta entonces los avisos llegan dentro de la app.
-- **RELEASE_STATUS:** `NOT_PUBLISHED`. El workflow está probado de principio a fin sin publicar. Falta la clave de firma de Android: ver `NATIVE_RELEASES.md`.
-- **Rama:** `feat/phase-5-android-desktop` (PR 8). No se mergea a `main` sin `PASS` de la auditoría.
-- **Fase 4:** cerrada. PR 7 mergeada (`55a7f82`). Los puntos `[M1]`, `[M2]`, `[L1]` y `[L2]` de su auditoría están corregidos en esta rama, con tests.
-- **Fases 0 a 3:** cerradas (PR 1 a 6).
+- **RELEASE_STATUS:** `NOT_PUBLISHED`. Falta la clave de firma de Android: ver `NATIVE_RELEASES.md`. La versión pasa a `0.6.0`.
+- **Rama:** `feat/phase-6-utilities-party-hangouts` (PR 9). No se mergea a `main` sin `PASS` de la auditoría.
+- **Fase 5:** cerrada. PR 8 mergeada con squash (`aa0b2a9`) y `gamebox-proxy` redesplegado. Sus cuatro hallazgos están corregidos en esta rama.
+- **Fases 0 a 4:** cerradas (PR 1 a 7).
 
 ## Alcance permitido
 
-Fase 5: apps nativas, escaneo local, centro de actualizaciones y publicación. No hay utilitarios ni party games.
+Fase 6: utilitarios, party games (un móvil o varios), su entrada en el recomendador y Tinder, y herramientas de quedada.
 
-## Hallazgos de la Fase 4 corregidos
+## Hallazgos de la Fase 5 corregidos
 
 | Hallazgo | Corrección | Test |
 |---|---|---|
-| M1: SSRF en `push-dispatch` | `buildPushRequest` solo acepta los servicios push de Google, Mozilla, Apple y Microsoft | `push-dispatch.test.ts` |
-| L2: CORS abierto en `push-dispatch` | Solo responde a `ALLOWED_ORIGINS`; el resto recibe `403` | `push-dispatch.test.ts` |
-| M2: fantasmas visibles tras salir del grupo | `profiles_select` y `get_activity` (0009) | `0007_phase5_hardening_verify.sql` |
-| L1: borrar una cuenta cambiaba el Elo ajeno | `private.leave_history` (0009) | `0007_phase5_hardening_verify.sql` |
+| L1: un enlace en `PS3_GAME` podía salir de la carpeta elegida | El escáner no sigue enlaces (`roms.rs`) | Rust, solo en Linux |
+| L2: la biblioteca antigua de Hydra no tenía límites | Los mismos que la nueva (`hydra.rs`) | Rust |
+| L3: la clave de WebView2 quedaba puesta tras la prueba de Windows | `release.yml` la quita al terminar | Revisión del workflow |
+| M1: el plugin de actualización aceptaba cualquier dirección | `GuardedUpdaterPlugin` solo descarga de las releases de `Danix29/GameBox` | `ReleaseSourceTest.kt` |
 
 ## Decisiones que conviene auditar
 
-- **Cuarto permiso en Android.** `ACCESS_NETWORK_STATE` no estaba en el encargo. Es un permiso normal que exige WorkManager, con el que descarga `@capgo/capacitor-updater`. Los que esa librería añade de más se quitan en el manifiesto y CI compara la lista final del APK.
-- **Un escaneo solo propone.** Lo dudoso sale desmarcado, y lo que falta en el dispositivo solo se enseña. Solo pasa a `installed` lo que constaba como `owned_digital`.
-- **Apps dudosas.** Si alguien guarda una, queda como juego propio y su identificador no llega al catálogo compartido.
-- **Desinstalados en Android.** Solo se señalan con «Mostrar también otras apps», cuando se ha leído la lista entera.
-- **Rutas en escritorio.** Rust recuerda lo que se eligió en el diálogo del sistema y rechaza cualquier otra ruta, aunque la pida la página.
-- **Hydra.** Se leen las versiones 3 a 5 (LevelDB, copiada antes a memoria) y las antiguas (SQLite, en solo lectura). Con Hydra abierto puede no dejar leerla, y la app lo dice.
-- **Playnite.** Su base no se lee: hace falta exportarla a JSON o CSV.
-- **Actualizaciones.** La interfaz se descarga sola en Android (capa 1) y el APK pasa por el instalador del sistema (capa 2). En escritorio se enlaza a la release y se enseña el SHA-256: el instalador no está firmado y no se ejecuta solo.
-- **Arranque sano.** `notifyAppReady` se llama cuando ha cargado la primera pantalla, no antes. Si no llega en 10 segundos, vuelve la interfaz anterior.
-- **Permiso de escritura en CI.** Solo el job `publish` de `release.yml` lo tiene.
+- **El servidor reparte.** En una mesa con varios móviles, `deal_table_round` elige palabra y roles. Ni el anfitrión puede verlos, y nunca viajan por el canal.
+- **El canal cambia cuando alguien sale.** Realtime solo comprueba el permiso al entrar. `channel_epoch` muda a los demás a un canal nuevo.
+- **Pictionary no guarda nada.** Los trazos van por Broadcast y viven en memoria. En la prueba, el mensaje mayor ocupó 1.134 bytes y dibujar no hizo ninguna llamada a la base.
+- **Hombres Lobo con varios móviles.** El anfitrión es el narrador, recibe los roles y no juega.
+- **Packs de adultos.** Se bloquean con menores de 18, y el filtro parental los oculta. Sin año de nacimiento no se trata a nadie como menor.
+- **Los juegos de la app están en el catálogo.** Así sirven en el recomendador, Tinder y Partidas sin que nadie tenga una copia. Solo una migración puede crearlos.
+- **Tinder sin biblioteca.** Con los juegos de la app activados ya no hace falta tener ninguna. Cambia `save_tinder_settings`, de la Fase 4.
+- **Dinero en céntimos enteros.** El céntimo que sobra se reparte y el total siempre cuadra. GameBox no mueve dinero.
+- **Torneos.** Cualquier miembro apunta resultados. Si dos lo hacen a la vez, la segunda persona recibe un aviso y no pisa nada.
+- **Quedadas sin grupo.** Se guardan solo en el dispositivo, sin cuenta.
+- **0010 en vivo en dos partes.** Por su tamaño consta como `phase6_utilities_party_hangouts` y `phase6_utilities_party_hangouts_2`. El resultado es idéntico al del archivo del repo (ver Supabase).
 
 ## Qué se validó y dónde
 
-En este ordenador hay JDK 17 y Android SDK, pero no JDK 21, Rust ni MSVC. Por eso Kotlin y Rust se compilan en GitHub Actions.
+En este ordenador no hay JDK 21, Rust ni MSVC: Kotlin y Rust se compilan en GitHub Actions.
 
 | Parte | Local | CI |
 |---|---|---|
 | Lógica pura, interfaz, base de datos y servicios | Sí | `verify` |
-| Kotlin: 22 tests, Lint, APK y permisos | | `android-verify` |
-| APK de CI en un emulador (Android 14) | Sí | |
-| Rust: `fmt`, `clippy -D warnings` y tests (50 en Linux, 49 en Windows) | | `desktop-verify` |
-| Publicación completa sin publicar: web, APK firmado con una clave de usar y tirar e instalador de Windows | Huellas comprobadas | `release.yml`, ejecución temporal |
-| App de Windows abierta: interfaz, escáneres, comandos vetados y navegación (`scripts/smoke-desktop.mjs`) | Sí, compilada en CI | Sí, en `windows-latest` con los mismos comandos que `release.yml` |
-
-**En el emulador:** la app abre en 1,1 s, confirma el arranque, distingue un juego de una app normal, y rechaza una dirección ajena y una huella mal formada.
-
-**En un PC real:** la app compilada en CI lee las bibliotecas de Steam y Hydra que hay instaladas. No se ha guardado nada en ninguna cuenta.
+| Kotlin: 25 tests, Lint, APK y permisos | | `android-verify` |
+| Rust: `fmt`, `clippy -D warnings` y tests (54 en Linux, 51 en Windows) | | `desktop-verify` |
 
 ## Rendimiento del motor
 
@@ -58,12 +52,9 @@ Media de 100 llamadas a `recommendGames` tras 100 de calentamiento, con 2.000 ju
 
 | Caso | Sin carga | Con toda la batería en paralelo | Límite del test |
 |---|---|---|---|
-| Biblioteca mixta (1.800 candidatos, 1.100 resultados) | **2,38 ms** | 2,80 ms | 5 ms |
-| Todo en línea, una copia por persona y sin filtros (1.800 resultados) | 4,21 ms | 4,62 ms | 10 ms |
-| Unir bibliotecas (`buildRecommenderCandidates`) | 0,72-0,79 ms | 0,74-0,80 ms | sin límite |
-
-- **El motor no ha cambiado en la Fase 5.** Son las cifras de la Fase 4; el test de velocidad sigue pasando.
-- **Medición aparte.** `vitest.speed.config.ts` no mide cobertura y reintenta hasta 2 veces.
+| Biblioteca mixta (1.800 candidatos, 1.100 resultados) | **2,40 ms** | 2,52 ms | 5 ms |
+| Todo en línea, una copia por persona y sin filtros (1.800 resultados) | 4,25 ms | 5,25 ms | 10 ms |
+| Unir bibliotecas (`buildRecommenderCandidates`) | 0,74-0,76 ms | 0,72-0,80 ms | sin límite |
 
 ## Reglas del motor
 
@@ -92,25 +83,25 @@ Desde la Fase 4 estas reglas usan el historial real: el recomendador lo lee del 
 
 | Elemento | Estado |
 |---|---|
-| Migraciones 0001 a 0009 en Postgres embebido (PGlite) | `RLS_VERIFY_OK` en los siete ficheros de verificación |
-| Migraciones en la BD viva | 0001 a 0009 (`phase5_hardening`, versión `20261222192513`) |
-| Test RLS en la BD viva | `0007` con `RLS_VERIFY_OK` tras la 0009, con `rollback` y 0 filas después. `0001` a `0006` no se han repetido en vivo tras la 0009; pasan en PGlite |
-| Paridad con el repo | Mismo hash en 129 funciones (código y permisos), 31 políticas, 225 columnas con sus permisos, 178 restricciones, 80 índices, 27 triggers y los 29 logros integrados |
+| Migraciones 0001 a 0010 en Postgres embebido (PGlite) | `RLS_VERIFY_OK` en los ocho ficheros de verificación |
+| Migraciones en la BD viva | 0001 a 0010 |
+| Test RLS en la BD viva | `0008` con `RLS_VERIFY_OK` tras la 0010, con `rollback` y 0 filas después. `0001` a `0007` no se han repetido en vivo tras la 0010; pasan en PGlite |
+| Paridad con el repo | Mismo hash en 168 funciones (código y permisos), 41 políticas, 311 columnas con sus permisos, 244 restricciones, 115 índices, 39 triggers, 16 plataformas y el bucket. Las 3 políticas nuevas de `realtime.messages` no entran en ese hash: están en vivo y las comprueba el test `0008` |
 
-### Advisors en vivo (2026-12-22, tras la 0009)
+**Ajuste hecho al probar en vivo:** `realtime.send` de Supabase añade un `id` aleatorio a cada mensaje. El test exigía un mensaje vacío y ahora exige que no lleve nada más que ese `id`.
 
-Los mismos que en la Fase 4: la 0009 no añade ninguno.
+### Advisors en vivo (2026-12-22, tras la 0010)
 
 | `name` | `level` | Entidades |
 |---|---|---|
 | `rls_enabled_no_policy` | INFO | 1: `private.ghost_claim_codes` |
-| `authenticated_security_definer_function_executable` | WARN | 63: las RPC de `SCHEMA.md` |
+| `authenticated_security_definer_function_executable` | WARN | 79: las RPC de `SCHEMA.md` (63 antes; las 16 nuevas son de esta fase) |
 | `auth_leaked_password_protection` | WARN | 1: Auth |
-| `unused_index` | INFO (rendimiento) | 4 (`games_normalized_title_idx`, `games_cover_idx`, `game_crossplay_platform_idx`, `user_library_items_platform_idx`) |
+| `unused_index` | INFO (rendimiento) | 22: los 4 de antes y 18 de las tablas nuevas |
 
-- **WARN de funciones, aceptados:** cada una fija `search_path` y comprueba la identidad.
+- **WARN de funciones, aceptados:** cada una fija `search_path` y comprueba la identidad. Ninguna la puede ejecutar `anon`.
 - **WARN de contraseñas:** ajuste de Auth que Supabase solo ofrece en planes de pago.
-- **INFO, aceptados:** ningún rol de la API accede a esa tabla, y los índices no se usan porque las tablas están vacías.
+- **INFO, aceptados:** ningún rol de la API accede a esa tabla, y los índices no se usan porque las tablas están vacías. Cubren claves foráneas.
 
 ## Web Push: qué falta para activarlo
 
@@ -138,7 +129,7 @@ Cada proveedor sin clave responde `503 PROVIDER_NOT_CONFIGURED` y la app lo expl
 | `DEEPL_API_KEY` | Pendiente |
 | `BGG_BEARER_TOKEN` | Cargado (2026-12-22), sin probar contra BGG |
 
-**Pendiente de desplegar:** `ALLOWED_ORIGINS` incluye ya las direcciones de las apps (`https://localhost` y `https://tauri.localhost`), pero el Worker en marcha es anterior. Hasta volver a desplegarlo, las importaciones y la traducción solo funcionan en la web.
+**Redesplegado el 2026-12-22** (versión `2214e812-6cbd-4a6b-bac3-2e7afded5591`), sin leer ni tocar sus secretos. Comprobado en vivo: acepta `https://localhost`, `https://tauri.localhost` y `http://localhost:3000`; `http://tauri.localhost` y dos dominios ajenos reciben `403`; `/api/*` sin sesión, `401`.
 
 Al publicar la web hay que añadir su dominio a `ALLOWED_ORIGINS` y definir `VITE_PROXY_URL` al compilar. En local ya está en `.env.local`.
 
@@ -148,34 +139,41 @@ Al publicar la web hay que añadir su dominio a `ALLOWED_ORIGINS` y definir `VIT
 |---|---|
 | `pnpm typecheck` | OK, 0 errores y 0 avisos |
 | `pnpm lint` | OK, 0 avisos |
-| `pnpm test` | OK, **947 tests**: core 496 (cobertura 100 %) y 2 de velocidad, worker-proxy 105, ui-web 272, base de datos y `push-dispatch` 72 |
+| `pnpm test` | OK, **1.174 tests**: core 653 (cobertura 100 %) y 2 de velocidad, worker-proxy 105, ui-web 335, base de datos, paridad y `push-dispatch` 79 |
 | `pnpm build` | OK, incluido `wrangler deploy --dry-run` |
-| `pnpm check:bundle` | OK, **29,29 KB gzip** de JS inicial (entrada 28,89 KB; límite 60 KB) |
+| `pnpm check:bundle` | OK, **29,87 KB gzip** de JS inicial (entrada 29,46 KB; límite 60 KB) |
 
-Con los 22 de Kotlin y los 50 de Rust, 1.019 tests.
+Con los 25 de Kotlin y los 54 de Rust, **1.253 tests**.
 
-### Chunks de la Fase 5 (bytes gzip)
+### Chunks de la Fase 6 (KB gzip)
 
-| Chunk | JS | Se carga |
-|---|---|---|
-| `DevicesPage` | 1.476 | Al abrir Dispositivos |
-| `importer` (antes dentro de Biblioteca) | 2.302 | Al importar o escanear |
-| `native/NativeDevices` (escaneo y actualizaciones) | 9.417 | Solo en las apps |
-| `native/dist` (`@capacitor/core`) | 2.964 | Solo en Android |
-| `native/updates` | 2.529 | Solo en las apps |
-| `native/shell` | 904 | Solo en las apps |
-| `native/core` (`@tauri-apps/api`) | 124 | Solo en escritorio |
+Cada uno se descarga al abrir su pantalla. `check:bundle` falla si alguno acaba en el arranque.
+
+| Grupo | Chunks |
+|---|---|
+| Menú | `UtilitiesPage` 4,73 |
+| Utilitarios | `Dice` 3,55 · `Score` 3,14 · `Clock` 2,92 · `Teams` 2,61 · `StartingPlayer` 2,45 · `Counters` 2,22 · `Notes` 2,04 · `LiveTool` 0,35 |
+| Party games | `Party` 10,78 · `PackManager` 4,71 · `LiveParty` 4,04 · `CardGame` 3,23 · `DrawPad` 3,23 · `SecretGame` 3,10 · `WerewolfGame` 3,10 · `CodenamesGame` 2,50 · `LiveWerewolf` 1,95 · `WhoAmIGame` 1,62 |
+| Diccionarios | `tabu` 2,38 · `impostor` 2,03 · `espia` 1,78 · `quien_soy` 1,27 · `mimica` 1,11 · `hombres_lobo` 1,00 · `pictionary` 0,86 · `codenames` 0,82 |
+| Quedadas | `Tournaments` 4,39 · `Expenses` 4,21 · `Hangout` 3,20 · `Polls` 2,87 · `BringLists` 2,09 · `Raffle` 1,27 |
 
 ## Prueba en navegador
 
-Chromium a 384×824 y 1280×800, con la base real en PGlite y los puentes de Capacitor y Tauri simulados. **45 comprobaciones, todas correctas:**
+Chromium a 375×667 y 1280×800, con la base real en PGlite y un Realtime simulado que aplica las mismas políticas. Todas las comprobaciones finales, correctas:
 
-- **Web:** 0 peticiones a `assets/native/`, 0 archivos nativos guardados sin conexión, service worker activo, y la página abre sin red.
-- **Android:** escanear, desmarcar, ver otras apps, guardar y comprobar en el servidor. Actualización con progreso, aplicada al terminar. Sin service worker.
-- **Escritorio:** cada estado de una fuente, carpeta de ROMs, guardar tres cambios y volver a escanear sin que proponga nada. Los ajustes sobreviven a la recarga.
+- **Sin conexión ni cuenta:** las 24 pantallas, sin desplazamiento lateral. Los ocho juegos y los siete utilitarios en un móvil, y todo sigue ahí al recargar.
+- **Selector de quién empieza:** tres dedos a la vez y un solo ganador.
+- **Packs:** importar y exportar, un archivo roto explicado, y HTML escrito como texto en palabras, gastos y notas.
+- **En vivo, de 2 a 4 navegadores:** marcador en ambos sentidos, recargas, reconexión y cierre de la mesa. Pictionary en cuatro pantallas a la vez.
+- **Quedadas en grupo:** un pago hecho sin conexión sale al volver la red.
+- **Recomendador y Tinder:** los juegos de la app salen elegidos y «Jugar ahora» los abre.
+- **Al salir:** 0 canales abiertos.
+- **OLED:** fondo, lienzo de Pictionary y selector de dedos en `rgb(0, 0, 0)`.
 - **Consola:** 0 errores de la app y 0 avisos de CSP.
 
-**No probado:** un Samsung S23 Ultra real, 120 Hz, una actualización real de principio a fin (no hay ninguna release publicada), las bibliotecas reales de Epic y Playnite, iniciar sesión dentro de las apps contra el Supabase real, y lo pendiente de la Fase 4 (Web Push real, Safari y Firefox).
+**Fallos encontrados jugando y corregidos (`7a234f8`):** el lienzo quedaba vacío al recargar a mitad de turno, el menú de escritorio no se quedaba fijo y Pictionary no cabía en un móvil pequeño.
+
+**No probado:** mesas en vivo contra el Realtime real con dos cuentas reales; el APK de esta rama en un emulador, así que el bloqueo de M1 solo tiene sus tests; un móvil real (varios dedos, 120 Hz); Safari y Firefox; y lo pendiente de las Fases 4 y 5 (Web Push real, una actualización real y el inicio de sesión dentro de las apps).
 
 ## Limitaciones conocidas
 
@@ -185,6 +183,11 @@ Chromium a 384×824 y 1280×800, con la base real en PGlite y los puentes de Cap
 - **Notificaciones en las apps.** No hay Web Push dentro de ellas: los avisos llegan a la campana.
 - **Escritorio en macOS y Linux.** El código se prueba en Linux, pero solo se publica para Windows.
 - **Web Push en iPhone.** Solo funciona con la app añadida a la pantalla de inicio (iOS 16.4 o posterior). El panel lo explica.
+- **Marcadores en vivo.** Van por el canal, sin pasar por la base: quien está en la mesa podría enviar uno falso. Los roles y las palabras los reparte el servidor.
+- **Reparto en un solo móvil.** Lo hace el propio dispositivo, como en cualquier juego de pasar el móvil.
+- **Dibujo a medias.** Solo vive en memoria. Quien entra a mitad de turno lo recibe del móvil que dibuja; si ese móvil recarga la página, su dibujo empieza en blanco.
+- **Mesa cerrada.** Al cerrarla el anfitrión, los invitados ven un aviso, y en su consola queda un error 400 de red: es la respuesta esperada de `get_live_table`.
+- **Sorteos.** Se hacen en un dispositivo y no se guardan en la base.
 - **Las partidas no se confirman.** Quien apunta escribe el resultado de todos. El Elo vale entre gente de confianza.
 - **Medias del grupo.** Incluyen partidas `friends` apuntadas en el grupo aunque algún miembro no pueda verlas. Solo muestra la media, no la partida.
 - **Límite diario.** 300 partidas al día por persona. Las que sobren esperan en la cola.
@@ -208,22 +211,16 @@ Chromium a 384×824 y 1280×800, con la base real en PGlite y los puentes de Cap
 
 ## Dependencias nuevas
 
-| Dependencia | Dónde | Para qué |
-|---|---|---|
-| `@capacitor/core`, `@capacitor/android`, `@capacitor/cli` 7 | `apps/android`, `ui-web` (solo el núcleo) | App de Android |
-| `@capgo/capacitor-updater` 7 | `apps/android`; en `ui-web`, solo los tipos | Actualizar la interfaz, sin sus servidores |
-| `@tauri-apps/api`, `@tauri-apps/cli` 2 | `ui-web`, `apps/desktop-agent` | App de escritorio |
-| Crates de `Cargo.toml` | `apps/desktop-agent` | Tauri, diálogos, lectura de LevelDB, SQLite y CSV, y descarga del manifest |
+Ninguna.
 
 ## Archivos
 
 | Ruta | Contenido |
 |---|---|
-| `packages/core/src/{local-scan,rom-names,updates}.ts` | Comparar un escaneo, limpiar nombres de ROMs y decidir actualizaciones |
-| `packages/ui-web/src/lib/native` | Puente con Capacitor y Tauri |
-| `packages/ui-web/src/modules/devices` | Pantalla Dispositivos |
-| `apps/android` | Proyecto de Capacitor 7: `AppScanner`, `AppUpdater` y barras del sistema en Kotlin |
-| `apps/desktop-agent/src-tauri/src/scanners` | Steam, Epic, Hydra, Playnite y ROMs en Rust |
-| `.github/workflows/{android,desktop,release}.yml` | CI nativa y publicación |
-| `scripts/{release-manifest,smoke-desktop}.mjs` | Manifest con huellas y prueba de la app de Windows |
-| `supabase/migrations/0009_phase5_hardening.sql` | Correcciones M2 y L1 |
+| `packages/core/src/table` | Dados, marcador, reloj, equipos, asientos y notas de deducción |
+| `packages/core/src/party` | Reglas de los ocho juegos, packs y formato de los trazos |
+| `packages/core/src/hangouts` | Gastos, torneos, votaciones, listas y sorteos |
+| `packages/ui-web/src/lib/live` | Mesas en vivo: canal, réplica del estado y entrada por código |
+| `packages/ui-web/src/modules/{utilities,party,hangouts}` | Pantallas, una por chunk |
+| `supabase/migrations/0010_phase6_utilities_party_hangouts.sql` | Tablas, RPC, políticas y canales |
+| `supabase/tests/0008_phase6_rls_verify.sql`, `parity-phase6.test.ts` | Verificación de permisos e igualdad con `core` |
