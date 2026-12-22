@@ -90,13 +90,23 @@ pub struct SourceReport {
 
 impl SourceReport {
     pub fn without_games(source: Source, state: SourceState) -> Self {
-        Self { source, state, is_partial: false, games: Vec::new() }
+        Self {
+            source,
+            state,
+            is_partial: false,
+            games: Vec::new(),
+        }
     }
 
     fn with_games(source: Source, mut games: Vec<DetectedGame>, is_partial: bool) -> Self {
         let is_partial = is_partial || games.len() > MAX_GAMES;
         games.truncate(MAX_GAMES);
-        Self { source, state: SourceState::Ok, is_partial, games }
+        Self {
+            source,
+            state: SourceState::Ok,
+            is_partial,
+            games,
+        }
     }
 }
 
@@ -114,7 +124,10 @@ mod tests {
         let game = DetectedGame::new("steam", " Hades ", GameStatus::UnofficialLocal);
         let report = SourceReport::with_games(Source::SteamLocal, vec![game], false);
         assert_eq!(
-            serde_json::to_value(ScanReport { sources: vec![report] }).unwrap(),
+            serde_json::to_value(ScanReport {
+                sources: vec![report]
+            })
+            .unwrap(),
             serde_json::json!({ "sources": [{
                 "source": "steam_local",
                 "state": "ok",

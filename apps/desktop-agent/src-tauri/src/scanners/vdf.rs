@@ -14,7 +14,10 @@ pub struct Block(Vec<(String, Value)>);
 impl Block {
     /// Steam has changed the case of some keys over the years.
     fn get(&self, key: &str) -> Option<&Value> {
-        self.0.iter().find(|(name, _)| name.eq_ignore_ascii_case(key)).map(|(_, value)| value)
+        self.0
+            .iter()
+            .find(|(name, _)| name.eq_ignore_ascii_case(key))
+            .map(|(_, value)| value)
     }
 
     pub fn text(&self, key: &str) -> Option<&str> {
@@ -111,7 +114,10 @@ mod tests {
         )
         .unwrap();
         let folders = block.block("libraryfolders").unwrap();
-        assert_eq!(folders.block("0").unwrap().text("path"), Some("C:\\Juegos \"SSD\""));
+        assert_eq!(
+            folders.block("0").unwrap().text("path"),
+            Some("C:\\Juegos \"SSD\"")
+        );
         assert_eq!(folders.block("empty"), Some(&Block::default()));
         assert_eq!(folders.text("0"), None);
         assert_eq!(folders.block("missing"), None);
@@ -120,7 +126,17 @@ mod tests {
 
     #[test]
     fn refuses_broken_texts() {
-        for text in ["\"a\"", "\"a\" {", "}", "{", "\"a", "\"a\\", "\"a\" }", "{\"a\":1}", "\"a\" {}}"] {
+        for text in [
+            "\"a\"",
+            "\"a\" {",
+            "}",
+            "{",
+            "\"a",
+            "\"a\\",
+            "\"a\" }",
+            "{\"a\":1}",
+            "\"a\" {}}",
+        ] {
             assert_eq!(parse(text), None, "{text}");
         }
         assert_eq!(parse(""), Some(Block::default()));

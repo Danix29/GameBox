@@ -19,7 +19,11 @@ pub fn scan_installed(export: Option<&Path>) -> SourceReport {
         return scan(export);
     }
     let has_library = app_data().is_some_and(|data| data.join("Playnite").join("library").is_dir());
-    let state = if has_library { SourceState::NeedsExport } else { SourceState::NotFound };
+    let state = if has_library {
+        SourceState::NeedsExport
+    } else {
+        SourceState::NotFound
+    };
     SourceReport::without_games(Source::Playnite, state)
 }
 
@@ -28,17 +32,26 @@ pub fn scan(export: &Path) -> SourceReport {
         Ok(text) => text,
         Err(error) => return SourceReport::without_games(Source::Playnite, state_of(&error)),
     };
-    let records = if text.trim_start().starts_with('[') { read_json(&text) } else { read_csv(&text) };
+    let records = if text.trim_start().starts_with('[') {
+        read_json(&text)
+    } else {
+        read_csv(&text)
+    };
     match records {
-        Some(records) => {
-            SourceReport::with_games(Source::Playnite, records.iter().filter_map(read_game).collect(), false)
-        }
+        Some(records) => SourceReport::with_games(
+            Source::Playnite,
+            records.iter().filter_map(read_game).collect(),
+            false,
+        ),
         None => SourceReport::without_games(Source::Playnite, SourceState::Unreadable),
     }
 }
 
 fn column_name(name: &str) -> String {
-    name.chars().filter(|char| char.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+    name.chars()
+        .filter(|char| char.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
 }
 
 fn read_json(text: &str) -> Option<Vec<Record>> {
@@ -46,7 +59,11 @@ fn read_json(text: &str) -> Option<Vec<Record>> {
     Some(
         games
             .iter()
-            .map(|game| game.iter().map(|(name, value)| (column_name(name), plain_text(value))).collect())
+            .map(|game| {
+                game.iter()
+                    .map(|(name, value)| (column_name(name), plain_text(value)))
+                    .collect()
+            })
             .collect(),
     )
 }
@@ -65,21 +82,34 @@ fn plain_text(value: &Value) -> String {
 
 fn read_csv(text: &str) -> Option<Vec<Record>> {
     let first_line = text.lines().next()?;
-    let delimiter = [b',', b';', b'\t']
-        .into_iter()
+    let delimiter = b",;\t"
+        .iter()
+        .copied()
         .max_by_key(|delimiter| first_line.bytes().filter(|byte| byte == delimiter).count())?;
-    let mut reader = csv::ReaderBuilder::new().delimiter(delimiter).flexible(true).from_reader(text.as_bytes());
+    let mut reader = csv::ReaderBuilder::new()
+        .delimiter(delimiter)
+        .flexible(true)
+        .from_reader(text.as_bytes());
     let columns: Vec<_> = reader.headers().ok()?.iter().map(column_name).collect();
     if !columns.iter().any(|column| column == "name") {
         return None;
     }
-    let row = |cells: csv::StringRecord| columns.iter().cloned().zip(cells.iter().map(str::to_owned)).collect();
+    let row = |cells: csv::StringRecord| {
+        columns
+            .iter()
+            .cloned()
+            .zip(cells.iter().map(str::to_owned))
+            .collect()
+    };
     Some(reader.records().flatten().map(row).collect())
 }
 
 fn read_game(record: &Record) -> Option<DetectedGame> {
     let cell = |names: &[&str]| {
-        record.iter().find(|(name, _)| names.contains(&name.as_str())).map(|(_, value)| value.trim())
+        record
+            .iter()
+            .find(|(name, _)| names.contains(&name.as_str()))
+            .map(|(_, value)| value.trim())
     };
     let title = cell(&["name"]).filter(|title| !title.is_empty())?;
     // Not every exporter says it. Then the person has to.
@@ -88,17 +118,26 @@ fn read_game(record: &Record) -> Option<DetectedGame> {
         Some(answer) if !answer.is_empty() => return None,
         _ => Confidence::Medium,
     };
-    let source = cell(&["source", "sources", "library"]).unwrap_or_default().to_lowercase();
-    let platform = cell(&["platform", "platforms"]).unwrap_or_default().to_lowercase();
+    let source = cell(&["source", "sources", "library"])
+        .unwrap_or_default()
+        .to_lowercase();
+    let platform = cell(&["platform", "platforms"])
+        .unwrap_or_default()
+        .to_lowercase();
     let platform_id = platform_of(&source, &platform);
     let status = if platform_id == "hydra" || platform_id.starts_with("emulator_") {
         GameStatus::UnofficialLocal
     } else {
         GameStatus::Installed
     };
-    let steam_app_id =
-        cell(&["gameid"]).filter(|id| platform_id == "steam" && is_app_id(id)).map(str::to_owned);
-    Some(DetectedGame { steam_app_id, confidence, ..DetectedGame::new(platform_id, title, status) })
+    let steam_app_id = cell(&["gameid"])
+        .filter(|id| platform_id == "steam" && is_app_id(id))
+        .map(str::to_owned);
+    Some(DetectedGame {
+        steam_app_id,
+        confidence,
+        ..DetectedGame::new(platform_id, title, status)
+    })
 }
 
 fn is_yes(answer: &str) -> bool {
@@ -107,7 +146,12 @@ fn is_yes(answer: &str) -> bool {
 
 /// The store says more than "PC (Windows)". A console game installed on a computer is emulated.
 fn platform_of(source: &str, platform: &str) -> &'static str {
-    const STORES: [(&str, &str); 4] = [("steam", "steam"), ("epic", "epic"), ("hydra", "hydra"), ("xbox", "xbox")];
+    const STORES: [(&str, &str); 4] = [
+        ("steam", "steam"),
+        ("epic", "epic"),
+        ("hydra", "hydra"),
+        ("xbox", "xbox"),
+    ];
     const CONSOLES: [(&str, &str); 14] = [
         ("switch", "emulator_switch"),
         ("playstation 3", "emulator_ps3"),
@@ -125,9 +169,14 @@ fn platform_of(source: &str, platform: &str) -> &'static str {
         ("psp", "emulator_retro"),
     ];
     let find = |names: &[(&str, &'static str)], text: &str| {
-        names.iter().find(|(name, _)| text.contains(name)).map(|(_, id)| *id)
+        names
+            .iter()
+            .find(|(name, _)| text.contains(name))
+            .map(|(_, id)| *id)
     };
-    find(&STORES, source).or_else(|| find(&CONSOLES, platform)).unwrap_or("other")
+    find(&STORES, source)
+        .or_else(|| find(&CONSOLES, platform))
+        .unwrap_or("other")
 }
 
 #[cfg(test)]
@@ -147,7 +196,14 @@ mod tests {
         report
             .games
             .iter()
-            .map(|game| (game.title.as_str(), game.platform_id.as_str(), game.status, game.confidence))
+            .map(|game| {
+                (
+                    game.title.as_str(),
+                    game.platform_id.as_str(),
+                    game.status,
+                    game.confidence,
+                )
+            })
             .collect()
     }
 
@@ -167,8 +223,18 @@ mod tests {
             summary(&report),
             [
                 ("Hades", "steam", GameStatus::Installed, Confidence::High),
-                ("Metroid", "emulator_retro", GameStatus::UnofficialLocal, Confidence::High),
-                ("Zelda", "emulator_switch", GameStatus::UnofficialLocal, Confidence::High),
+                (
+                    "Metroid",
+                    "emulator_retro",
+                    GameStatus::UnofficialLocal,
+                    Confidence::High
+                ),
+                (
+                    "Zelda",
+                    "emulator_switch",
+                    GameStatus::UnofficialLocal,
+                    Confidence::High
+                ),
                 ("Gwent", "other", GameStatus::Installed, Confidence::High),
             ]
         );
@@ -187,7 +253,15 @@ mod tests {
             ]
             .join("\r\n");
             let report = scan_text(&text);
-            assert_eq!(summary(&report), [("Ori; and, the\tBlind Forest", "steam", GameStatus::Installed, Confidence::High)]);
+            assert_eq!(
+                summary(&report),
+                [(
+                    "Ori; and, the\tBlind Forest",
+                    "steam",
+                    GameStatus::Installed,
+                    Confidence::High
+                )]
+            );
             assert_eq!(report.games[0].steam_app_id.as_deref(), Some("261570"));
         }
     }

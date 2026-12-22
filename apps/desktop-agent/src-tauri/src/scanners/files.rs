@@ -18,7 +18,9 @@ pub fn read_limited(path: &Path, max_bytes: u64) -> io::Result<Vec<u8>> {
 
 pub fn read_text(path: &Path, max_bytes: u64) -> io::Result<String> {
     let content = read_limited(path, max_bytes)?;
-    Ok(String::from_utf8_lossy(&content).trim_start_matches('\u{feff}').to_owned())
+    Ok(String::from_utf8_lossy(&content)
+        .trim_start_matches('\u{feff}')
+        .to_owned())
 }
 
 /// Files directly inside a folder whose name passes the filter, in a stable order.
@@ -49,7 +51,9 @@ pub fn state_of(error: &io::Error) -> SourceState {
 }
 
 fn folder_from(variable: &str) -> Option<PathBuf> {
-    env::var_os(variable).map(PathBuf::from).filter(|path| path.is_absolute())
+    env::var_os(variable)
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
 }
 
 pub fn home() -> Option<PathBuf> {
@@ -101,7 +105,10 @@ mod tests {
     #[test]
     fn tells_a_missing_file_from_a_damaged_one() {
         assert_eq!(state_of(&ErrorKind::NotFound.into()), SourceState::NotFound);
-        assert_eq!(state_of(&ErrorKind::PermissionDenied.into()), SourceState::Unreadable);
+        assert_eq!(
+            state_of(&ErrorKind::PermissionDenied.into()),
+            SourceState::Unreadable
+        );
         #[cfg(windows)]
         assert_eq!(state_of(&io::Error::from_raw_os_error(32)), SourceState::InUse);
     }

@@ -53,7 +53,11 @@ impl Game {
             return None;
         }
         // Without a known program it may only be saved to download later.
-        let confidence = if self.is_here() && !is_import { Confidence::High } else { Confidence::Medium };
+        let confidence = if self.is_here() && !is_import {
+            Confidence::High
+        } else {
+            Confidence::Medium
+        };
         let is_steam_id = self.shop == "steam" && is_app_id(&self.object_id);
         Some(DetectedGame {
             steam_app_id: is_steam_id.then_some(self.object_id),
@@ -72,7 +76,11 @@ enum Library {
 pub fn scan_installed(folder: Option<&Path>) -> SourceReport {
     match folder {
         Some(folder) => scan(&[folder.to_path_buf()]),
-        None => scan(&app_data().map(|data| FOLDERS.map(|name| data.join(name)).to_vec()).unwrap_or_default()),
+        None => scan(
+            &app_data()
+                .map(|data| FOLDERS.map(|name| data.join(name)).to_vec())
+                .unwrap_or_default(),
+        ),
     }
 }
 
@@ -96,7 +104,11 @@ fn find_library(folder: &Path) -> Option<Library> {
         .into_iter()
         .find(|path| path.join("CURRENT").is_file())
         .map(Library::Level)
-        .or_else(|| Some(folder.join("hydra.db")).filter(|path| path.is_file()).map(Library::Sqlite))
+        .or_else(|| {
+            Some(folder.join("hydra.db"))
+                .filter(|path| path.is_file())
+                .map(Library::Sqlite)
+        })
 }
 
 /// Works on a copy in memory: opening a LevelDB database writes in its folder, and this one also
@@ -135,7 +147,9 @@ fn copy_to_memory(folder: &Path) -> io::Result<MemEnv> {
             return Err(io::ErrorKind::FileTooLarge.into());
         }
         let name = Path::new(MEMORY_FOLDER).join(file.file_name().unwrap_or_default());
-        copy.open_writable_file(&name).map_err(io::Error::other)?.write_all(&content)?;
+        copy.open_writable_file(&name)
+            .map_err(io::Error::other)?
+            .write_all(&content)?;
     }
     Ok(copy)
 }
@@ -144,11 +158,17 @@ fn copy_to_memory(folder: &Path) -> io::Result<MemEnv> {
 fn is_database_file(name: &str) -> bool {
     name == "CURRENT"
         || name.starts_with("MANIFEST-")
-        || [".ldb", ".sst", ".log"].iter().any(|extension| name.ends_with(extension))
+        || [".ldb", ".sst", ".log"]
+            .iter()
+            .any(|extension| name.ends_with(extension))
 }
 
 fn read_games(copy: MemEnv) -> rusty_leveldb::Result<Vec<Game>> {
-    let options = Options { env: Rc::new(Box::new(copy)), create_if_missing: false, ..Options::default() };
+    let options = Options {
+        env: Rc::new(Box::new(copy)),
+        create_if_missing: false,
+        ..Options::default()
+    };
     let mut database = DB::open(MEMORY_FOLDER, options)?;
     let mut entries = database.new_iter()?;
     let mut games = Vec::new();
@@ -179,7 +199,8 @@ fn read_sqlite(path: &Path) -> Result<Vec<Game>, SourceState> {
 }
 
 fn query_games(address: &str) -> rusqlite::Result<Vec<Game>> {
-    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let flags =
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let database = Connection::open_with_flags(address, flags)?;
     let mut statement = database.prepare("select * from game")?;
     let games = statement.query_map([], |row| Ok(read_row(row)))?;
@@ -208,7 +229,9 @@ mod tests {
     fn write_level(folder: &Path, entries: &[(&str, Value)]) {
         let mut database = DB::open(folder, Options::default()).unwrap();
         for (key, value) in entries {
-            database.put(key.as_bytes(), value.to_string().as_bytes()).unwrap();
+            database
+                .put(key.as_bytes(), value.to_string().as_bytes())
+                .unwrap();
         }
         database.close().unwrap();
     }
@@ -225,7 +248,9 @@ mod tests {
             "isDeleted": false,
             "executablePath": "C:\\Games\\game.exe",
         });
-        game.as_object_mut().unwrap().extend(changes.as_object().unwrap().clone());
+        game.as_object_mut()
+            .unwrap()
+            .extend(changes.as_object().unwrap().clone());
         game
     }
 
@@ -244,11 +269,27 @@ mod tests {
             &data.path().join("hydra-db"),
             &[
                 ("!downloads!steam:1", json!({ "title": "Not a game" })),
-                ("!games!custom:x", game("Mi juego", "x", json!({ "shop": "custom" }))),
+                (
+                    "!games!custom:x",
+                    game("Mi juego", "x", json!({ "shop": "custom" })),
+                ),
                 ("!games!steam:1145360", game("Hades", "1145360", json!({}))),
-                ("!games!steam:2", game("Saved for later", "2", json!({ "executablePath": null }))),
-                ("!games!steam:3", game("Removed", "3", json!({ "isDeleted": true }))),
-                ("!games!steam:4", game("From Steam", "4", json!({ "source": "steam", "executablePath": null }))),
+                (
+                    "!games!steam:2",
+                    game("Saved for later", "2", json!({ "executablePath": null })),
+                ),
+                (
+                    "!games!steam:3",
+                    game("Removed", "3", json!({ "isDeleted": true })),
+                ),
+                (
+                    "!games!steam:4",
+                    game(
+                        "From Steam",
+                        "4",
+                        json!({ "source": "steam", "executablePath": null }),
+                    ),
+                ),
                 ("!games!steam:5", json!("strange")),
                 ("!gamesArchive!steam:6", game("Other sublevel", "6", json!({}))),
                 ("auth", json!({ "accessToken": "secret" })),
@@ -257,12 +298,19 @@ mod tests {
         let report = scan_one(data.path());
         assert_eq!(report.state, SourceState::Ok);
         assert_eq!(titles(&report), ["Mi juego", "Hades", "Saved for later"]);
-        let ids: Vec<_> = report.games.iter().map(|game| game.steam_app_id.as_deref()).collect();
+        let ids: Vec<_> = report
+            .games
+            .iter()
+            .map(|game| game.steam_app_id.as_deref())
+            .collect();
         assert_eq!(ids, [None, Some("1145360"), Some("2")]);
         let doubts: Vec<_> = report.games.iter().map(|game| game.confidence).collect();
         assert_eq!(doubts, [Confidence::High, Confidence::High, Confidence::Medium]);
         for game in &report.games {
-            assert_eq!((game.platform_id.as_str(), game.status), ("hydra", GameStatus::UnofficialLocal));
+            assert_eq!(
+                (game.platform_id.as_str(), game.status),
+                ("hydra", GameStatus::UnofficialLocal)
+            );
         }
         let sent = serde_json::to_string(&report).unwrap();
         assert!(!sent.contains("secret") && !sent.contains("game.exe"));
@@ -273,7 +321,12 @@ mod tests {
         let data = tempfile::tempdir().unwrap();
         let folder = data.path().join("hydra-db");
         let mut running = DB::open(&folder, Options::default()).unwrap();
-        running.put(b"!games!steam:620", game("Portal 2", "620", json!({})).to_string().as_bytes()).unwrap();
+        running
+            .put(
+                b"!games!steam:620",
+                game("Portal 2", "620", json!({})).to_string().as_bytes(),
+            )
+            .unwrap();
         running.flush().unwrap();
         let snapshot = || {
             files_in(&folder, |name| name != "LOCK")
@@ -292,9 +345,15 @@ mod tests {
     fn prefers_the_newest_version_and_accepts_the_database_itself() {
         let data = tempfile::tempdir().unwrap();
         let folders = FOLDERS.map(|name| data.path().join(name));
-        write_level(&folders[1].join("hydra-db"), &[("!games!steam:1", game("Old", "1", json!({})))]);
+        write_level(
+            &folders[1].join("hydra-db"),
+            &[("!games!steam:1", game("Old", "1", json!({})))],
+        );
         assert_eq!(titles(&scan(&folders)), ["Old"]);
-        write_level(&folders[0].join("hydra-db"), &[("!games!steam:1", game("New", "1", json!({})))]);
+        write_level(
+            &folders[0].join("hydra-db"),
+            &[("!games!steam:1", game("New", "1", json!({})))],
+        );
         assert_eq!(titles(&scan(&folders)), ["New"]);
         assert_eq!(titles(&scan_one(&folders[1].join("hydra-db"))), ["Old"]);
     }

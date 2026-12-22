@@ -58,7 +58,13 @@ fn short(bytes: &[u8], at: usize) -> Option<usize> {
 
 fn text(bytes: &[u8]) -> Option<String> {
     let end = bytes.iter().position(|byte| *byte == 0).unwrap_or(bytes.len());
-    Some(std::str::from_utf8(&bytes[..end]).ok()?.split_whitespace().collect::<Vec<_>>().join(" "))
+    Some(
+        std::str::from_utf8(&bytes[..end])
+            .ok()?
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" "),
+    )
 }
 
 /// Every offset comes from the file, so none is trusted.
@@ -79,7 +85,10 @@ fn parse(bytes: &[u8]) -> Option<GameInfo> {
         let start = values.checked_add(number(bytes, entry + 12)?)?;
         *field = text(bytes.get(start..start.checked_add(number(bytes, entry + 4)?)?)?);
     }
-    Some(GameInfo { title: title.filter(|title| !title.is_empty())?, category: category.unwrap_or_default() })
+    Some(GameInfo {
+        title: title.filter(|title| !title.is_empty())?,
+        category: category.unwrap_or_default(),
+    })
 }
 
 #[cfg(test)]
@@ -124,8 +133,19 @@ pub mod tests {
 
     #[test]
     fn finds_the_title_among_other_fields() {
-        let table = build(&[("APP_VER", "01.00"), ("CATEGORY", "DG"), ("TITLE", "Demon's\nSouls™"), ("TITLE_ID", "BLES00932")]);
-        assert_eq!(parse(&table), Some(GameInfo { title: "Demon's Souls™".into(), category: "DG".into() }));
+        let table = build(&[
+            ("APP_VER", "01.00"),
+            ("CATEGORY", "DG"),
+            ("TITLE", "Demon's\nSouls™"),
+            ("TITLE_ID", "BLES00932"),
+        ]);
+        assert_eq!(
+            parse(&table),
+            Some(GameInfo {
+                title: "Demon's Souls™".into(),
+                category: "DG".into()
+            })
+        );
         assert_eq!(parse(&build(&[("CATEGORY", "DG")])), None);
         assert_eq!(parse(&build(&[("TITLE", "")])), None);
     }

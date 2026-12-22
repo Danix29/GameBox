@@ -52,17 +52,6 @@ jobs:
             apps/desktop-agent/src-tauri/target
           key: cargo-${{ runner.os }}-${{ hashFiles('apps/desktop-agent/src-tauri/Cargo.lock') }}
           restore-keys: cargo-${{ runner.os }}-
-      - name: TEMP bootstrap
-        if: runner.os == 'Linux'
-        run: cargo generate-lockfile && cargo fmt
-      - uses: actions/upload-artifact@v7
-        if: runner.os == 'Linux'
-        with:
-          name: bootstrap
-          path: |
-            apps/desktop-agent/src-tauri/Cargo.lock
-            apps/desktop-agent/src-tauri/src
-            apps/desktop-agent/src-tauri/build.rs
       - run: cargo fmt --check
-      - run: cargo clippy --all-targets -- -D warnings
-      - run: cargo test
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked

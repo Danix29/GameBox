@@ -8,8 +8,11 @@ use url::Url;
 pub const LATEST_RELEASE_PAGE: &str = "https://github.com/Danix29/GameBox/releases/latest";
 const MANIFEST_URL: &str = "https://github.com/Danix29/GameBox/releases/latest/download/ota-manifest.json";
 /// GitHub answers a download with a redirect to one of its own file servers.
-const HOSTS: [&str; 3] =
-    ["github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"];
+const HOSTS: [&str; 3] = [
+    "github.com",
+    "release-assets.githubusercontent.com",
+    "objects.githubusercontent.com",
+];
 const MAX_REDIRECTS: usize = 4;
 const MAX_BYTES: u64 = 64 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(20);
@@ -84,12 +87,16 @@ fn request(agent: &Agent, url: &str) -> Result<Answer, UpdateError> {
         UpdateError::Offline
     })?;
     match response.status().as_u16() {
-        200 => response.body_mut().with_config().limit(MAX_BYTES).read_to_string().map(Answer::Text).map_err(
-            |error| match error {
+        200 => response
+            .body_mut()
+            .with_config()
+            .limit(MAX_BYTES)
+            .read_to_string()
+            .map(Answer::Text)
+            .map_err(|error| match error {
                 ureq::Error::BodyExceedsLimit(_) => UpdateError::TooLarge,
                 _ => UpdateError::Offline,
-            },
-        ),
+            }),
         301 | 302 | 303 | 307 | 308 => response
             .headers()
             .get("location")
@@ -109,7 +116,10 @@ mod tests {
 
     #[test]
     fn stays_inside_github() {
-        for url in [MANIFEST_URL, "https://release-assets.githubusercontent.com/x?sig=a%2Fb"] {
+        for url in [
+            MANIFEST_URL,
+            "https://release-assets.githubusercontent.com/x?sig=a%2Fb",
+        ] {
             assert!(can_follow(url), "{url}");
         }
         for url in [
@@ -134,7 +144,11 @@ mod tests {
         let visited = RefCell::new(Vec::new());
         let text = follow(MANIFEST_URL, |url| {
             visited.borrow_mut().push(url.to_owned());
-            Ok(if url == asset { Answer::Text("{}".into()) } else { Answer::Redirect(asset.into()) })
+            Ok(if url == asset {
+                Answer::Text("{}".into())
+            } else {
+                Answer::Redirect(asset.into())
+            })
         });
         assert_eq!(text.as_deref(), Ok("{}"));
         assert_eq!(visited.into_inner(), [MANIFEST_URL, asset]);
@@ -153,14 +167,20 @@ mod tests {
     fn gives_up_on_endless_redirects_and_passes_errors_on() {
         let endless = follow(MANIFEST_URL, |url| Ok(Answer::Redirect(url.to_owned())));
         assert_eq!(endless, Err(UpdateError::DownloadFailed));
-        assert_eq!(follow(MANIFEST_URL, |_| Err(UpdateError::NotPublished)), Err(UpdateError::NotPublished));
+        assert_eq!(
+            follow(MANIFEST_URL, |_| Err(UpdateError::NotPublished)),
+            Err(UpdateError::NotPublished)
+        );
     }
 
     #[test]
     fn every_error_has_its_own_code() {
         use UpdateError::*;
         let codes: std::collections::HashSet<_> =
-            [Offline, NotPublished, DownloadFailed, InvalidUrl, TooLarge].iter().map(UpdateError::code).collect();
+            [Offline, NotPublished, DownloadFailed, InvalidUrl, TooLarge]
+                .iter()
+                .map(UpdateError::code)
+                .collect();
         assert_eq!(codes.len(), 5);
     }
 }

@@ -15,7 +15,10 @@ const MAX_BYTES: u64 = 4 * 1024 * 1024;
 const FULLY_INSTALLED: u32 = 4;
 
 pub fn scan_installed() -> SourceReport {
-    match steam_folders().into_iter().find(|folder| folder.join("steamapps").is_dir()) {
+    match steam_folders()
+        .into_iter()
+        .find(|folder| folder.join("steamapps").is_dir())
+    {
         Some(folder) => scan(&folder),
         None => SourceReport::without_games(Source::SteamLocal, SourceState::NotFound),
     }
@@ -30,7 +33,10 @@ fn steam_folders() -> Vec<PathBuf> {
         .open_subkey(r"Software\Valve\Steam")
         .and_then(|key| key.get_value::<String, _>("SteamPath"))
         .map(PathBuf::from);
-    registered.into_iter().chain([PathBuf::from(r"C:\Program Files (x86)\Steam")]).collect()
+    registered
+        .into_iter()
+        .chain([PathBuf::from(r"C:\Program Files (x86)\Steam")])
+        .collect()
 }
 
 #[cfg(not(windows))]
@@ -41,7 +47,9 @@ fn steam_folders() -> Vec<PathBuf> {
         ".var/app/com.valvesoftware.Steam/.local/share/Steam",
         "Library/Application Support/Steam",
     ];
-    home().map(|home| FOLDERS.iter().map(|folder| home.join(folder)).collect()).unwrap_or_default()
+    home()
+        .map(|home| FOLDERS.iter().map(|folder| home.join(folder)).collect())
+        .unwrap_or_default()
 }
 
 pub fn scan(steam: &Path) -> SourceReport {
@@ -62,7 +70,9 @@ pub fn scan(steam: &Path) -> SourceReport {
             continue;
         };
         for manifest in manifests {
-            let content = read_text(&manifest, MAX_BYTES).ok().and_then(|text| vdf::parse(&text));
+            let content = read_text(&manifest, MAX_BYTES)
+                .ok()
+                .and_then(|text| vdf::parse(&text));
             let Some(content) = content else {
                 // Steam rewrites these files while it downloads.
                 is_partial = true;
@@ -84,20 +94,30 @@ fn library_folders(steam: &Path) -> io::Result<Vec<PathBuf>> {
         .or_else(|_| read_text(&steam.join("config").join("libraryfolders.vdf"), MAX_BYTES))?;
     let content = vdf::parse(&text).ok_or(io::ErrorKind::InvalidData)?;
     let mut folders = vec![steam.to_path_buf()];
-    for (key, value) in content.block("libraryfolders").into_iter().flat_map(Block::entries) {
+    for (key, value) in content
+        .block("libraryfolders")
+        .into_iter()
+        .flat_map(Block::entries)
+    {
         let path = match value {
             Value::Block(folder) => folder.text("path"),
             // Until 2021 the path was directly the value.
             Value::Text(path) if key.parse::<u32>().is_ok() => Some(path.as_str()),
             Value::Text(_) => None,
         };
-        folders.extend(path.map(PathBuf::from).filter(|path| path.is_absolute() && !is_same(path, steam)));
+        folders.extend(
+            path.map(PathBuf::from)
+                .filter(|path| path.is_absolute() && !is_same(path, steam)),
+        );
     }
     Ok(folders)
 }
 
 fn is_same(left: &Path, right: &Path) -> bool {
-    left == right || left.canonicalize().is_ok_and(|left| right.canonicalize().is_ok_and(|right| left == right))
+    left == right
+        || left
+            .canonicalize()
+            .is_ok_and(|left| right.canonicalize().is_ok_and(|right| left == right))
 }
 
 fn read_game(app: &Block) -> Option<DetectedGame> {
@@ -128,7 +148,9 @@ fn is_tool(title: &str) -> bool {
         "Proton BattlEye Runtime",
     ];
     TOOLS.iter().any(|tool| title.starts_with(tool))
-        || title.strip_prefix("Proton ").is_some_and(|rest| rest.starts_with(|char: char| char.is_ascii_digit()))
+        || title
+            .strip_prefix("Proton ")
+            .is_some_and(|rest| rest.starts_with(|char: char| char.is_ascii_digit()))
 }
 
 #[cfg(test)]
@@ -158,7 +180,11 @@ mod tests {
                 format!("\"{index}\" {{ \"path\" \"{path}\" \"label\" \"\" }}\n")
             })
             .collect();
-        fs::write(steam.join("steamapps/libraryfolders.vdf"), format!("\"libraryfolders\" {{ {entries} }}")).unwrap();
+        fs::write(
+            steam.join("steamapps/libraryfolders.vdf"),
+            format!("\"libraryfolders\" {{ {entries} }}"),
+        )
+        .unwrap();
     }
 
     fn titles(report: &SourceReport) -> Vec<&str> {
@@ -178,7 +204,10 @@ mod tests {
         assert_eq!(titles(&report), ["Hades", "Portal 2", "Celeste"]);
         let hades = &report.games[0];
         assert_eq!(hades.steam_app_id.as_deref(), Some("1145360"));
-        assert_eq!((hades.platform_id.as_str(), hades.status), ("steam", GameStatus::Installed));
+        assert_eq!(
+            (hades.platform_id.as_str(), hades.status),
+            ("steam", GameStatus::Installed)
+        );
     }
 
     #[test]
@@ -248,7 +277,13 @@ mod tests {
             files_in(&steam.path().join("steamapps"), |_| true)
                 .unwrap()
                 .iter()
-                .map(|file| (file.clone(), fs::read(file).unwrap(), fs::metadata(file).unwrap().modified().unwrap()))
+                .map(|file| {
+                    (
+                        file.clone(),
+                        fs::read(file).unwrap(),
+                        fs::metadata(file).unwrap().modified().unwrap(),
+                    )
+                })
                 .collect::<Vec<_>>()
         };
         let before = snapshot();

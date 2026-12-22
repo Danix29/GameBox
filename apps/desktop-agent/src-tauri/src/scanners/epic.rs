@@ -37,7 +37,10 @@ impl Item {
         if self.app_categories.is_empty() {
             return Some(Confidence::Medium);
         }
-        self.app_categories.iter().any(|category| category == "games").then_some(Confidence::High)
+        self.app_categories
+            .iter()
+            .any(|category| category == "games")
+            .then_some(Confidence::High)
     }
 }
 
@@ -57,7 +60,9 @@ pub fn scan(manifests: &Path) -> SourceReport {
     let mut seen = BTreeSet::new();
     let mut is_partial = false;
     for file in files {
-        let item = read_text(&file, MAX_BYTES).ok().and_then(|text| serde_json::from_str::<Item>(&text).ok());
+        let item = read_text(&file, MAX_BYTES)
+            .ok()
+            .and_then(|text| serde_json::from_str::<Item>(&text).ok());
         let Some(item) = item else {
             is_partial = true;
             continue;
@@ -65,7 +70,9 @@ pub fn scan(manifests: &Path) -> SourceReport {
         if item.is_incomplete || item.is_addon() || item.display_name.trim().is_empty() {
             continue;
         }
-        let Some(confidence) = item.confidence() else { continue };
+        let Some(confidence) = item.confidence() else {
+            continue;
+        };
         if seen.insert(item.catalog_item_id) {
             let game = DetectedGame::new("epic", &item.display_name, GameStatus::Installed);
             games.push(DetectedGame { confidence, ..game });
@@ -93,7 +100,9 @@ mod tests {
             "AppCategories": ["public", "games", "applications"],
             "InstallLocation": "C:\\Secret\\Path",
         });
-        item.as_object_mut().unwrap().extend(changes.as_object().unwrap().clone());
+        item.as_object_mut()
+            .unwrap()
+            .extend(changes.as_object().unwrap().clone());
         item
     }
 
@@ -119,7 +128,10 @@ mod tests {
         ]);
         assert_eq!(titles(&report), ["Rocket League®", "Alan Wake 2"]);
         let game = &report.games[0];
-        assert_eq!((game.platform_id.as_str(), game.status, game.confidence), ("epic", GameStatus::Installed, Confidence::High));
+        assert_eq!(
+            (game.platform_id.as_str(), game.status, game.confidence),
+            ("epic", GameStatus::Installed, Confidence::High)
+        );
         assert!(!serde_json::to_string(&report).unwrap().contains("Secret"));
     }
 
@@ -128,7 +140,11 @@ mod tests {
         let report = scan_items(&[
             item("Half", "a", json!({ "bIsIncompleteInstall": true })),
             item("Extra map", "b", json!({ "MainGameAppName": "a" })),
-            item("Unreal Engine", "c", json!({ "AppCategories": ["public", "engines"] })),
+            item(
+                "Unreal Engine",
+                "c",
+                json!({ "AppCategories": ["public", "engines"] }),
+            ),
             item("  ", "d", json!({})),
         ]);
         assert_eq!((titles(&report), report.is_partial), (vec![], false));
@@ -142,7 +158,11 @@ mod tests {
 
     #[test]
     fn a_damaged_file_does_not_hide_the_rest() {
-        let report = scan_items(&[json!("broken"), json!({ "DisplayName": 7 }), item("Alan Wake 2", "b", json!({}))]);
+        let report = scan_items(&[
+            json!("broken"),
+            json!({ "DisplayName": 7 }),
+            item("Alan Wake 2", "b", json!({})),
+        ]);
         assert_eq!((titles(&report), report.is_partial), (vec!["Alan Wake 2"], true));
     }
 

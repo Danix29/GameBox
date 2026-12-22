@@ -25,7 +25,12 @@ pub fn scan_folder(folder: &Path, platform_id: &str) -> SourceReport {
     if let Err(error) = fs::read_dir(folder) {
         return SourceReport::without_games(Source::EmulatorRom, state_of(&error));
     }
-    let mut walk = Walk { platform_id, games: Vec::new(), entries: 0, is_partial: false };
+    let mut walk = Walk {
+        platform_id,
+        games: Vec::new(),
+        entries: 0,
+        is_partial: false,
+    };
     let mut pending = vec![(folder.to_path_buf(), 0)];
     while let Some((folder, depth)) = pending.pop() {
         if walk.is_over() {
@@ -66,9 +71,12 @@ impl Walk<'_> {
         entries.sort_by_key(DirEntry::file_name);
 
         // A PS3 game is a folder with hundreds of files: its name is in one of them.
-        if let Some(table) = [folder.join("PARAM.SFO"), folder.join("PS3_GAME").join("PARAM.SFO")]
-            .into_iter()
-            .find(|path| is_plain_file(path))
+        if let Some(table) = [
+            folder.join("PARAM.SFO"),
+            folder.join("PS3_GAME").join("PARAM.SFO"),
+        ]
+        .into_iter()
+        .find(|path| is_plain_file(path))
         {
             self.add_unpacked_game(&table);
             return Vec::new();
@@ -115,13 +123,22 @@ impl Walk<'_> {
                 (_, Some(title)) => self.game(&title),
                 // The same name for every PSP game.
                 ("pbp", None) if name.eq_ignore_ascii_case("EBOOT.PBP") => match parent_name(file) {
-                    Some(title) => DetectedGame { is_file_name: true, ..self.game(&title) },
+                    Some(title) => DetectedGame {
+                        is_file_name: true,
+                        ..self.game(&title)
+                    },
                     None => continue,
                 },
-                _ => DetectedGame { is_file_name: true, ..self.game(name) },
+                _ => DetectedGame {
+                    is_file_name: true,
+                    ..self.game(name)
+                },
             };
-            let confidence =
-                if DOUBTFUL.contains(&extension.as_str()) { Confidence::Medium } else { Confidence::High };
+            let confidence = if DOUBTFUL.contains(&extension.as_str()) {
+                Confidence::Medium
+            } else {
+                Confidence::High
+            };
             self.games.push(DetectedGame { confidence, ..game });
         }
     }
@@ -132,7 +149,10 @@ impl Walk<'_> {
 }
 
 fn sfo_title(file: &Path, extension: &str) -> Option<String> {
-    (extension == "pbp").then(|| sfo::read_pbp(file)).flatten().map(|info| info.title)
+    (extension == "pbp")
+        .then(|| sfo::read_pbp(file))
+        .flatten()
+        .map(|info| info.title)
 }
 
 fn parent_name(file: &Path) -> Option<String> {
@@ -144,7 +164,10 @@ fn is_plain_file(path: &Path) -> bool {
 }
 
 fn is_hidden(entry: &DirEntry) -> bool {
-    entry.file_name().to_str().is_some_and(|name| name.starts_with(['.', '$']))
+    entry
+        .file_name()
+        .to_str()
+        .is_some_and(|name| name.starts_with(['.', '$']))
 }
 
 fn extension(file: &Path) -> Option<String> {
@@ -181,26 +204,44 @@ mod tests {
 
     #[test]
     fn finds_games_in_folders_and_ignores_the_rest() {
-        let folder = folder_with(&["Tetris (World).NES", "GBA/Golden Sun (Europe).gba", "GBA/readme.txt", "save.sav", "noextension"]);
+        let folder = folder_with(&[
+            "Tetris (World).NES",
+            "GBA/Golden Sun (Europe).gba",
+            "GBA/readme.txt",
+            "save.sav",
+            "noextension",
+        ]);
         let report = scan(&folder);
         assert_eq!((report.state, report.is_partial), (SourceState::Ok, false));
         assert_eq!(titles(&report), ["Tetris (World).NES", "Golden Sun (Europe).gba"]);
         for game in &report.games {
             assert!(game.is_file_name);
-            assert_eq!((game.platform_id.as_str(), game.status), ("emulator_retro", GameStatus::UnofficialLocal));
+            assert_eq!(
+                (game.platform_id.as_str(), game.status),
+                ("emulator_retro", GameStatus::UnofficialLocal)
+            );
         }
     }
 
     #[test]
     fn knows_every_extension() {
         for extension in EXTENSIONS {
-            assert_eq!(scan(&folder_with(&[&format!("Game.{extension}")])).games.len(), 1, "{extension}");
+            assert_eq!(
+                scan(&folder_with(&[&format!("Game.{extension}")])).games.len(),
+                1,
+                "{extension}"
+            );
         }
     }
 
     #[test]
     fn a_disc_with_tracks_is_one_game() {
-        let folder = folder_with(&["Ridge/Ridge.cue", "Ridge/Ridge (Track 1).bin", "Ridge/Ridge (Track 2).bin", "bios.bin"]);
+        let folder = folder_with(&[
+            "Ridge/Ridge.cue",
+            "Ridge/Ridge (Track 1).bin",
+            "Ridge/Ridge (Track 2).bin",
+            "bios.bin",
+        ]);
         let report = scan(&folder);
         assert_eq!(titles(&report), ["bios.bin", "Ridge.cue"]);
         assert_eq!(report.games[0].confidence, Confidence::Medium);
@@ -211,9 +252,17 @@ mod tests {
     fn reads_the_name_of_unpacked_ps3_games() {
         let folder = folder_with(&["BLES00932/PS3_GAME/USRDIR/movie.pkg", "NPEB01234/USRDIR/data.bin"]);
         let table = |category, title| sfo::tests::build(&[("CATEGORY", category), ("TITLE", title)]);
-        add(folder.path(), "BLES00932/PS3_GAME/PARAM.SFO", &table("DG", "Demon's Souls"));
+        add(
+            folder.path(),
+            "BLES00932/PS3_GAME/PARAM.SFO",
+            &table("DG", "Demon's Souls"),
+        );
         add(folder.path(), "NPEB01234/PARAM.SFO", &table("HG", "Journey"));
-        add(folder.path(), "BLES00932_UPDATE/PARAM.SFO", &table("GD", "Demon's Souls"));
+        add(
+            folder.path(),
+            "BLES00932_UPDATE/PARAM.SFO",
+            &table("GD", "Demon's Souls"),
+        );
         let report = scan_folder(folder.path(), "emulator_ps3");
         assert_eq!(titles(&report), ["Demon's Souls", "Journey"]);
         assert!(!report.games[0].is_file_name);
@@ -223,7 +272,11 @@ mod tests {
     fn reads_the_name_of_psp_games_or_uses_their_folder() {
         let folder = folder_with(&["ULES00002/EBOOT.PBP"]);
         let table = sfo::tests::build(&[("TITLE", "Patapon")]);
-        add(folder.path(), "ULES00001/EBOOT.PBP", &sfo::tests::build_pbp(&table));
+        add(
+            folder.path(),
+            "ULES00001/EBOOT.PBP",
+            &sfo::tests::build_pbp(&table),
+        );
         assert_eq!(titles(&scan(&folder)), ["Patapon", "ULES00002"]);
     }
 
@@ -238,7 +291,12 @@ mod tests {
 
     #[test]
     fn skips_hidden_folders() {
-        assert_eq!(scan(&folder_with(&[".trash/A.gba", "$RECYCLE.BIN/B.gba", "C.gba"])).games.len(), 1);
+        assert_eq!(
+            scan(&folder_with(&[".trash/A.gba", "$RECYCLE.BIN/B.gba", "C.gba"]))
+                .games
+                .len(),
+            1
+        );
     }
 
     #[cfg(unix)]
@@ -257,6 +315,9 @@ mod tests {
     fn refuses_other_platforms_and_missing_folders() {
         let folder = folder_with(&["Game.gba"]);
         assert_eq!(scan_folder(folder.path(), "steam").state, SourceState::Unreadable);
-        assert_eq!(scan_folder(&folder.path().join("missing"), "emulator_retro").state, SourceState::NotFound);
+        assert_eq!(
+            scan_folder(&folder.path().join("missing"), "emulator_retro").state,
+            SourceState::NotFound
+        );
     }
 }

@@ -18,7 +18,10 @@ impl PickedPaths {
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default();
-        Self { file, paths: Mutex::new(paths) }
+        Self {
+            file,
+            paths: Mutex::new(paths),
+        }
     }
 
     pub fn add(&self, path: PathBuf) {
@@ -33,7 +36,10 @@ impl PickedPaths {
     }
 
     pub fn contains(&self, path: &Path) -> bool {
-        self.paths.lock().unwrap_or_else(PoisonError::into_inner).contains(path)
+        self.paths
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .contains(path)
     }
 
     fn save(&self, paths: &BTreeSet<PathBuf>) -> std::io::Result<()> {

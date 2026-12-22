@@ -33,12 +33,17 @@ pub struct ScanConfig {
 
 /// Reads the chosen sources. One that fails says so and does not stop the others.
 #[tauri::command]
-pub async fn scan_pc_sources(config: ScanConfig, picked: State<'_, PickedPaths>) -> Result<ScanReport, String> {
+pub async fn scan_pc_sources(
+    config: ScanConfig,
+    picked: State<'_, PickedPaths>,
+) -> Result<ScanReport, String> {
     let is_picked = |path: &PathBuf| picked.contains(path);
     let hydra_folder = config.hydra_folder.filter(is_picked);
     let playnite_export = config.playnite_export.filter(is_picked);
-    let (rom_folders, unknown): (Vec<_>, Vec<_>) =
-        config.rom_folders.into_iter().partition(|folder| is_picked(&folder.path));
+    let (rom_folders, unknown): (Vec<_>, Vec<_>) = config
+        .rom_folders
+        .into_iter()
+        .partition(|folder| is_picked(&folder.path));
 
     let scan = move || {
         let mut sources = Vec::new();
@@ -54,9 +59,15 @@ pub async fn scan_pc_sources(config: ScanConfig, picked: State<'_, PickedPaths>)
         if config.playnite {
             sources.push(playnite::scan_installed(playnite_export.as_deref()));
         }
-        sources.extend(rom_folders.iter().map(|folder| roms::scan_folder(&folder.path, &folder.platform_id)));
         sources.extend(
-            unknown.iter().map(|_| SourceReport::without_games(Source::EmulatorRom, SourceState::NotFound)),
+            rom_folders
+                .iter()
+                .map(|folder| roms::scan_folder(&folder.path, &folder.platform_id)),
+        );
+        sources.extend(
+            unknown
+                .iter()
+                .map(|_| SourceReport::without_games(Source::EmulatorRom, SourceState::NotFound)),
         );
         ScanReport { sources }
     };
@@ -71,25 +82,53 @@ type Pick = fn(FileDialogBuilder<tauri::Wry>) -> Option<FilePath>;
 /// The dialog belongs to the system: the page only learns what the person accepts in it.
 async fn pick(app: AppHandle, picked: &PickedPaths, title: &str, choose: Pick) -> Option<PathBuf> {
     let dialog = app.dialog().file().set_title(title);
-    let answer = async_runtime::spawn_blocking(move || choose(dialog)).await.ok().flatten()?;
+    let answer = async_runtime::spawn_blocking(move || choose(dialog))
+        .await
+        .ok()
+        .flatten()?;
     let path = answer.into_path().ok()?;
     picked.add(path.clone());
     Some(path)
 }
 
 #[tauri::command]
-pub async fn pick_rom_folder(app: AppHandle, picked: State<'_, PickedPaths>) -> Result<Option<PathBuf>, String> {
-    Ok(pick(app, &picked, "Elige una carpeta de juegos", FileDialogBuilder::blocking_pick_folder).await)
+pub async fn pick_rom_folder(
+    app: AppHandle,
+    picked: State<'_, PickedPaths>,
+) -> Result<Option<PathBuf>, String> {
+    Ok(pick(
+        app,
+        &picked,
+        "Elige una carpeta de juegos",
+        FileDialogBuilder::blocking_pick_folder,
+    )
+    .await)
 }
 
 #[tauri::command]
-pub async fn pick_hydra_folder(app: AppHandle, picked: State<'_, PickedPaths>) -> Result<Option<PathBuf>, String> {
-    Ok(pick(app, &picked, "Elige la carpeta de datos de Hydra", FileDialogBuilder::blocking_pick_folder).await)
+pub async fn pick_hydra_folder(
+    app: AppHandle,
+    picked: State<'_, PickedPaths>,
+) -> Result<Option<PathBuf>, String> {
+    Ok(pick(
+        app,
+        &picked,
+        "Elige la carpeta de datos de Hydra",
+        FileDialogBuilder::blocking_pick_folder,
+    )
+    .await)
 }
 
 #[tauri::command]
-pub async fn pick_playnite_export(app: AppHandle, picked: State<'_, PickedPaths>) -> Result<Option<PathBuf>, String> {
-    let choose: Pick = |dialog| dialog.add_filter("JSON o CSV", &["json", "csv"]).blocking_pick_file();
+pub async fn pick_playnite_export(
+    app: AppHandle,
+    picked: State<'_, PickedPaths>,
+) -> Result<Option<PathBuf>, String> {
+    let choose: Pick = |dialog| {
+        dialog
+            .add_filter("JSON o CSV", &["json", "csv"])
+            .blocking_pick_file()
+    };
     Ok(pick(app, &picked, "Elige el archivo exportado de Playnite", choose).await)
 }
 
