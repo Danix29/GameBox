@@ -415,7 +415,10 @@ mod tests {
         let changes = database.transaction().unwrap();
         for number in 0..count {
             changes
-                .execute("insert into game values (?1, 'Game', 'steam')", [number.to_string()])
+                .execute(
+                    "insert into game values (?1, 'Game', 'steam')",
+                    [number.to_string()],
+                )
                 .unwrap();
         }
         changes.commit().unwrap();

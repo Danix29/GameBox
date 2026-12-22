@@ -329,15 +329,9 @@ mod tests {
             folder.path().join("BLES00001/PS3_GAME"),
         )
         .unwrap();
-        assert_eq!(
-            titles(&scan_folder(folder.path(), "emulator_ps3")),
-            ["Game.iso"]
-        );
+        assert_eq!(titles(&scan_folder(folder.path(), "emulator_ps3")), ["Game.iso"]);
         // The same folder, without the link.
-        assert_eq!(
-            titles(&scan_folder(outside.path(), "emulator_ps3")),
-            ["Secret"]
-        );
+        assert_eq!(titles(&scan_folder(outside.path(), "emulator_ps3")), ["Secret"]);
     }
 
     #[test]
