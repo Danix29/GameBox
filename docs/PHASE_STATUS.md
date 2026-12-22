@@ -1,44 +1,46 @@
 # PHASE STATUS
 
-- **Fase actual:** 3 (salas Tinder en vivo, en quedada y en un solo móvil)
-- **Estado:** `READY_FOR_AUDIT` (2026-12-22). Migraciones 0001 a 0007 aplicadas en la base viva.
+- **Fase actual:** 4 (partidas sin conexión, Elo, préstamos, logros y avisos)
+- **Estado:** `READY_FOR_AUDIT` (2026-12-22). Migraciones 0001 a 0008 aplicadas en la base viva.
 - **BGG_TOKEN_STATUS:** `BGG_TOKEN_LOADED` (2026-12-22). Solicitud no comercial "GameBox" aprobada y token cargado en el Worker. Falta comprobar con una sesión real que BGG lo acepta.
-- **Rama:** `feat/phase-3-tinder-rooms`. No se mergea a `main` sin `PASS` de la auditoría.
-- **Fase 2:** cerrada. PR 3 y 4 mergeadas en `main`. La PR 5 solo renovó el README.
+- **WEB_PUSH_STATUS:** `NOT_DEPLOYED`. El código está completo y probado, pero la función no está desplegada ni tiene claves VAPID. Hasta entonces los avisos llegan dentro de la app.
+- **Rama:** `feat/phase-4-stats-loans-achievements`. No se mergea a `main` sin `PASS` de la auditoría.
+- **Fase 3:** cerrada. PR 6 mergeada (`2a308e1`). Los puntos `[M1]`, `[M2]`, `[L1]` y `[L2]` de su auditoría están corregidos en esta rama, con tests.
+- **Fase 2:** cerrada. PR 3 y 4 mergeadas. La PR 5 solo renovó el README.
 - **Fase 1:** cerrada. PR 2 mergeada el 2026-12-21 (`3fe178a`) por orden de quien dirige el proyecto; el repositorio no guarda un `PASS` escrito.
 - **Fase 0:** cerrada. PR 1 mergeada el 2026-12-21.
 
 ## Alcance permitido
 
-Lo descrito en `SCHEMA.md` como Fase 3. No hay historial de partidas, Elo, logros, préstamos, avisos push, APK, agente de PC, utilitarios ni party games.
+Lo descrito en `SCHEMA.md` como Fase 4. No hay APK, agente de PC, utilitarios ni party games.
 
-## Decisiones de las salas que conviene auditar
+## Decisiones de la Fase 4 que conviene auditar
 
-- **Bibliotecas.** Se eligen siempre a mano, en los tres modos, y no se recuerdan. El resto de la preparación sí.
-- **Enlace para invitar.** Trae el código escrito, pero no entra solo: hay que pulsar «Entrar en la sala».
-- **Mazo compartido.** Lo calcula el primer móvil que llega y lo valida el servidor. Todos ven el mismo orden.
-- **Mayorías.** Match: el porcentaje elegido de las cuentas, redondeado hacia arriba. Filtros: más de la mitad de las cuentas; con la mitad en contra se rechaza.
-- **Empate de matches.** Gana el de más puntos (sí 1, súper 2) y, si siguen empatados, el mejor situado en el mazo.
-- **Desempate.** Las tres salidas las ve toda la sala; decide quien la creó.
-- **Relajar filtros.** Afloja por orden (reglas, preparación, ánimo, tiempo de 30 en 30 min y copias), para en cuanto entra un juego y devuelve lo que no hacía falta. El ánimo solo puntúa, así que siempre vuelve. Nunca toca el filtro parental.
-- **«Match» o «Hoy toca».** Lo primero solo si los votos llegan a la mayoría; lo segundo si lo elige el desempate.
-- **Descripción de las propuestas.** La escribe cada móvil a partir del cambio real, no quien propone.
-- **Sin conexión.** En una sala, los votos esperan en memoria y se envían al volver la red; si se cierra la app antes, se pierden. Un solo móvil no usa la red y guarda la partida en Dexie.
-- **Sin canal en vivo.** La sala se relee cada 10 s hasta recuperarlo.
+- **Excepción de la clave de servicio.** `push-dispatch` usa `SUPABASE_SERVICE_ROLE_KEY`, que Supabase inyecta en su entorno. No se escribe en el repo, en `.env*` ni en GitHub Secrets. Solo llama a dos RPC. Motivo: leer las claves de los dispositivos de otras personas no puede estar al alcance de ninguna sesión. Está recogida en `CONTRACT.md`.
+- **Quién puede llamar a `push-dispatch`.** Una sesión válida o un secreto de servidor de 32 caracteres o más. Una sesión solo pide que se envíe lo pendiente: no elige destinatarios ni texto, y la respuesta no da cifras.
+- **Idempotencia.** `client_id` nace en el dispositivo y es único por autor. Si se pierde la respuesta, la repetición devuelve la misma partida sin duplicar Elo, logros ni avisos.
+- **El Elo lo decide el servidor.** El cliente muestra el que recibe; una partida en cola aparece sin Elo.
+- **Elo entre varios.** Por parejas, K = 32, repartido entre los rivales. Los invitados sin perfil no puntúan ni restan.
+- **Privacidad de las partidas.** `private` es solo de quien la apuntó, aunque jugaran más personas. No deja rastro en Elo, medias ni avisos.
+- **Quién puede aparecer.** Solo amistades y gente de grupos comunes. El resto entra como invitado con nombre.
+- **Medias del grupo.** Sustituyen a los datos del catálogo a partir de 2 partidas y solo al elegir el grupo en el recomendador.
+- **Vista familiar o competitiva.** Se abre según la densidad `simple` o `advanced` del perfil y se puede cambiar.
+- **Logros.** 29 integrados y propios con reglas de datos cerradas, sin código. Editar o borrar partidas no los quita.
+- **Préstamos.** Aprobar no mueve nada; entregar cambia la copia a `lent_out` y devolver restaura el estado anterior. El recomendador deja de proponerla mientras está fuera.
+- **Avisos.** El canal en vivo solo dice que hay algo nuevo; el contenido se lee con RLS. El push va cifrado de extremo a extremo (RFC 8291).
 
 ## Rendimiento del motor
 
 Media de 100 llamadas a `recommendGames` tras 100 de calentamiento, con 2.000 juegos (200 son expansiones), 6.000 copias y 6 personas. Portátil i7-14700HX.
 
-| Caso | Media | Límite del test |
-|---|---|---|
-| Biblioteca mixta (1.800 candidatos, 1.100 resultados) | **1,87-2,05 ms** | 5 ms |
-| Todo en línea, una copia por persona y sin filtros (1.800 resultados) | 3,43-3,88 ms | 10 ms |
-| Unir bibliotecas (`buildRecommenderCandidates`) | 0,77-0,88 ms | sin límite |
+| Caso | Sin carga | Con toda la batería en paralelo | Límite del test |
+|---|---|---|---|
+| Biblioteca mixta (1.800 candidatos, 1.100 resultados) | **2,38 ms** | 2,80 ms | 5 ms |
+| Todo en línea, una copia por persona y sin filtros (1.800 resultados) | 4,21 ms | 4,62 ms | 10 ms |
+| Unir bibliotecas (`buildRecommenderCandidates`) | 0,72-0,79 ms | 0,74-0,80 ms | sin límite |
 
-- **Cambio respecto a la Fase 2.** La fecha de la última partida se convierte una sola vez al unir bibliotecas (`lastPlayedMs`), no en cada cálculo.
-- **Depende de la máquina.** El mismo código dio entre 4,56 y 5,32 ms en ese portátil mientras el procesador iba a menos velocidad. El test lo reintenta hasta 2 veces.
-- **Medición aparte.** `vitest.speed.config.ts` no mide cobertura y carga los módulos sin la envoltura de Vitest, que multiplicaban el tiempo.
+- **Respecto a la Fase 3** (1,87-2,05 ms) la medición sube unas décimas. La máquina varía: en la Fase 3 el mismo código dio también 4,56-5,32 ms con el procesador a menos velocidad.
+- **Medición aparte.** `vitest.speed.config.ts` no mide cobertura y reintenta hasta 2 veces.
 
 ## Reglas del motor
 
@@ -61,40 +63,49 @@ Los positivos suman 100 y el resultado se limita a 0-100. Decisiones que convien
 - **Privacidad en pantalla.** Mis juegos «Solo yo» solo entran si juego a solas.
 - **Menores.** El filtro parental se activa si juega alguien de menos de 16 años y se puede quitar, con aviso. Añadir otro menor lo reactiva.
 
-Las reglas de partidas están probadas, pero en la app todos los juegos figuran «Sin partidas apuntadas» hasta que exista el historial (Fase 4).
+Desde la Fase 4 estas reglas usan el historial real: el recomendador lo lee del dispositivo, también sin conexión, y las salas Tinder lo reciben con lo que cada persona puede ver.
 
 ## Supabase
 
 | Elemento | Estado |
 |---|---|
-| Migraciones 0001 a 0007 en Postgres embebido (PGlite) | `RLS_VERIFY_OK` en los cinco ficheros de verificación |
-| Migraciones en la BD viva | 0001 a 0007 (`phase3_tinder_rooms`, 2026-12-22) |
-| Test RLS en la BD viva | `RLS_VERIFY_OK` en `0005` y `0001` tras la 0007, con `rollback` y 0 filas después. `0002` a `0004` no se han repetido en vivo; pasan en PGlite con la 0007 aplicada |
-| Paridad con el repo | Mismo hash en 88 funciones (código y permisos), 22 políticas (2 en `realtime.messages`), 141 columnas con sus permisos, 121 restricciones, 51 índices y 15 triggers |
-| Realtime en vivo | Un cliente sin sesión recibe `Unauthorized` al entrar al canal privado de una sala |
+| Migraciones 0001 a 0008 en Postgres embebido (PGlite) | `RLS_VERIFY_OK` en los seis ficheros de verificación |
+| Migraciones en la BD viva | 0001 a 0008 (`phase4_history_elo_loans_achievements`, versión `20261222150158`) |
+| Test RLS en la BD viva | `0006` con `RLS_VERIFY_OK` tras la 0008, con `rollback` y 0 filas después. Los tres casos que añadió la prueba por mutación se ejecutaron en vivo aparte, con el mismo resultado. `0001` a `0005` no se han repetido en vivo tras la 0008; pasan en PGlite |
+| Paridad con el repo | Mismo hash en 127 funciones (código y permisos), 31 políticas (3 en `realtime.messages`), 225 columnas con sus permisos, 178 restricciones, 80 índices, 26 triggers y los 29 logros integrados |
+| Realtime en vivo | Un cliente sin sesión recibe `Unauthorized` al entrar a un canal privado |
 
-**Particiones de Realtime.** `realtime.messages` está partida por días y Supabase crea las particiones cuando se conecta un cliente. Tras días sin uso, el primer intento da `MissingPartition` y los avisos no se guardan (`realtime.send` solo avisa, no falla). La app se recupera sola: el cliente reintenta a los pocos segundos y mientras tanto relee la sala. La primera pasada de `0005` en vivo falló por esto, porque nunca se había conectado nadie; ahora el test lo comprueba al empezar.
+**Particiones de Realtime.** Supabase crea cada día las particiones de `realtime.messages` cuando se conecta un cliente. Tras días sin uso, el primer aviso en vivo se pierde, sin que falle la operación. La bandeja no depende de él: se lee al abrir la app.
 
-### Advisors en vivo (2026-12-22, tras la 0007)
+### Advisors en vivo (2026-12-22, tras la 0008)
 
 | `name` | `level` | Entidades |
 |---|---|---|
-| `rls_enabled_no_policy` | INFO | `private.ghost_claim_codes` |
-| `authenticated_security_definer_function_executable` | WARN | 47 funciones: las 30 de las Fases 0 a 2 y las 17 de la 0007 |
-| `auth_leaked_password_protection` | WARN | Auth |
-| `unused_index` | INFO (rendimiento) | 14 índices: los 4 de la 0004 y 10 de la 0007 |
+| `rls_enabled_no_policy` | INFO | 1: `private.ghost_claim_codes` |
+| `authenticated_security_definer_function_executable` | WARN | 63: las 47 de las Fases 0 a 3 y las 16 RPC nuevas |
+| `auth_leaked_password_protection` | WARN | 1: Auth |
+| `unused_index` | INFO (rendimiento) | 20 al aplicar la 0008; 4 después de los tests RLS (`games_normalized_title_idx`, `games_cover_idx`, `game_crossplay_platform_idx`, `user_library_items_platform_idx`) |
 
-- **WARN de funciones, aceptados:** son las RPC de `SCHEMA.md`. Cada una fija `search_path` y comprueba la identidad.
-- **WARN de contraseñas, nuevo:** no viene de la migración. Es un ajuste de Auth que compara las contraseñas con filtraciones conocidas y Supabase solo lo ofrece en planes de pago.
+- **WARN de funciones, aceptados:** son las RPC de `SCHEMA.md`. Cada una fija `search_path` y comprueba la identidad. `claim_push_notifications` y `settle_push_notifications` no salen porque ninguna sesión puede ejecutarlas.
+- **WARN de contraseñas:** ajuste de Auth que Supabase solo ofrece en planes de pago.
 - **INFO de seguridad, aceptado:** ningún rol de la API accede a esa tabla.
 - **INFO de rendimiento, esperados:** las tablas están vacías.
 
 ## Pruebas por mutación
 
-- `0005_phase3_rls_verify.sql`: de 34 mutaciones válidas de la 0007 detecta 32. Las otras dos no se pueden alcanzar: una carta vetada nunca vuelve al mazo, y salir del grupo ya borra a la persona de la sala.
-- Lógica de las salas en `core`: 33 mutaciones, 32 detectadas. La restante es equivalente.
-- `0004_phase2_rls_verify.sql`: detecta las 17 mutaciones válidas de la 0006.
-- Motor: 25 mutaciones. Detectó 24 a la primera; la otra (el desempate por número de partidas) mostró un test flojo, ya corregido.
+- `0006_phase4_rls_verify.sql`: de 53 mutaciones de la 0008 detectó 49 a la primera. Tres mostraron huecos del test, ya cubiertos: amistad pendiente, partida `friends` apuntada en un grupo y recordatorio repetido días después. La cuarta es equivalente: `rebuild_ratings` ya descarta las partidas privadas.
+- Las de las Fases 2 y 3 están en el historial de este documento.
+
+## Web Push: qué falta para activarlo
+
+| Valor | Dónde va | Estado |
+|---|---|---|
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (opcional) | Secretos de Edge Functions en Supabase | Pendientes |
+| `PUSH_DISPATCH_SECRET` (32 caracteres o más) | Igual. Solo si se programa un envío periódico | Pendiente |
+| `VITE_VAPID_PUBLIC_KEY` | `.env.local` y el build. Es pública | Pendiente |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Los inyecta Supabase | No hay que hacer nada |
+
+Sin las claves, la función responde `VAPID_NOT_CONFIGURED` y el panel de Perfil lo explica. Sin envío periódico, los avisos salen cuando alguien usa la app, incluidos los recordatorios de devolución.
 
 ## Secretos del Worker
 
@@ -118,45 +129,56 @@ Al publicar la web hay que añadir su dominio a `ALLOWED_ORIGINS` y definir `VIT
 |---|---|
 | `pnpm typecheck` | OK, 0 errores y 0 avisos |
 | `pnpm lint` | OK, 0 avisos |
-| `pnpm test` | OK, 581 tests: core 285 (cobertura 100 %) y 2 de velocidad, worker-proxy 105, ui-web 184, RLS 5 |
+| `pnpm test` | OK, **741 tests**: core 348 (cobertura 100 %) y 2 de velocidad, worker-proxy 105, ui-web 248, base de datos 38 (RLS 6, paridad con `core` 6, `push-dispatch` 26) |
 | `pnpm build` | OK, incluido `wrangler deploy --dry-run` |
-| `pnpm check:bundle` | OK, **27,64 KB gzip** de JS inicial (entrada 27,11 KB; límite 60 KB) |
+| `pnpm check:bundle` | OK, **28,91 KB gzip** de JS inicial (entrada 28,39 KB; límite 60 KB) |
 
-### Chunks de Tinder (gzip)
+### Chunks de la Fase 4 (bytes gzip)
 
 | Chunk | JS | CSS | Se carga |
 |---|---|---|---|
-| `TinderPage` | 1,20 KB | | Al abrir Tinder |
-| `Tinder` (inicio y RPC de las salas) | 8,42 KB | 0,44 KB | Con sesión iniciada |
-| `Setup` | 5,86 KB | | Al preparar una partida |
-| `Room` (sala en línea y canal en vivo) | 8,39 KB | 0,51 KB | Al entrar en una sala |
-| `PassAndPlay` | 2,55 KB | 0,12 KB | Al jugar en un solo móvil |
-| `SoundButton` (cartas, gestos, audio y desempate) | 6,83 KB | 1,39 KB | Con cualquiera de los dos anteriores |
+| `StatsPage` | 1.341 | | Al abrir Partidas |
+| `Stats` | 2.736 | | Con sesión iniciada |
+| `Overview` (resumen, gráficas y Elo) | 5.856 | 449 | Pestaña Resumen |
+| `History` | 4.347 | 365 | Pestaña Historial |
+| `PlayForm` | 5.748 | 288 | Al apuntar o editar una partida |
+| `Loans` | 2.441 | | Pestaña Préstamos |
+| `Achievements` | 3.415 | 241 | Pestaña Logros |
+| `AchievementBuilder` | 2.751 | 213 | Al crear un logro |
+| `Inbox` | 2.654 | 675 | Con sesión iniciada |
+| `plays-db` (cola, réplica y Dexie de partidas) | 3.193 | | Con sesión iniciada |
+| `activity` y `activity.svelte` | 1.683 y 576 | | Con sesión iniciada |
+| `form`, `play-sessions`, `summary`, `play-draft` | 1.383, 1.269, 725 y 409 | | Con lo anterior |
+| `Tabs`, `Rating`, `Medal` | 1.235, 755 y 352 | 314, 326 y 307 | Con lo anterior |
+| `push` | 1.150 | | Al abrir Perfil o cerrar sesión |
 
-Comparte con el recomendador `shelf` (4,93 KB), `GuestForm` (3,12 KB) y `Roulette` (1,78 KB). `supabase` (115,92 KB, incluye Realtime) ya se cargaba con la sesión. El recomendador queda en `RecommenderPage` 1,34 KB, `Recommender` 7,48 KB y `Tiebreak` 1,73 KB.
+`push-sw.js` ocupa 821 bytes y solo lo carga el service worker. Las gráficas son CSS y SVG propios.
 
 ## Prueba en navegador
 
-Chromium a 375×667 y 1280×800, con dos cuentas en dos navegadores, contra un backend local: las migraciones 0001 a 0007 sobre PGlite y un servidor Realtime simulado que aplica las políticas reales al entrar al canal. Todas las comprobaciones correctas:
+Chromium a 375×667 y 1280×800, con dos cuentas en dos navegadores, contra un backend local: las migraciones 0001 a 0008 sobre PGlite y un servidor Realtime simulado que aplica las políticas reales. **60 comprobaciones, todas correctas:**
 
-- **En vivo:** código y enlace, presencia, mismo mazo, gesto, teclado, propuesta aprobada que cambia el mazo, progreso y match en las dos pantallas. El progreso llegó en 61 ms y el veto en 140 ms, en local.
-- **Quedada:** plazo, votos sin conexión que se envían al volver, recarga a medias y cambio del último voto.
-- **Desempate:** las tres salidas. Relajar dice qué cede y solo saca la carta nueva; la ruleta termina la sala para todos.
-- **Canal caído:** la sala sigue por relectura (9,7 s) y se reconecta sola.
-- **Un solo móvil:** toda la partida sin red, incluidas la preparación, la recarga y las tres salidas.
-- **Acceso:** una persona ajena no recibe el canal ni la presencia, y a quien se expulsa se le avisa. Al salir no queda ningún canal abierto.
-- **Consola:** 0 errores de la app y 0 avisos de CSP. Los mensajes restantes los provoca la prueba: red cortada, canal caído y sala de la que se expulsa a alguien.
-- **Animación:** el arrastre solo cambia `transform` y `opacity`. Con `prefers-reduced-motion` las cartas no vuelan. No se ha medido en una pantalla de 120 Hz ni en un móvil real.
+- **Sin conexión:** una partida apuntada sin red sobrevive a la recarga, se envía al volver y se puede editar antes. Con la respuesta perdida se envía dos veces y se escribe una; el Elo queda en 1016/984.
+- **Historial conectado:** el recomendador baja lo recién jugado, también sin red, y la media del grupo (70 min) sustituye a la del catálogo.
+- **Dos personas:** aviso en directo, opinión propia en una partida ajena, editar recalcula el Elo y borrar lo devuelve.
+- **Préstamo completo:** pedir, aprobar, entregar (sale del recomendador), devolver (vuelve).
+- **Logros:** saltan una vez. Uno propio se crea y se gana sin repetirse.
+- **Avisos:** bandeja, marcar como leído, un canal por persona y ninguno abierto al salir.
+- **Pantalla:** vistas familiar y competitiva, sin desplazamiento lateral a 375 px, temas `dark` y `oled`.
+- **Consola:** 0 errores de la app y 0 avisos de CSP. Los de red los provoca la prueba al cortar la conexión.
 
-La prueba destapó dos fallos, ya corregidos: una carta duplicada al deshacer y votar deprisa, y lecturas que seguían tras cerrar la sala.
+Tras esa prueba solo ha cambiado la lista de llamadas que piden el envío push (`push-nudge.ts`): nombraba una RPC inexistente y el desempate de Tinder no pedía el envío. Lo cubre un test que la contrasta con las migraciones.
 
-**No probado:** la app con dos cuentas contra el Supabase real, dos votos simultáneos sobre un Postgres con varias conexiones (PGlite solo tiene una; el bloqueo de la sala se comprueba en el código), vibración en un móvil, Safari, Firefox y la instalación de la PWA.
+**No probado:** envío push real y activación en un navegador real, la Edge Function desplegada, dos cuentas contra el Supabase real, escrituras simultáneas en un Postgres con varias conexiones (PGlite solo tiene una), Safari, Firefox y la instalación de la PWA.
 
 ## Limitaciones conocidas
 
+- **Web Push en iPhone.** Solo funciona con la app añadida a la pantalla de inicio (iOS 16.4 o posterior). El panel lo explica.
+- **Las partidas no se confirman.** Quien apunta escribe el resultado de todos. El Elo vale entre gente de confianza.
+- **Medias del grupo.** Incluyen partidas `friends` apuntadas en el grupo aunque algún miembro no pueda verlas. Solo muestra la media, no la partida.
+- **Límite diario.** 300 partidas al día por persona. Las que sobren esperan en la cola.
 - **Primera vez con conexión.** Sin red, las bibliotecas de amigos salen de la última copia guardada en el dispositivo.
 - **Tramos de edad.** Límite descrito en `SCHEMA.md`: consultados durante años, delatan cuándo cambia alguien de tramo.
-- **Medias del grupo.** `game_community_overrides` sigue vacía hasta la Fase 4; el motor ya la usa a partir de 2 partidas.
 - **Safari.** Puede no saber crear WebP desde un canvas. La app lo detecta y pide otro navegador; el resto funciona.
 - **Límites del Worker.** El límite de peticiones se cuenta por ubicación de Cloudflare, y la caché y la cola de BGG, por instancia.
 - **Datos falsos en juegos compartidos.** Quien registra primero un identificador externo escribe la ficha; corregirla exige un admin.
@@ -175,16 +197,19 @@ La prueba destapó dos fallos, ya corregidos: una carta duplicada al deshacer y 
 
 ## Dependencias nuevas
 
-Ninguna en la Fase 3.
+- `@types/node` (solo desarrollo, en la raíz): tipos para los tests de base de datos y de `push-dispatch`. No llega al bundle.
+
+Web Push usa Web Crypto, sin librerías.
 
 ## Archivos
 
 | Ruta | Contenido |
 |---|---|
-| `packages/core/src/recommender*.ts` | Motor, contratos y unión de bibliotecas |
-| `packages/core/src/tinder*.ts` | Votos, mayorías, mazo, relajar filtros y partida en un solo móvil |
-| `packages/core/bench` | Prueba de velocidad |
-| `packages/ui-web/src/modules/recommender` | Interfaz del recomendador |
-| `packages/ui-web/src/modules/tinder` | Salas, votación, desempate y un solo móvil |
-| `packages/ui-web/src/lib` | Lo que comparten los módulos: portadas, filtros, ruleta, réplica local, personas y bibliotecas ajenas |
-| `supabase/migrations`, `supabase/tests` | Migraciones 0001 a 0007 y verificación RLS |
+| `packages/core/src/{play-sessions,elo,profile-stats,achievements,loans,activity}.ts` | Dominio de la Fase 4 |
+| `packages/core/src/recommender*.ts`, `tinder*.ts` | Motor y salas |
+| `packages/ui-web/src/modules/stats` | Sección Partidas: resumen, historial, formulario, préstamos y logros |
+| `packages/ui-web/src/modules/{catalog,account,tinder}` | Pedir prestado, panel de avisos y «Apuntar partida» |
+| `packages/ui-web/src/lib` | Lo que comparten los módulos: réplica local, cola de partidas, avisos y push |
+| `packages/ui-web/public/push-sw.js` | Muestra los avisos push |
+| `supabase/functions/push-dispatch` | Envío de Web Push |
+| `supabase/migrations`, `supabase/tests` | Migraciones 0001 a 0008, verificación RLS, paridad y tests de la función |
