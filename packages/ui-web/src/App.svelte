@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from './lib/components/Icon.svelte';
+  import { fitLabels } from './lib/fit-labels.ts';
   import { ACCOUNT, matchRoute, SECTIONS } from './lib/routes.ts';
   import { session } from './lib/session.svelte.ts';
 
@@ -45,17 +46,18 @@
     </div>
   </header>
 
-  <nav aria-label="Secciones" class="shelf">
+  <nav aria-label="Secciones" class="shelf" {@attach fitLabels}>
     {#each SECTIONS as section (section.path)}
       <a
         href="#{section.path}"
         class="box"
+        data-fit-box
         style:background={section.color}
         style:color={section.ink}
         aria-current={route === section ? 'page' : undefined}
       >
         <Icon name={section.icon} />
-        <span class="md:hidden">{section.shortLabel ?? section.label}</span>
+        <span class="md:hidden" data-fit-name>{section.shortLabel ?? section.label}</span>
         <span class="hidden md:inline">{section.label}</span>
       </a>
     {/each}
@@ -149,15 +151,15 @@
     padding: 0.5rem 0 0.375rem;
     border-radius: 0.75rem;
     font-family: var(--font-display);
-    font-size: 0.6875rem;
+    font-size: calc(0.6875rem * var(--fit, 1));
     font-weight: 600;
     transition: transform 180ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
   }
 
   .box[aria-current] {
     transform: translateY(-0.75rem);
+    /* Outside, where it does not take room from the name. */
     outline: 3px solid var(--ink);
-    outline-offset: -3px;
   }
 
   /* Desktop: a pile of boxes seen from the side; the open one is pulled out. */

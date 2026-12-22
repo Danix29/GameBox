@@ -3,7 +3,7 @@
 - **Estado:** Fases 0 a 6 `COMPLETED` (2026-12-22). Migraciones 0001 a 0010 aplicadas en la base viva.
 - **Versión:** `1.0.0` (`versionCode` 10000).
 - **RELEASE_STATUS:** `NOT_PUBLISHED`. Faltan los secretos de firma de Android y la etiqueta `v1.0.0`: ver `NATIVE_RELEASES.md`.
-- **PWA_STATUS:** `NOT_DEPLOYED`. El workflow está listo; faltan los pasos de «Publicar la PWA».
+- **PWA_STATUS:** `DEPLOYED` en https://danix29.github.io/GameBox/ (2026-12-22). Falta que se pueda registrar gente de fuera: pasos 4 y 5 de «Publicar la PWA».
 - **BGG_TOKEN_STATUS:** `BGG_TOKEN_LOADED` (2026-12-22). Falta comprobar con una sesión real que BGG lo acepta.
 - **WEB_PUSH_STATUS:** `NOT_DEPLOYED`. Hasta entonces los avisos llegan dentro de la app.
 
@@ -19,22 +19,25 @@
 
 ## Preparación de la 1.0.0
 
-Rama `chore/release-1.0.0`. No añade funciones ni toca la base.
+PR 10 (`0ed7d16`) y rama `fix/large-text-navigation`. No añade funciones ni toca la base.
 
 - **L2 de la auditoría de la Fase 6:** si falta la lista de plugins, o está rota, Android ya no se cierra al abrir. Lo anota y arranca solo con `GuardedUpdaterPlugin`, así que todavía puede recibir la versión que lo arregle (`PluginListTest.kt`).
 - **La web funciona dentro de una carpeta.** `sw.js`, el manifiesto, los avisos y el correo de confirmación daban por hecho que estaba en la raíz del dominio.
 - **`deploy-pwa.yml`** publica en GitHub Pages con cada cambio en `main`. Solo el trabajo que publica tiene permiso para hacerlo, y no ejecuta código del repo.
 - **Orígenes:** `https://danix29.github.io` está en la lista del Worker y en el ejemplo de `push-dispatch`.
+- **Menú con letra grande.** Android agranda el texto pero no las cajas, y «Biblioteca» salía cortada en un móvil real con la letra al 115 %. Los nombres se encogen juntos lo justo para caber (`fit-labels.ts`). Comprobado de 320 a 384 px y hasta el 200 %.
 
 ### Publicar la PWA
 
-1. En GitHub, **Settings > Pages > Source: GitHub Actions**.
-2. Secreto `PROXY_URL` en GitHub con la dirección del Worker. Es el mismo que usa `release.yml`. Sin él, la web funciona sin importaciones ni traducción.
-3. Volver a desplegar `gamebox-proxy` para que acepte el origen nuevo.
-4. En Supabase, **Authentication > URL Configuration**: Site URL `https://danix29.github.io/GameBox/`.
-5. En Supabase, un SMTP propio o desactivar «Confirm email»: el de serie solo escribe a la organización, y nadie más podría crear su cuenta.
+1. **Hecho.** En GitHub, **Settings > Pages > Source: GitHub Actions**.
+2. **Hecho.** Secreto `PROXY_URL` en GitHub con la dirección del Worker. Es el mismo que usa `release.yml`. Sin él, la web funciona sin importaciones ni traducción.
+3. **Hecho.** Volver a desplegar `gamebox-proxy` para que acepte el origen nuevo.
+4. **Pendiente.** En Supabase, **Authentication > URL Configuration**: Site URL `https://danix29.github.io/GameBox/`.
+5. **Pendiente.** En Supabase, un SMTP propio o desactivar «Confirm email»: el de serie solo escribe a la organización, y nadie más podría crear su cuenta.
 
-Comprobado en Chromium con un servidor local que solo sirve `/GameBox/`: se puede instalar, abre nueve pantallas sin conexión y no da errores ni 404. Sin probar en Safari de iPhone y Mac.
+Comprobado en la web publicada con Chromium: abre siete pantallas sin conexión, no da errores y llega al Worker. Sin probar en Safari de iPhone y Mac, ni con una sesión iniciada.
+
+Probado también en un Galaxy S23 Ultra con Android 17, con un APK de pruebas: se instala, abre y llega a Supabase y al Worker.
 
 **Lo que conviene saber:**
 - **La dirección del Worker se ve en la web publicada y en las apps.** No está en el repositorio, pero el navegador la necesita. El Worker se protege con la sesión, el origen y los límites de uso, no por ser secreta.
@@ -157,9 +160,9 @@ Cada proveedor sin clave responde `503 PROVIDER_NOT_CONFIGURED` y la app lo expl
 | `DEEPL_API_KEY` | Pendiente |
 | `BGG_BEARER_TOKEN` | Cargado (2026-12-22), sin probar contra BGG |
 
-**Redesplegado el 2026-12-22** (versión `2214e812-6cbd-4a6b-bac3-2e7afded5591`), sin leer ni tocar sus secretos. Comprobado en vivo: acepta `https://localhost`, `https://tauri.localhost` y `http://localhost:3000`; `http://tauri.localhost` y dos dominios ajenos reciben `403`; `/api/*` sin sesión, `401`.
+**Redesplegado el 2026-12-22** (versión `294ee8f2-8451-43fb-b20d-ab49dbb7acd7`), sin leer ni tocar sus secretos. Comprobado en vivo: acepta `https://danix29.github.io`, `https://localhost`, `https://tauri.localhost` y `http://localhost:3000`; tres orígenes ajenos reciben `403`; `/api/*` sin sesión, `401`.
 
-El origen de la PWA ya está en `wrangler.toml`; surtirá efecto al volver a desplegar. En local, `VITE_PROXY_URL` está en `.env.local`.
+En local, `VITE_PROXY_URL` está en `.env.local`.
 
 ## Comandos verificados (2026-12-22, Windows 11)
 
@@ -167,11 +170,11 @@ El origen de la PWA ya está en `wrangler.toml`; surtirá efecto al volver a des
 |---|---|
 | `pnpm typecheck` | OK, 0 errores y 0 avisos |
 | `pnpm lint` | OK, 0 avisos |
-| `pnpm test` | OK, **1.175 tests**: core 653 (cobertura 100 %) y 2 de velocidad, worker-proxy 105, ui-web 335, base de datos, paridad y `push-dispatch` 80 |
+| `pnpm test` | OK, **1.179 tests**: core 653 (cobertura 100 %) y 2 de velocidad, worker-proxy 105, ui-web 339, base de datos, paridad y `push-dispatch` 80 |
 | `pnpm build` | OK, incluido `wrangler deploy --dry-run` |
-| `pnpm check:bundle` | OK, **29,87 KB gzip** de JS inicial (entrada 29,46 KB; límite 60 KB). Compilada para `/GameBox/`, 29,88 KB |
+| `pnpm check:bundle` | OK, **30,07 KB gzip** de JS inicial (entrada 29,67 KB; límite 60 KB) |
 
-Con los 28 de Kotlin y los 54 de Rust, **1.257 tests**.
+Con los 28 de Kotlin y los 54 de Rust, **1.261 tests**.
 
 ### Chunks de la Fase 6 (KB gzip)
 
