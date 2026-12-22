@@ -25,7 +25,13 @@ const files = new Set();
 for (const entry of entries) collect(entry, files);
 
 // Plain scripts and preloads written directly in the HTML count too.
-for (const [, path] of html.matchAll(/(?:src|href)="\/([^"]+\.js)"/g)) files.add(path);
+const scripts = [...html.matchAll(/(?:src|href)="([^"]+\.js)"/g)].map(([, path]) => path);
+// The folder the web is published in: "/", or "/GameBox/" in GitHub Pages.
+const entryFile = manifest[entries[0]].file;
+const base = scripts.find((path) => path.endsWith(`/${entryFile}`))?.slice(0, -entryFile.length);
+const outside = scripts.filter((path) => !base || !path.startsWith(base));
+if (outside.length > 0) throw new Error(`Scripts outside the folder of the web: ${outside.join(', ')}`);
+for (const path of scripts) files.add(path.slice(base.length));
 
 // The web must neither need native code nor keep it for offline use.
 const NATIVE = 'assets/native/';

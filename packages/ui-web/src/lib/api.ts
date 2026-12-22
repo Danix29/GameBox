@@ -52,7 +52,8 @@ export async function signUp(input: {
     email: input.email,
     password: input.password,
     options: {
-      emailRedirectTo: location.origin,
+      // With the path: the web may live in a folder.
+      emailRedirectTo: location.origin + location.pathname,
       data: {
         username: checkUsername(input.username),
         display_name: checkDisplayName(input.displayName),
