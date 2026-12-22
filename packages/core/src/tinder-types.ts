@@ -6,6 +6,7 @@ import {
   subscriptionSourceSchema,
 } from './catalog.ts';
 import { TEXT_DEPENDENCIES } from './constants.ts';
+import { playSummaryRowSchema } from './play-sessions.ts';
 import {
   ageTierSchema,
   communityOverrideSchema,
@@ -130,6 +131,8 @@ export const tinderPoolSchema = z.object({
   games: z.array(gameSchema),
   crossplay: z.array(crossplayEntrySchema),
   overrides: z.array(communityOverrideSchema),
+  /** Only from matches I could already see. */
+  plays: z.array(playSummaryRowSchema).default([]),
 });
 
 /** Result of get_tinder_room_progress(). What was voted stays null until the voting ends. */

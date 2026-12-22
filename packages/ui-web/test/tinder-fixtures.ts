@@ -83,4 +83,5 @@ export const makePool = (games = GAMES): TinderPool => ({
   games,
   crossplay: [],
   overrides: [],
+  plays: [],
 });

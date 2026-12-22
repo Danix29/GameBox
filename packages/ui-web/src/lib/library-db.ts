@@ -22,7 +22,7 @@ export interface LibraryRemote {
 
 export interface SyncReport {
   /** Changes the server refused for good. They were undone on this device. */
-  rejected: { type: 'game' | 'item' | 'cover'; reason: string }[];
+  rejected: { type: 'game' | 'item' | 'cover' | 'play'; reason: string }[];
 }
 
 const itemKey = (id: string) => `item:${id}`;
@@ -40,7 +40,7 @@ export async function ensureOwner(db: GameBoxDatabase, profileId: string): Promi
   });
 }
 
-const isOwner = async (db: GameBoxDatabase, profileId: string) =>
+export const isOwner = async (db: GameBoxDatabase, profileId: string) =>
   (await db.meta.get('owner'))?.value === profileId;
 
 // Local writes ---------------------------------------------------------------

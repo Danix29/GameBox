@@ -11,6 +11,7 @@
   import { downloadJson } from '../../lib/download.ts';
   import { session } from '../../lib/session.svelte.ts';
   import PreferencesPanel from './PreferencesPanel.svelte';
+  import PushPanel from './PushPanel.svelte';
 
   const PRIVACY: readonly { value: Visibility; label: string }[] = [
     { value: 'friends', label: 'Mis amigos' },
@@ -121,6 +122,7 @@
 
     <div class="grid gap-6">
       <PreferencesPanel />
+      <PushPanel />
 
       <section class="panel grid justify-items-start gap-4" aria-labelledby="account-title">
         <h2 id="account-title">Tu cuenta</h2>
@@ -148,7 +150,7 @@
   {#if pendingChanges > 0}
     <ConfirmDialog
       title="Hay cambios sin guardar en tu cuenta"
-      body={`No hemos podido enviar ${pendingChanges === 1 ? '1 cambio' : `${pendingChanges} cambios`} de tu biblioteca. Si cierras sesión ahora se perderán. Conéctate y vuelve a intentarlo para conservarlos.`}
+      body={`No hemos podido enviar ${pendingChanges === 1 ? '1 cambio' : `${pendingChanges} cambios`} de tus juegos o partidas. Si cierras sesión ahora se perderán. Conéctate y vuelve a intentarlo para conservarlos.`}
       confirmLabel="Cerrar sesión y perderlos"
       onconfirm={() => session.signOut()}
       onclose={() => (pendingChanges = 0)}

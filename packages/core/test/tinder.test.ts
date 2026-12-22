@@ -331,6 +331,13 @@ describe('computeRelaxedFilters', () => {
       'Hasta 210 min de partida',
     ],
     [
+      'the time, up to the longest that a filter accepts',
+      { maxDurationMin: 9_990 },
+      makeCandidate({ duration_min: 9_995 }),
+      { maxDurationMin: 10_000 },
+      'Hasta 10000 min de partida',
+    ],
+    [
       'the copies',
       { onlyCompleteCopies: true },
       makeCandidate({ multiplayer_mode: 'online_each_copy' }),
@@ -390,6 +397,7 @@ describe('computeRelaxedFilters', () => {
     expect(relax([makeCandidate()], {})).toBeNull();
     expect(relax([], { requireKnowsRules: true })).toBeNull();
     expect(relax([makeCandidate({ duration_min: 600 })], { maxDurationMin: 60 })).toBeNull();
+    expect(relax([makeCandidate({ setup_min: 1 })], { maxDurationMin: 10_000 })).toBeNull();
     // What we already had, or vetoed, is not new.
     expect(relax([makeCandidate({}, known)], { requireKnowsRules: true })).toBeNull();
     expect(relax([makeCandidate()], { requireKnowsRules: true }, new Set([uuid(1)]))).toBeNull();

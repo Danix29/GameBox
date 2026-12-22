@@ -17,7 +17,7 @@ Organizador multiplataforma, **0 EUR** y **local-first**, de juegos de mesa, vid
 - **Monorepo `pnpm`** con TypeScript estricto (`strict`, `noUncheckedIndexedAccess: true`).
 - **`packages/core`**: dominio puro. TS + Zod + Vitest. Cero DOM, Svelte o Supabase.
 - **`packages/ui-web`**: Svelte 5 **solo Runes** (`$state`, `$derived`, `$effect`, `$props`), Vite, Tailwind CSS v4, Dexie.js, `vite-plugin-pwa`.
-- **`supabase/`**: Postgres + Auth + RLS + Realtime Broadcast/Presence.
+- **`supabase/`**: Postgres + Auth + RLS + Realtime Broadcast/Presence, y la Edge Function `push-dispatch` para Web Push.
 - **`services/worker-proxy`**: Cloudflare Workers TS. CORS y secretos de terceros desde la Fase 1.
 
 Prohibido: stores de Svelte 4, `export let`, `$:`, `on:evento`, `any`, `{@html}` y dependencias redundantes.
@@ -31,21 +31,25 @@ flowchart LR
   UI -->|Fase 1+| W[services/worker-proxy]
   W -->|Bearer secreto| BGG[BGG XML API2]
   W -->|claves secretas| EXT[Steam, IGDB y DeepL]
+  UI -->|Fase 4, JWT| P[supabase/functions/push-dispatch]
+  P -->|clave de servicio de su entorno| DB
+  P -->|VAPID, cuerpo cifrado| PUSH[Servicios push de los navegadores]
 ```
 
 - `core` no importa de ningún otro paquete.
 - Módulos de dominio en `packages/ui-web/src/modules/`: `catalog`, `recommender`, `tinder`, `stats`, `utilities` y `party`, más los transversales `account` y `social`. **Ningún módulo importa de otro**; lo compartido vive en `src/lib`. ESLint lo hace cumplir.
-- `stats` y `party` se crean cuando llegue su fase.
+- `party` se crea cuando llegue su fase.
 
 ## Seguridad (repositorio público)
 
 1. Cero secretos en el repo, su historial o el bundle cliente. La `anon key` es pública por diseño, pero solo vive en `.env.local` y GitHub Secrets.
-2. `SUPABASE_SERVICE_ROLE_KEY` no se usa en ningún sitio.
-3. RLS obligatorio en toda tabla. Los privilegios se conceden por columna y operación; nada se hereda por defecto.
-4. Privacidad granular `friends | group | private`. **`private` invalida cualquier acceso** de amigos y grupos.
-5. El usuario puede exportar todos sus datos en JSON y borrar su cuenta en cascada.
-6. Todo dato externo (RPC, `localStorage`, Dexie) se valida con Zod antes de usarse.
-7. El build inyecta una CSP con `script-src 'self'`.
+2. `SUPABASE_SERVICE_ROLE_KEY` no se escribe en ningún sitio: ni en el repo, ni en `.env*`, ni en GitHub Secrets, ni en el cliente, ni en el Worker. **Única excepción de uso:** `supabase/functions/push-dispatch` la lee del entorno que Supabase inyecta en sus Edge Functions, y solo para llamar a `claim_push_notifications` y `settle_push_notifications`. Ninguna sesión de usuario puede leer las claves de los dispositivos de otra persona, y sin ellas no hay Web Push.
+3. `VAPID_PRIVATE_KEY` y `PUSH_DISPATCH_SECRET` son secretos de esa función. En el cliente solo está la clave pública VAPID.
+4. RLS obligatorio en toda tabla. Los privilegios se conceden por columna y operación; nada se hereda por defecto.
+5. Privacidad granular `friends | group | private`. **`private` invalida cualquier acceso** de amigos y grupos.
+6. El usuario puede exportar todos sus datos en JSON y borrar su cuenta en cascada.
+7. Todo dato externo (RPC, `localStorage`, Dexie) se valida con Zod antes de usarse.
+8. El build inyecta una CSP con `script-src 'self'`.
 
 ## BoardGameGeek
 
@@ -59,6 +63,7 @@ flowchart LR
 
 - JS inicial **<= 60 KB gzip**: entrada + imports estáticos + scripts bloqueantes de `index.html`. Lo comprueba `pnpm check:bundle`.
 - `supabase-js`, Zod y Dexie se cargan bajo demanda.
+- Gráficas en CSS o SVG propio, sin librerías.
 - Recomendador: < 5 ms de media para 2.000 juegos y 6 personas, O(n) más la ordenación final. Lo comprueba `pnpm --filter @gamebox/core test:speed`.
 - Animaciones a 120 Hz solo con `transform` y `opacity`, respetando `prefers-reduced-motion`.
 
@@ -78,7 +83,7 @@ flowchart LR
 | 1 | Catálogo, cross-play, bibliotecas, sincronización sin conexión e importación (BGG, Steam, IGDB, CSV) |
 | 2 | Recomendador ponderado |
 | 3 | Tinder en tiempo real |
-| 4 | Historial, Elo y logros |
+| 4 | Historial sin conexión, Elo, préstamos, logros y avisos (en la app y Web Push) |
 | 5 | Android y PC Agent |
 | 6 | Utilitarios y party games |
 

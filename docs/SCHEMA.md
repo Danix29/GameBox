@@ -8,6 +8,8 @@ Fase 2: implementada en `0006_phase2_recommender_helpers.sql` y verificada por `
 
 Fase 3: implementada en `0007_phase3_tinder_rooms.sql` y verificada por `0005_phase3_rls_verify.sql`.
 
+Fase 4: implementada en `0008_phase4_history_elo_loans_achievements.sql` y verificada por `0006_phase4_rls_verify.sql`.
+
 ## Tablas
 
 ### `public.profiles`
@@ -169,7 +171,7 @@ PK `(game_id, platform_id)`, `platform_group_id` (1-50). Dos plataformas juegan 
 
 ### `public.game_community_overrides`
 
-PK `(group_id, game_id)`, `avg_duration_min`, `avg_weight`, `sample_count`, `updated_at`. Solo lectura para miembros; la rellenará el historial de la Fase 4.
+PK `(group_id, game_id)`, `avg_duration_min`, `avg_weight`, `sample_count`, `updated_at`. Solo lectura para miembros; la rellenan las partidas de la Fase 4.
 
 ## RPC de la Fase 1
 
@@ -311,11 +313,110 @@ Solo `authenticated`. Toda escritura bloquea antes la fila de la sala (`FOR UPDA
 
 **Límites conocidos:** quien participa publica el orden del mazo, así que podría alterar el orden o dejar juegos fuera, pero no colar ninguno. En una sala de dos, el resultado revela el voto de la otra persona.
 
+# Fase 4: partidas, Elo, préstamos, logros y avisos
+
+Ninguna de estas tablas acepta escrituras directas: todo pasa por las RPC. `anon` no tiene ningún acceso.
+
+## Tablas de la Fase 4
+
+### `public.play_sessions`
+
+| Columna | Definición |
+|---|---|
+| `id` | `uuid PK DEFAULT gen_random_uuid()` |
+| `client_id` | `uuid NOT NULL`, generado en el dispositivo. Único junto a `created_by_profile_id`. **No se lee por la API** |
+| `game_id` | `uuid NOT NULL REFERENCES games ON DELETE CASCADE` |
+| `group_id` | `uuid REFERENCES groups ON DELETE SET NULL` |
+| `created_by_profile_id` | `uuid NOT NULL REFERENCES profiles ON DELETE CASCADE` |
+| `played_at` | `timestamptz`, entre 1970 y mañana; una fecha futura se recorta a ahora |
+| `duration_actual_min` | `smallint CHECK (1..1440)` |
+| `difficulty_level` | `text`, 1-60 caracteres: dificultad elegida en la partida |
+| `is_coop`, `coop_won` | `coop_won` solo puede existir si `is_coop` |
+| `notes` | `text`, hasta 2.000. **No se lee directamente**; la da `get_play_history` a quien jugó o la apuntó |
+| `visibility` | `text DEFAULT 'friends'`: `friends`, `group` (exige `group_id`), `private` |
+| `created_at`, `updated_at`, `deleted_at` | `updated_at` mueve la sincronización; el borrado es lógico |
+
+### `public.session_participants`
+
+`id`, `session_id`, `profile_id` **o** `guest_name` (`CHECK`: exactamente uno), `rank` (>= 1), `score numeric(12,2)`, `is_winner`, `faction_or_role`, `fun_rating` (1..5), `perceived_weight` (1..5), `elo_before`, `elo_after` y `rescued_backlog`. Una fila por perfil y partida, de 1 a 30 personas. `rescued_backlog` no se lee: diría qué hay en una biblioteca privada.
+
+### `public.player_ratings`
+
+PK `(profile_id, game_id)`, `elo DEFAULT 1000`, `games_played`, `wins`, `coop_played`, `coop_wins`, `current_win_streak`, `best_win_streak`, `updated_at`. **Se calcula siempre a partir de las partidas**, nunca se edita. `games_played` y `wins` cuentan solo las competitivas.
+
+### `public.borrow_requests`
+
+`id`, `library_item_id`, `lender_profile_id` **o** `lender_group_id`, `requester_profile_id`, `status` (`requested`, `approved`, `rejected`, `handed_over`, `returned`, `cancelled`), `previous_item_status`, `due_date`, `notes` (hasta 500), `created_at`, `updated_at`. Índices únicos: una petición abierta por persona y copia, y una sola entrega por copia.
+
+### `public.achievements` y `public.user_achievements`
+
+Logro: `slug UNIQUE`, `scope` (`global`, `board`, `video`, `game_specific`), `game_id`, `group_id`, `title`, `description`, `icon`, `tier` (`bronze`, `silver`, `gold`, `platinum`), `rule_json`, `is_builtin`, `created_by_profile_id` (no se lee) y `created_at`. Hay 29 integrados. Los propios van siempre ligados a un juego o a un grupo.
+
+Conseguido: PK `(profile_id, achievement_id)`, `unlocked_at` y `source_session_id`.
+
+`rule_json` son datos, nunca código. Una condición es `{"metric", "op", "value"}` con 19 métricas cerradas, `>=`, `==` o `<=` y un entero de hasta 6 cifras. `{"all": [...]}` y `{"any": [...]}` combinan de 1 a 5 reglas, con 3 niveles como máximo. Lo comprueban `achievementRuleSchema` y un `CHECK` con `private.is_achievement_rule`.
+
+### `public.notification_inbox`
+
+`id`, `recipient_profile_id`, `kind` (`friend_request`, `tinder_invite`, `tinder_match`, `borrow_request`, `borrow_update`, `borrow_due`, `achievement`, `session_logged`), `title`, `body`, `payload jsonb`, `read_at`, `pushed_at`, `created_at`. Los avisos se guardan 90 días.
+
+### `public.push_subscriptions`
+
+`id`, `profile_id`, `endpoint`, `p256dh`, `auth`, `prefs` (`tinder`, `borrows`, `friends`, `achievements`), `user_agent`, `created_at`, `updated_at`. Única por `(profile_id, endpoint)`, hasta 10 dispositivos por persona. `endpoint` solo admite los servicios de Google, Mozilla, Apple y Microsoft: el servidor envía peticiones a esa dirección. **`p256dh` y `auth` no se leen por la API**, tampoco los propios.
+
+## RPC de la Fase 4
+
+Solo `authenticated`, salvo las dos últimas.
+
+| RPC | Regla |
+|---|---|
+| `log_play_session(payload)` | Apunta una partida. Repetir el `client_id` devuelve la primera sin tocar nada (`created: false`). Solo admite a quien la apunta, amistades, gente de sus grupos e invitados con nombre. Máximo 300 al día |
+| `update_play_session(session_id, payload)`, `delete_play_session(session_id)` | Solo quien la apuntó. Recalculan Elo y medias; los logros conseguidos se conservan |
+| `rate_play_session(session_id, fun_rating, perceived_weight)` | La opinión propia de quien jugó. Prevalece sobre la que escribiera quien apuntó la partida |
+| `get_play_history(since)` | Partidas visibles cambiadas desde `since`, más `total` y `checksum` de todas: si no cuadran en el dispositivo, lo relee entero |
+| `get_play_summaries(game_ids, profile_ids, group_id)` | Partidas, nota media y última fecha por juego, solo con lo que puede ver quien pregunta |
+| `my_play_session_ids()` | Partidas visibles ahora. La usan las políticas |
+| `request_borrow(library_item_id, due_date, notes)` | Pide una copia visible y prestable. Un único error para inexistente, oculta, bloqueada o propia |
+| `transition_borrow_request(request_id, next_status, due_date)` | Quien presta aprueba, rechaza, entrega y recupera. Quien pide solo cancela antes de la entrega. En una estantería de grupo decide cualquier otro miembro |
+| `evaluate_my_achievements()` | Desbloquea lo pendiente. Repetirla no cambia nada |
+| `create_achievement(payload)`, `delete_achievement(achievement_id)` | Hasta 100 propios. Los borra quien los creó o quien tiene el grupo |
+| `get_activity()` | Elo visible, métricas, logros, préstamos y los 100 últimos avisos |
+| `mark_notifications_read(notification_ids)` | Solo los propios; sin ids, todos |
+| `save_push_subscription(...)`, `delete_push_subscription(endpoint)` | El dispositivo actual. Si cambia de cuenta, la anterior deja de recibir ahí |
+| `claim_push_notifications(batch_size)`, `settle_push_notifications(expired, retry)` | **Solo `service_role`**, desde `push-dispatch`. Devuelven y ajustan lo pendiente de enviar |
+
+### Elo
+
+Cada partida competitiva con dos perfiles o más y un resultado se puntúa por parejas, K = 32, y la suma se reparte entre el número de rivales. Mismo puesto, empate. Sin puesto, ganar es ser primero y el resto comparte el último lugar. Invitados, cooperativas y partidas `private` no puntúan.
+
+El Elo depende del orden de las partidas, así que al llegar una con retraso, editarla o borrarla se recalculan desde ese momento las de la gente afectada (`private.rebuild_ratings`). Un bloqueo por juego (`pg_advisory_xact_lock`) hace que se escriban de una en una. `calculateMultiplayerElo` en `packages/core` es la misma fórmula y un test compara ambas.
+
+### Medias del grupo
+
+`game_community_overrides` se rellena sola con triggers sobre partidas y participantes: duración media, dificultad percibida media y número de partidas. Las `private` no cuentan. El motor las usa a partir de 2 partidas, al elegir el grupo en el recomendador.
+
+## RLS de la Fase 4
+
+32. Una partida la ven quien la apuntó y quien jugó; las amistades de su autor si es `friends`, y los miembros del grupo de la partida si es `group`. Un bloqueo con quien la apuntó corta el acceso.
+33. Una partida `private` solo la ve quien la apuntó. Quien jugó no la recibe, no se le avisa y no afecta a su Elo, sus logros ni a las medias del grupo.
+34. Un juego propio que ya no se comparte pierde su nombre en el historial de los demás.
+35. El Elo de una persona lo ve quien puede ver su perfil.
+36. Un préstamo solo lo ven quien pide y quien presta, o los miembros del grupo si la copia es de su estantería. Un bloqueo cancela lo pedido o aprobado, pero no hace perder de vista lo ya entregado.
+37. Los logros conseguidos son personales. Los propios solo los ve su autor, y los de un grupo, sus miembros.
+38. Cada persona lee solo su bandeja y sus dispositivos. Nadie recibe avisos de alguien con quien tiene un bloqueo, y repetir una acción no repite el aviso ese día.
+39. El canal de Realtime `inbox:<perfil>` es privado: solo lo recibe su dueño, solo emite la base y dice que ha llegado algo, nunca qué.
+40. Solo la Edge Function `push-dispatch`, con la clave de servicio de su entorno, puede leer las claves de los dispositivos.
+
+`claim_ghost_profile` traslada partidas, Elo y logros. Si ambos jugaron la misma partida eran dos personas: el fantasma queda en ella como invitado. `admin_merge_games` conserva las partidas. `export_my_data` pasa a la versión 4 y no incluye direcciones ni claves de dispositivos.
+
+La 0008 corrige además tres puntos de la auditoría de la Fase 3: una propuesta no se puede votar en una sala caducada y caduca con ella (M1), una expansión que necesita su juego base no entra en el mazo (M2) y las cuentas más los invitados no pasan de 20 (L1).
+
+**Límites conocidos:** el nombre y la fecha de una partida los escribe quien la apunta y nadie los confirma, así que el Elo vale entre gente de confianza. Las medias del grupo incluyen partidas `friends` apuntadas en él aunque algún miembro no pueda ver la partida.
+
 ## Reserved Future Tables (no crear todavía)
 
 | Fase | Tablas previstas |
 |---|---|
-| 4 | `matches`, `match_players`, `elo_ratings`, `achievements`, `profile_achievements` |
 | 6 | `utility_presets`, `party_packs`, `party_sessions` |
 
 Cuando una tabla futura referencie `profiles`, `claim_ghost_profile` y `export_my_data` deben ampliarse en la misma migración.

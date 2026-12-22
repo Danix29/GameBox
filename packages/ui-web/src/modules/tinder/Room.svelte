@@ -108,6 +108,11 @@
           game={room.result.game}
           isMatch={room.result.isMatch}
           detail="{room.result.wanted} de {room.voters} lo querían"
+          players={view.participants.map(({ id: seat, profile_id, name }) => ({
+            id: profile_id ?? seat,
+            name,
+            isGuest: profile_id === null,
+          }))}
         />
       {:else if room.isPreparing}
         <p class="text-muted" role="status">Barajando las cartas…</p>

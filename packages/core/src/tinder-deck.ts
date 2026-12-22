@@ -1,6 +1,7 @@
 import { recommendGames } from './recommender.ts';
 import {
   DEFAULT_RECOMMENDER_FILTERS,
+  FILTER_MINUTES_MAX,
   recommenderFiltersSchema,
   type RecommenderCandidate,
   type RecommenderFilters,
@@ -69,7 +70,9 @@ interface RelaxStep {
 const LONGER: RelaxStep = {
   message: ({ maxDurationMin }) => `Hasta ${maxDurationMin} min de partida`,
   relax: ({ maxDurationMin }) =>
-    maxDurationMin === null ? null : { maxDurationMin: maxDurationMin + DURATION_STEP_MIN },
+    maxDurationMin === null || maxDurationMin >= FILTER_MINUTES_MAX
+      ? null
+      : { maxDurationMin: Math.min(FILTER_MINUTES_MAX, maxDurationMin + DURATION_STEP_MIN) },
 };
 
 /** From the one that is missed least to the one that is missed most. Never the parental filter. */
