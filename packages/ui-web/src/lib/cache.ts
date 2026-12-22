@@ -3,7 +3,7 @@ import { clearDatabase, db } from './db.ts';
 import { isNetworkError } from './errors.ts';
 
 /** Storage failures (private mode, full disk) must never break an online session. */
-async function quietly<T>(task: () => PromiseLike<T>): Promise<T | undefined> {
+export async function quietly<T>(task: () => PromiseLike<T>): Promise<T | undefined> {
   try {
     return await task();
   } catch (error) {

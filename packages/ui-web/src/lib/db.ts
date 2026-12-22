@@ -15,6 +15,9 @@ import type {
   SessionPlayer,
   UnlockedAchievement,
 } from '@gamebox/core';
+import type { HangoutChange } from '@gamebox/core/hangouts/changes';
+import type { Hangouts } from '@gamebox/core/hangouts/plans';
+import type { PartyPack } from '@gamebox/core/party/packs';
 import { Dexie, type EntityTable, type Table } from 'dexie';
 
 export interface Snapshot {
@@ -61,6 +64,24 @@ export interface MetaRow {
   value: string;
 }
 
+/** A pack of words. Without an account it waits here, and goes up after signing in. */
+export type PackRow = PartyPack & { state: 'synced' | 'to_save' | 'to_delete' };
+
+/** Hangouts that only exist here, besides those of each group. */
+export const DEVICE_SCOPE = 'device';
+export interface HangoutRow {
+  /** The id of a group, or DEVICE_SCOPE. */
+  scope: string;
+  /** As the server gave it. What is still to be sent is applied on top. */
+  value: Hangouts;
+}
+export interface QueuedHangoutChange {
+  id: number;
+  scope: string;
+  change: HangoutChange;
+  at: string;
+}
+
 export type GameBoxDatabase = Dexie & {
   snapshots: EntityTable<Snapshot, 'key'>;
   games: EntityTable<Game, 'id'>;
@@ -78,6 +99,11 @@ export type GameBoxDatabase = Dexie & {
   achievements: EntityTable<Achievement, 'id'>;
   user_achievements: EntityTable<UnlockedAchievement, 'achievement_id'>;
   notification_inbox: EntityTable<AppNotification, 'id'>;
+  /** Dice, scores, notes and games in progress. */
+  tools: EntityTable<Snapshot, 'key'>;
+  party_packs: EntityTable<PackRow, 'id'>;
+  hangouts: EntityTable<HangoutRow, 'scope'>;
+  hangout_outbox: EntityTable<QueuedHangoutChange, 'id'>;
 };
 
 export function createDatabase(name: string): GameBoxDatabase {
@@ -102,6 +128,12 @@ export function createDatabase(name: string): GameBoxDatabase {
     user_achievements: 'achievement_id',
     notification_inbox: 'id',
   });
+  database.version(4).stores({
+    tools: 'key',
+    party_packs: 'id, state',
+    hangouts: 'scope',
+    hangout_outbox: '++id, scope',
+  });
   return database;
 }
 
@@ -111,3 +143,10 @@ export const clearDatabase = (database: GameBoxDatabase): Promise<void> =>
   database.transaction('rw', database.tables, async () => {
     await Promise.all(database.tables.map((table) => table.clear()));
   });
+
+/** Everything that whoever used this device without an account may have made. */
+export const listGuestTables = (database: GameBoxDatabase): Table[] => [
+  database.tools,
+  database.party_packs,
+  database.hangouts,
+];

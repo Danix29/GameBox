@@ -3,7 +3,8 @@
   import Cover from '../../lib/components/Cover.svelte';
   import { openPlayForm, toPlayedGame, type PlayDraft } from '../../lib/play-draft.ts';
   import { WHEEL_COLORS } from '../../lib/tiebreak.ts';
-  import { effects } from './effects.svelte.ts';
+  import { effects } from '../../lib/effects.svelte.ts';
+  import { playNowHash } from '../../lib/shelf.ts';
   import { viewHash } from './view.ts';
 
   const PIECES = 18;
@@ -24,6 +25,7 @@
     onagain?: () => void;
   } = $props();
 
+  const playNow = $derived(playNowHash(game));
   // Wooden pieces that jump out of the box, spread like a fan.
   const pieces = Array.from({ length: PIECES }, (_, index) => {
     const angle = Math.PI * (1.05 + (0.9 * index) / (PIECES - 1));
@@ -65,7 +67,11 @@
       Apuntar partida
     </button>
     {#if onagain}<button type="button" class="btn btn-quiet" onclick={onagain}>Otra partida</button>{/if}
-    <a class="btn btn-quiet" href={viewHash({ name: 'home', code: '' })}>¡A jugar!</a>
+    {#if playNow}
+      <a class="btn [--face:var(--green)]" href={playNow}>Jugar ahora</a>
+    {:else}
+      <a class="btn btn-quiet" href={viewHash({ name: 'home', code: '' })}>¡A jugar!</a>
+    {/if}
   </div>
 </section>
 

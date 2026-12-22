@@ -3,7 +3,6 @@ import {
   createPassAndPlay,
   passAndPlayStateSchema,
   playPassAndPlay,
-  recommenderFiltersSchema,
   recommenderParticipantSchema,
   type CommunityOverride,
   type PassAndPlayState,
@@ -15,7 +14,7 @@ import { indexCatalog } from '../../lib/catalog-index.ts';
 import { db } from '../../lib/db.ts';
 import { readSessions } from '../../lib/plays-db.ts';
 import { loadOverrides, loadPools } from '../../lib/pools.ts';
-import { gatherCandidates } from '../../lib/shelf.ts';
+import { gatherCandidates, savedFiltersSchema } from '../../lib/shelf.ts';
 import { listDeckIds } from './deck.ts';
 import type { TinderSetup } from './setup.svelte.ts';
 
@@ -28,7 +27,7 @@ const savedGameSchema = z.object({
   participants: z.array(recommenderParticipantSchema).min(1),
   /** Those who are only a name. */
   guestIds: z.array(z.string()).default([]),
-  filters: recommenderFiltersSchema,
+  filters: savedFiltersSchema,
   state: passAndPlayStateSchema,
 });
 export type SavedGame = z.infer<typeof savedGameSchema>;
@@ -47,6 +46,7 @@ export async function gatherTable(
   /** Everyone at the table, guests too. */
   playerIds: readonly string[],
   myId: string,
+  includesBuiltin = false,
 ): Promise<LocalTable> {
   const others = libraries.profileIds.filter((id) => id !== myId);
   const [items, games, crossplay, pools, overrides, sessions] = await Promise.all([
@@ -69,6 +69,7 @@ export async function gatherTable(
       overrides: overrides.filter(({ group_id }) => libraries.groupIds.includes(group_id)),
       players: playerIds.length,
       plays: buildPlaySummariesFromSessions(sessions, { profileIds: playerIds }),
+      includesBuiltin,
     }),
     missingIds: others.filter((id) => !pools.has(id)),
   };
@@ -96,7 +97,12 @@ export async function startLocalGame(setup: TinderSetup): Promise<void> {
     groupIds: [...setup.libraries.groupIds],
   };
   const playerIds = participants.map(({ id }) => id);
-  const { candidates } = await gatherTable(libraries, playerIds, setup.myId);
+  const { candidates } = await gatherTable(
+    libraries,
+    playerIds,
+    setup.myId,
+    setup.choices.filters.includeBuiltinParty,
+  );
   const filters = { ...setup.choices.filters, parentalFilter: setup.hidesMature };
   const deckIds = listDeckIds(candidates, participants, filters);
   const state = createPassAndPlay(

@@ -1,15 +1,21 @@
 import {
   buildRecommenderCandidates,
+  DEFAULT_RECOMMENDER_FILTERS,
+  recommenderFiltersSchema,
   recommendGames,
   type CommunityOverride,
+  type Game,
   type GamePlaySummary,
   type LibraryItem,
   type RecommenderCandidate,
   type RecommenderFilters,
   type RecommenderParticipant,
 } from '@gamebox/core';
+import { builtinPartyCandidates, builtinSlugOf } from '@gamebox/core/party/games';
+import { z } from 'zod';
 import { indexCatalog, type Catalog } from './catalog-index.ts';
 import type { PersonPool } from './pools.ts';
+import { toolboxHash } from './toolbox-view.ts';
 
 export interface ShelfSources {
   mine: readonly LibraryItem[];
@@ -21,6 +27,20 @@ export interface ShelfSources {
   players: number;
   /** What the people of today have played, by game. */
   plays: ReadonlyMap<string, GamePlaySummary>;
+  /** The party games that come with the app. */
+  includesBuiltin: boolean;
+}
+
+/** Filters kept on this device by an earlier version lack the ones that came later. */
+export const savedFiltersSchema = z.preprocess(
+  (value) => (typeof value === 'object' && value !== null ? { ...DEFAULT_RECOMMENDER_FILTERS, ...value } : value),
+  recommenderFiltersSchema,
+);
+
+/** Where a game of the app is played. Null for any other game: that one is on a shelf. */
+export function playNowHash(game: Pick<Game, 'external_ids'>): string | null {
+  const slug = builtinSlugOf(game);
+  return slug && toolboxHash({ name: 'party', game: slug, roomId: null });
 }
 
 /** Games marked "only me" stay off a screen that other people are looking at. */
@@ -50,13 +70,16 @@ export function gatherCandidates(sources: ShelfSources): RecommenderCandidate[] 
     for (const [id, game] of catalog.games) if (!games.has(id)) games.set(id, game);
     for (const [id, matrix] of catalog.crossplay) if (!crossplay.has(id)) crossplay.set(id, matrix);
   }
-  return buildRecommenderCandidates({
+  const owned = buildRecommenderCandidates({
     items: items.filter((item) => item.deleted_at === null),
     games,
     crossplay,
     overrides: pickOverrides(sources.overrides),
     plays: sources.plays,
   });
+  if (!sources.includesBuiltin) return owned;
+  const known = new Set(owned.map(({ game }) => game.id));
+  return [...owned, ...builtinPartyCandidates(sources.plays).filter(({ game }) => !known.has(game.id))];
 }
 
 export const rankForToday = (

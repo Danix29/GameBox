@@ -3,7 +3,6 @@ import {
   DEFAULT_RECOMMENDER_FILTERS,
   isMinor,
   matchThresholdSchema,
-  recommenderFiltersSchema,
   vetoesPerPlayerSchema,
   type ParticipantMeta,
   type RecommenderFilters,
@@ -15,6 +14,7 @@ import { readSnapshot, writeSnapshot } from '../../lib/cache.ts';
 import type { Person } from '../../lib/people.ts';
 import { describeMe, guestSchema, toggle, type Guest } from '../../lib/players.ts';
 import { preferences } from '../../lib/preferences.svelte.ts';
+import { savedFiltersSchema } from '../../lib/shelf.ts';
 import { session } from '../../lib/session.svelte.ts';
 import { toCloseTime, type NewRoom, type RoomSettings } from './api.ts';
 import { toPatch } from './filters.ts';
@@ -30,7 +30,7 @@ export const DEADLINES = [1, 3, 7] as const;
 const STORAGE_KEY = 'tinder-setup';
 
 const choicesSchema = z.object({
-  filters: recommenderFiltersSchema,
+  filters: savedFiltersSchema,
   thresholdPct: matchThresholdSchema,
   vetoes: vetoesPerPlayerSchema,
   guests: z.array(guestSchema).max(GUESTS_MAX),

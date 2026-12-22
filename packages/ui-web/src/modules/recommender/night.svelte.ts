@@ -104,16 +104,17 @@ export class GameNight {
       overrides: this.#overrides.filter((row) => isUsed(row.group_id)),
       players: this.players,
       plays: this.#plays,
+      includesBuiltin: this.setup.filters.includeBuiltinParty,
     });
   });
 
   readonly filters = $derived.by((): RecommenderFilters => {
     const chosen = this.setup.filters;
-    const { motivations, maxDurationMin } = chosen;
+    const { motivations, maxDurationMin, includeBuiltinParty } = chosen;
     return {
       ...(this.isAdvanced
         ? chosen
-        : { ...DEFAULT_RECOMMENDER_FILTERS, motivations, maxDurationMin }),
+        : { ...DEFAULT_RECOMMENDER_FILTERS, motivations, maxDurationMin, includeBuiltinParty }),
       parentalFilter: this.hidesMature,
       playerCount: this.players,
     };

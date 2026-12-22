@@ -2,7 +2,7 @@
   import LocalTable from './LocalTable.svelte';
   import { gatherTable, readSavedGame } from './local-game.ts';
   import { LocalGame } from './pass-and-play.svelte.ts';
-  import SoundButton from './SoundButton.svelte';
+  import SoundButton from '../../lib/components/SoundButton.svelte';
   import { viewHash } from './view.ts';
 
   const { myId }: { myId: string } = $props();
@@ -12,7 +12,12 @@
   async function open(): Promise<LocalGame | null> {
     const saved = await readSavedGame();
     if (!saved) return null;
-    const table = await gatherTable(saved.libraries, saved.participants.map(({ id }) => id), myId);
+    const table = await gatherTable(
+      saved.libraries,
+      saved.participants.map(({ id }) => id),
+      myId,
+      saved.filters.includeBuiltinParty,
+    );
     missing = table.missingIds.length;
     return new LocalGame(saved, table.candidates);
   }
