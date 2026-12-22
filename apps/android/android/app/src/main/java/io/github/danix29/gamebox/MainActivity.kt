@@ -14,11 +14,10 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsCompat.Type
 import com.getcapacitor.Bridge
 import com.getcapacitor.BridgeActivity
+import com.getcapacitor.Logger
 import com.getcapacitor.PluginManager
-import ee.forgr.capacitor_updater.CapacitorUpdaterPlugin
 import io.github.danix29.gamebox.scanner.AppScannerPlugin
 import io.github.danix29.gamebox.updater.AppUpdaterPlugin
-import io.github.danix29.gamebox.updater.GuardedUpdaterPlugin
 
 /** First WebView that tells the page about the system bars with env(safe-area-inset-*). */
 private const val WEBVIEW_WITH_INSETS = 140
@@ -44,8 +43,8 @@ class MainActivity : BridgeActivity() {
      * GuardedUpdaterPlugin in the place of the library's one, instead of having both.
      */
     override fun load() {
-        val plugins = PluginManager(assets).loadPluginClasses().map {
-            if (it == CapacitorUpdaterPlugin::class.java) GuardedUpdaterPlugin::class.java else it
+        val plugins = pluginsOf(PluginManager(assets)::loadPluginClasses) { error ->
+            Logger.error("The list of plugins cannot be read; opening with the updater only", error)
         }
         bridge = Bridge.Builder(this)
             .setInstanceState(instanceState)
