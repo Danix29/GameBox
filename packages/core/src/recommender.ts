@@ -1,4 +1,4 @@
-import type { Game, LibraryItem } from './catalog.ts';
+import type { Game } from './catalog.ts';
 import {
   MATURE_AGE,
   MOTIVATION_LABELS,
@@ -10,6 +10,7 @@ import {
 import { findWidestCrossplayGroup } from './crossplay.ts';
 import { isMature, isPlayableNow } from './library-view.ts';
 import type {
+  PlayableCopy,
   RecommendationReason,
   RecommendationResult,
   RecommendationWarning,
@@ -168,7 +169,7 @@ const isWithin = <T extends string>(scale: readonly T[], need: T | null, limit: 
   need === null || limit === null || scale.indexOf(need) <= scale.indexOf(limit);
 
 /** A copy that can be on the table today and comes from an accepted source. */
-function isUsable(item: LibraryItem, filters: RecommenderFilters): boolean {
+function isUsable(item: PlayableCopy, filters: RecommenderFilters): boolean {
   if (!isPlayableNow(item)) return false;
   const isFamily = item.status === 'family_shared' || item.subscription_source === 'steam_family';
   if (isFamily) {
@@ -377,9 +378,10 @@ function scoreHistory(card: Scorecard, candidate: RecommenderCandidate, table: T
     if (rating !== null) card.reason('group_favorite', `Le disteis un ${spanish(rating)} de 5`);
   }
 
-  if (!plays?.lastPlayedAt) return;
+  const lastPlayedMs = plays?.lastPlayedMs ?? null;
+  if (lastPlayedMs === null) return;
   // A phone with a slow clock can see a match from the future: it has just been played.
-  const elapsed = Math.max(0, table.now - Date.parse(plays.lastPlayedAt));
+  const elapsed = Math.max(0, table.now - lastPlayedMs);
   if (elapsed > 7 * DAY) return;
   breakdown.cooldown =
     elapsed <= 48 * HOUR ? RECOMMENDER_POINTS.playedIn48h : RECOMMENDER_POINTS.playedIn7d;

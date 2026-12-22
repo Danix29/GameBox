@@ -397,7 +397,7 @@ begin
   -- Export and account removal ----------------------------------------------
   perform set_config('request.jwt.claims', ca, true);
   j := public.export_my_data();
-  assert (j ->> 'schema_version')::int = 2 and jsonb_array_length(j -> 'library_items') = 5
+  assert (j ->> 'schema_version')::int >= 2 and jsonb_array_length(j -> 'library_items') = 5
     and jsonb_array_length(j -> 'custom_games') = 2 and j::text like '%nota privada%',
     'export contains the whole library';
   reset role;

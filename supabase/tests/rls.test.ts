@@ -38,7 +38,22 @@ const PLATFORM_STUB = `
   create function storage.foldername(name text) returns text[] language sql immutable as $$
     select (string_to_array(name, '/'))[1:cardinality(string_to_array(name, '/')) - 1]
   $$;
-  grant usage on schema auth, extensions, public, storage to anon, authenticated, service_role;
+  create schema realtime;
+  create table realtime.messages (
+    id uuid primary key default gen_random_uuid(), topic text not null, extension text not null,
+    payload jsonb, event text, private boolean default false
+  );
+  alter table realtime.messages enable row level security;
+  create function realtime.topic() returns text language sql stable as $$
+    select nullif(current_setting('realtime.topic', true), '')
+  $$;
+  create function realtime.send(payload jsonb, event text, topic text, private boolean default true)
+  returns void language sql as $$
+    insert into realtime.messages (payload, event, topic, private, extension)
+    values ($1, $2, $3, $4, 'broadcast')
+  $$;
+  grant select, insert, update on realtime.messages to anon, authenticated, service_role;
+  grant usage on schema auth, extensions, public, realtime, storage to anon, authenticated, service_role;
   grant all on storage.objects, storage.buckets to anon, authenticated, service_role;
   -- Supabase grants everything on new public objects by default; the migration must undo it.
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
@@ -57,7 +72,8 @@ test.concurrent.each(sqlFiles('.'))('%s passes on a fresh database', { timeout: 
     expect(results.flatMap((result) => result.rows)).toContainEqual({ result: 'RLS_VERIFY_OK' });
 
     const leftovers = await db.query(
-      'select id from public.profiles union all select id from public.games',
+      `select id from public.profiles union all select id from public.games
+       union all select id from public.tinder_rooms union all select id from realtime.messages`,
     );
     expect(leftovers.rows).toHaveLength(0);
   } finally {

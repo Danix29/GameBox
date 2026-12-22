@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { AgeTier } from '@gamebox/core/constants';
-  import { AGE_TIER_LABELS, EXPERIENCE_LABELS, options } from '../../lib/labels.ts';
-  import type { Guest } from './setup.ts';
+  import { AGE_TIER_LABELS, EXPERIENCE_LABELS, options } from '../labels.ts';
+  import type { Guest } from '../players.ts';
 
   const {
     defaultName,

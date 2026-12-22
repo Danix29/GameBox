@@ -114,10 +114,28 @@ export const DEFAULT_RECOMMENDER_FILTERS: Readonly<RecommenderFilters> = {
   pileOfShameMode: false,
 };
 
+/** The history as the engine reads it, with the date already in milliseconds. */
+export interface IndexedPlays extends GamePlaySummary {
+  lastPlayedMs: number | null;
+}
+
+/** What the engine needs from a library item. A room gives no more than this. */
+export type PlayableCopy = Pick<
+  LibraryItem,
+  | 'game_id'
+  | 'owner_user_id'
+  | 'platform_id'
+  | 'status'
+  | 'subscription_source'
+  | 'text_dependency'
+  | 'knows_rules'
+  | 'deleted_at'
+>;
+
 /** One game with every copy that the chosen libraries hold. */
 export interface GameCopies {
   game: Game;
-  copies: LibraryItem[];
+  copies: PlayableCopy[];
 }
 
 export interface RecommenderCandidate extends GameCopies {
@@ -126,7 +144,7 @@ export interface RecommenderCandidate extends GameCopies {
   crossplay: CrossplayMatrix;
   override: Pick<CommunityOverride, 'avg_duration_min' | 'avg_weight' | 'sample_count'> | null;
   /** Null while nobody has recorded a match. */
-  plays: GamePlaySummary | null;
+  plays: IndexedPlays | null;
 }
 
 export type ReasonCode =

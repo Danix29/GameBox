@@ -1,10 +1,10 @@
 <script lang="ts">
   import Icon from '../../lib/components/Icon.svelte';
-  import Chip from './Chip.svelte';
-  import GuestForm from './GuestForm.svelte';
+  import Chip from '../../lib/components/Chip.svelte';
+  import GuestForm from '../../lib/components/GuestForm.svelte';
   import type { GameNight } from './night.svelte.ts';
   import { GUESTS_MAX, PLAYERS_MAX } from './setup.ts';
-  import { WHEEL_COLORS } from './tiebreak.ts';
+  import { WHEEL_COLORS } from '../../lib/tiebreak.ts';
 
   const MEEPLES_MAX = 10;
 

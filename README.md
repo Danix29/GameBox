@@ -99,9 +99,10 @@ Elegir a qué jugar en grupo suele terminar igual: **veinte minutos mirando caja
 
 ## ✨ Funcionalidades actuales
 
-- **Cuentas y capa social (Fase 0):** registro/login con PKCE, perfiles con privacidad granular (`friends`, `group`, `private`), amistades y bloqueos bilaterales, grupos con estantería compartida, perfiles fantasma reclamables, exportación JSON (`schema_version: 2`) y borrado real de cuenta en cascada.
+- **Cuentas y capa social (Fase 0):** registro/login con PKCE, perfiles con privacidad granular (`friends`, `group`, `private`), amistades y bloqueos bilaterales, grupos con estantería compartida, perfiles fantasma reclamables, exportación JSON (`schema_version: 3`) y borrado real de cuenta en cascada.
 - **Catálogo, bibliotecas y sincronización (Fase 1):** 16 plataformas oficiales (físico, PC, consolas, móvil, emuladores), 12 estados de copia, matriz de cross-play, importación desde **BoardGameGeek**, **Steam**, **IGDB** y archivos **CSV/JSON/Playnite** (con enriquecimiento BGG en lotes de 20 y defensa contra CSV injection), portadas manuales comprimidas a WebP `<= 60 KB` en Storage privado y sincronización delta *offline-first*.
 - **Motor recomendador explicable y desempate (Fase 2):** evaluación pura y determinista (`O(n)` + ordenación final), metadatos por tramos de edad (`age_tier`, jamás expone `birth_year`), filtro parental automático con menores, detección de copias compatibles en `online_each_copy`, medias comunitarias (`sample_count >= 2`), ruleta y descarte por turnos.
+- **Salas Tinder (Fase 3):** votar juegos deslizando cartas, **en vivo**, **durante varios días** o **pasando un solo móvil** sin conexión. Se eligen las bibliotecas que entran, el voto es secreto hasta el final, hay vetos limitados y los filtros se cambian por mayoría. Si no hay *match*: los tres más votados, relajar filtros o ruleta. Sonido opcional, apagado de serie.
 
 <details>
 <summary><b>🧮 Ver la fórmula exacta de puntuación del recomendador (0–100)</b></summary>
@@ -133,11 +134,12 @@ Elegir a qué jugar en grupo suele terminar igual: **veinte minutos mirando caja
 
 | Capa | Medida aplicada |
 | :--- | :--- |
-| **Base de datos (Supabase)** | RLS activo en las 10 tablas de `public` y en `private.ghost_claim_codes`. Sin escritura directa desde el cliente en catálogo ni bibliotecas. |
+| **Base de datos (Supabase)** | RLS activo en las 15 tablas de `public` y en `private.ghost_claim_codes`. Sin escritura directa desde el cliente en catálogo ni bibliotecas. |
 | **Datos sensibles** | `birth_year`, `auth_user_id`, `is_admin`, `notes` y `lent_to_*` excluidos de los `GRANT SELECT` de columna. El recomendador solo recibe `age_tier` discreto. |
 | **Funciones SQL** | `alter default privileges revoke execute on functions from public;` + `SET search_path = public` en todas las funciones. `anon` solo puede ejecutar `keepalive()`. |
 | **Privacidad de juegos propios** | Solo el creador puede añadir, reutilizar como juego base o restaurar un juego `is_custom`. Al ocultarlo, retirarlo o bloquear, terceros pierden acceso al instante (incluidas portadas). |
 | **Grupos y fantasmas** | Expulsar a un miembro real rota `invite_code` y revoca inmediatamente el control y códigos previos de sus fantasmas. |
+| **Salas Tinder** | Canal de Realtime privado por sala en el que solo emite la base, sin datos en los avisos. Nadie lee el voto de otra persona mientras se vota, y los juegos `private` nunca entran en el mazo. |
 | **Proxy (Cloudflare Workers)** | Cero `SUPABASE_SERVICE_ROLE_KEY`. JWT verificado contra `/auth/v1/user`, CORS estricto (`403`), `redirect: 'manual'`, lectura acotada y parser XML protegido contra DTD/XXE. |
 | **Cliente PWA** | CSP inyectada en build con `script-src 'self'`, cero `{@html}`/`innerHTML`/`eval`, validación Zod *jitless* de todo dato externo. |
 
@@ -150,7 +152,7 @@ Elegir a qué jugar en grupo suele terminar igual: **veinte minutos mirando caja
 ```mermaid
 flowchart LR
   UI["packages/ui-web\n(Svelte 5 Runes + PWA + Dexie)"] --> CORE["packages/core\n(Dominio puro + Zod)"]
-  UI -->|JWT de usuario + RLS| DB[("Supabase\nPostgres + Auth + Storage")]
+  UI -->|JWT de usuario + RLS| DB[("Supabase\nPostgres + Auth + Storage + Realtime")]
   UI -->|Bearer JWT| W["services/worker-proxy\n(Cloudflare Worker)"]
   W -->|Bearer secreto| BGG["BGG XML API2"]
   W -->|Claves secretas| EXT["Steam · IGDB · DeepL"]
@@ -158,10 +160,10 @@ flowchart LR
 
 | Ruta | Contenido |
 | :--- | :--- |
-| `packages/core` | Dominio 100 % puro (solo depende de `zod`): esquemas, visibilidad, cross-play, vista de biblioteca, recomendador e importador CSV/JSON. |
+| `packages/core` | Dominio 100 % puro (solo depende de `zod`): esquemas, visibilidad, cross-play, vista de biblioteca, recomendador, salas Tinder e importador CSV/JSON. |
 | `packages/ui-web` | PWA en Svelte 5 Runes, Vite, Tailwind CSS v4, Dexie.js y Workbox (caché separada para portadas con CORS y opacas de BGG). |
 | `services/worker-proxy` | Proxy autenticado en Cloudflare Workers con CORS estricto, *rate limiting* y secretos aislados del cliente. |
-| `supabase/` | Migraciones `0001..0006` y 4 suites de verificación RLS ejecutables sobre PGlite y Postgres real con `ROLLBACK`. |
+| `supabase/` | Migraciones `0001..0007` y 5 suites de verificación RLS ejecutables sobre PGlite y Postgres real con `ROLLBACK`. |
 | `docs/` | [`CONTRACT.md`](docs/CONTRACT.md) · [`SCHEMA.md`](docs/SCHEMA.md) · [`AUDIT_CHECKLIST.md`](docs/AUDIT_CHECKLIST.md) · [`PHASE_STATUS.md`](docs/PHASE_STATUS.md) |
 
 ---
@@ -186,7 +188,7 @@ cp packages/ui-web/.env.example packages/ui-web/.env.local
 # Edita VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY
 
 # Aplica en tu proyecto Supabase las migraciones en orden:
-# supabase/migrations/0001_*.sql ... 0006_*.sql
+# supabase/migrations/0001_*.sql ... 0007_*.sql
 
 # Arranca la PWA en http://localhost:3000
 pnpm dev
@@ -227,6 +229,7 @@ Añade la URL del Worker en `packages/ui-web/.env.local` como `VITE_PROXY_URL` y
 3. **Crea tu grupo y añade amigos** en **Grupos**: comparte el código de invitación, añade *perfiles fantasma* para familiares sin cuenta o sube juegos comunes a la **Estantería de grupo**.
 4. **Elige a qué jugar hoy** en **Recomendador**: marca cuántas personas sois, quién juega (grupos, amigos, fantasmas o invitados puntuales), cuánto tiempo tenéis y qué os apetece. Si queréis afinar más, pulsa **«Más opciones»**.
 5. **Desempata en un toque** con **«¿No os decidís?»**: gira la **Ruleta** o haz un **Descarte** por turnos hasta elegir ganador.
+6. **O votad entre todos** en **Tinder**: crea una sala y comparte el código, o pasaos un solo móvil si no hay conexión.
 
 </details>
 
@@ -248,7 +251,7 @@ Añade la URL del Worker en `packages/ui-web/.env.local` como `VITE_PROXY_URL` y
 - [x] **Fase 0 — Fundación:** monorepo, auth PKCE, perfiles, amigos, grupos, fantasmas, RLS endurecido, PWA OLED, CI y *keepalive*.
 - [x] **Fase 1 — Catálogo y sincronización:** catálogo canónico, cross-play, bibliotecas personales y de grupo, Dexie *offline-first*, proxy autenticado, importadores BGG/Steam/IGDB/CSV y portadas WebP.
 - [x] **Fase 2 — Recomendador:** motor explicable puro (`< 5 ms`), metadatos por `age_tier`, interfaz simple/avanzada, ruleta sin sesgo y descarte por turnos.
-- [ ] **Fase 3 — Tinder en tiempo real:** salas con Supabase Realtime Broadcast/Presence y votación conjunta.
+- [x] **Fase 3 — Salas Tinder:** en vivo con Supabase Realtime, en quedadas de varios días y en un solo móvil sin conexión, con votación de filtros y desempate.
 - [ ] **Fase 4 — Historial, Elo y logros:** registro de partidas, alimentación real de novedades/segunda oportunidad y `game_community_overrides`.
 - [ ] **Fase 5 — Apps nativas:** Android APK (Capacitor 7 + AppScanner) y PC Agent (Tauri v2).
 - [ ] **Fase 6 — Utilitarios y party games:** suite modular *lazy-loaded* (temporizadores, contadores y juegos de fiesta).

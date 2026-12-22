@@ -1,15 +1,30 @@
 # PHASE STATUS
 
-- **Fase actual:** 2 (motor recomendador explicable y su interfaz)
-- **Estado:** `READY_FOR_AUDIT` (2026-12-21). Migraciones 0001 a 0006 aplicadas en la base viva.
+- **Fase actual:** 3 (salas Tinder en vivo, en quedada y en un solo móvil)
+- **Estado:** `READY_FOR_AUDIT` (2026-12-22). Migraciones 0001 a 0007 aplicadas en la base viva.
 - **BGG_TOKEN_STATUS:** `BGG_TOKEN_LOADED` (2026-12-22). Solicitud no comercial "GameBox" aprobada y token cargado en el Worker. Falta comprobar con una sesión real que BGG lo acepta.
-- **Rama:** `feat/phase-2-recommender`. No se mergea a `main` sin `PASS` de la auditoría.
+- **Rama:** `feat/phase-3-tinder-rooms`. No se mergea a `main` sin `PASS` de la auditoría.
+- **Fase 2:** cerrada. PR 3 y 4 mergeadas en `main`. La PR 5 solo renovó el README.
 - **Fase 1:** cerrada. PR 2 mergeada el 2026-12-21 (`3fe178a`) por orden de quien dirige el proyecto; el repositorio no guarda un `PASS` escrito.
 - **Fase 0:** cerrada. PR 1 mergeada el 2026-12-21.
 
 ## Alcance permitido
 
-Lo descrito en `SCHEMA.md` como Fase 2. No hay salas Tinder, historial de partidas, Elo, logros, APK, agente de PC, utilitarios ni party games.
+Lo descrito en `SCHEMA.md` como Fase 3. No hay historial de partidas, Elo, logros, préstamos, avisos push, APK, agente de PC, utilitarios ni party games.
+
+## Decisiones de las salas que conviene auditar
+
+- **Bibliotecas.** Se eligen siempre a mano, en los tres modos, y no se recuerdan. El resto de la preparación sí.
+- **Enlace para invitar.** Trae el código escrito, pero no entra solo: hay que pulsar «Entrar en la sala».
+- **Mazo compartido.** Lo calcula el primer móvil que llega y lo valida el servidor. Todos ven el mismo orden.
+- **Mayorías.** Match: el porcentaje elegido de las cuentas, redondeado hacia arriba. Filtros: más de la mitad de las cuentas; con la mitad en contra se rechaza.
+- **Empate de matches.** Gana el de más puntos (sí 1, súper 2) y, si siguen empatados, el mejor situado en el mazo.
+- **Desempate.** Las tres salidas las ve toda la sala; decide quien la creó.
+- **Relajar filtros.** Afloja por orden (reglas, preparación, ánimo, tiempo de 30 en 30 min y copias), para en cuanto entra un juego y devuelve lo que no hacía falta. El ánimo solo puntúa, así que siempre vuelve. Nunca toca el filtro parental.
+- **«Match» o «Hoy toca».** Lo primero solo si los votos llegan a la mayoría; lo segundo si lo elige el desempate.
+- **Descripción de las propuestas.** La escribe cada móvil a partir del cambio real, no quien propone.
+- **Sin conexión.** En una sala, los votos esperan en memoria y se envían al volver la red; si se cierra la app antes, se pierden. Un solo móvil no usa la red y guarda la partida en Dexie.
+- **Sin canal en vivo.** La sala se relee cada 10 s hasta recuperarlo.
 
 ## Rendimiento del motor
 
@@ -17,10 +32,11 @@ Media de 100 llamadas a `recommendGames` tras 100 de calentamiento, con 2.000 ju
 
 | Caso | Media | Límite del test |
 |---|---|---|
-| Biblioteca mixta (1.800 candidatos, 1.100 resultados) | **2,04 ms** | 5 ms |
-| Todo en línea, una copia por persona y sin filtros (1.800 resultados) | 3,58 ms | 10 ms |
-| Unir bibliotecas (`buildRecommenderCandidates`) | 0,56-0,62 ms | sin límite |
+| Biblioteca mixta (1.800 candidatos, 1.100 resultados) | **1,87-2,05 ms** | 5 ms |
+| Todo en línea, una copia por persona y sin filtros (1.800 resultados) | 3,43-3,88 ms | 10 ms |
+| Unir bibliotecas (`buildRecommenderCandidates`) | 0,77-0,88 ms | sin límite |
 
+- **Cambio respecto a la Fase 2.** La fecha de la última partida se convierte una sola vez al unir bibliotecas (`lastPlayedMs`), no en cada cálculo.
 - **Depende de la máquina.** El mismo código dio entre 4,56 y 5,32 ms en ese portátil mientras el procesador iba a menos velocidad. El test lo reintenta hasta 2 veces.
 - **Medición aparte.** `vitest.speed.config.ts` no mide cobertura y carga los módulos sin la envoltura de Vitest, que multiplicaban el tiempo.
 
@@ -51,25 +67,32 @@ Las reglas de partidas están probadas, pero en la app todos los juegos figuran 
 
 | Elemento | Estado |
 |---|---|
-| Migraciones 0001 a 0006 en Postgres embebido (PGlite) | `RLS_VERIFY_OK` en los cuatro ficheros de verificación |
-| Migraciones en la BD viva | 0001 a 0006 (`phase2_recommender_helpers`, 2026-12-21) |
-| Test RLS en la BD viva | `RLS_VERIFY_OK` en `0004` tras la 0006, con `rollback` y 0 filas después. `0001` a `0003` no se han repetido: la 0006 solo añade tres funciones |
-| Paridad con el repo | Mismo hash en las 49 funciones (código y permisos) y en las 15 políticas de `public` |
+| Migraciones 0001 a 0007 en Postgres embebido (PGlite) | `RLS_VERIFY_OK` en los cinco ficheros de verificación |
+| Migraciones en la BD viva | 0001 a 0007 (`phase3_tinder_rooms`, 2026-12-22) |
+| Test RLS en la BD viva | `RLS_VERIFY_OK` en `0005` y `0001` tras la 0007, con `rollback` y 0 filas después. `0002` a `0004` no se han repetido en vivo; pasan en PGlite con la 0007 aplicada |
+| Paridad con el repo | Mismo hash en 88 funciones (código y permisos), 22 políticas (2 en `realtime.messages`), 141 columnas con sus permisos, 121 restricciones, 51 índices y 15 triggers |
+| Realtime en vivo | Un cliente sin sesión recibe `Unauthorized` al entrar al canal privado de una sala |
 
-### Advisors en vivo (2026-12-21, tras la 0006)
+**Particiones de Realtime.** `realtime.messages` está partida por días y Supabase crea las particiones cuando se conecta un cliente. Tras días sin uso, el primer intento da `MissingPartition` y los avisos no se guardan (`realtime.send` solo avisa, no falla). La app se recupera sola: el cliente reintenta a los pocos segundos y mientras tanto relee la sala. La primera pasada de `0005` en vivo falló por esto, porque nunca se había conectado nadie; ahora el test lo comprueba al empezar.
+
+### Advisors en vivo (2026-12-22, tras la 0007)
 
 | `name` | `level` | Entidades |
 |---|---|---|
 | `rls_enabled_no_policy` | INFO | `private.ghost_claim_codes` |
-| `authenticated_security_definer_function_executable` | WARN | 30 funciones: las 28 de las Fases 0 y 1, más `get_participants_recommender_meta` y `get_recommender_pool` |
-| `unused_index` | INFO (rendimiento) | 4 índices de la 0004: `games_normalized_title_idx`, `games_cover_idx`, `game_crossplay_platform_idx`, `user_library_items_platform_idx` |
+| `authenticated_security_definer_function_executable` | WARN | 47 funciones: las 30 de las Fases 0 a 2 y las 17 de la 0007 |
+| `auth_leaked_password_protection` | WARN | Auth |
+| `unused_index` | INFO (rendimiento) | 14 índices: los 4 de la 0004 y 10 de la 0007 |
 
-- **WARN, aceptados:** son las RPC de `SCHEMA.md`. Cada una fija `search_path` y comprueba la identidad.
+- **WARN de funciones, aceptados:** son las RPC de `SCHEMA.md`. Cada una fija `search_path` y comprueba la identidad.
+- **WARN de contraseñas, nuevo:** no viene de la migración. Es un ajuste de Auth que compara las contraseñas con filtraciones conocidas y Supabase solo lo ofrece en planes de pago.
 - **INFO de seguridad, aceptado:** ningún rol de la API accede a esa tabla.
 - **INFO de rendimiento, esperados:** las tablas están vacías.
 
 ## Pruebas por mutación
 
+- `0005_phase3_rls_verify.sql`: de 34 mutaciones válidas de la 0007 detecta 32. Las otras dos no se pueden alcanzar: una carta vetada nunca vuelve al mazo, y salir del grupo ya borra a la persona de la sala.
+- Lógica de las salas en `core`: 33 mutaciones, 32 detectadas. La restante es equivalente.
 - `0004_phase2_rls_verify.sql`: detecta las 17 mutaciones válidas de la 0006.
 - Motor: 25 mutaciones. Detectó 24 a la primera; la otra (el desempate por número de partidas) mostró un test flojo, ya corregido.
 
@@ -89,40 +112,45 @@ Cada proveedor sin clave responde `503 PROVIDER_NOT_CONFIGURED` y la app lo expl
 
 Al publicar la web hay que añadir su dominio a `ALLOWED_ORIGINS` y definir `VITE_PROXY_URL` al compilar. En local ya está en `.env.local`.
 
-## Comandos verificados (2026-12-21, Windows 11)
+## Comandos verificados (2026-12-22, Windows 11)
 
 | Comando | Resultado |
 |---|---|
 | `pnpm typecheck` | OK, 0 errores y 0 avisos |
 | `pnpm lint` | OK, 0 avisos |
-| `pnpm test` | OK, 441 tests: core 223 (cobertura 100 %) y 2 de velocidad, worker-proxy 105, ui-web 107, RLS 4 |
+| `pnpm test` | OK, 581 tests: core 285 (cobertura 100 %) y 2 de velocidad, worker-proxy 105, ui-web 184, RLS 5 |
 | `pnpm build` | OK, incluido `wrangler deploy --dry-run` |
-| `pnpm check:bundle` | OK, **27,07 KB gzip** de JS inicial (entrada 26,55 KB; límite 60 KB) |
+| `pnpm check:bundle` | OK, **27,64 KB gzip** de JS inicial (entrada 27,11 KB; límite 60 KB) |
 
-### Chunks del recomendador (gzip)
+### Chunks de Tinder (gzip)
 
 | Chunk | JS | CSS | Se carga |
 |---|---|---|---|
-| `RecommenderPage` | 1,17 KB | | Al abrir Recomendador |
-| `Recommender` (incluye el motor) | 14,43 KB | 0,71 KB | Con sesión iniciada |
-| `Tiebreak` (ruleta y descarte) | 2,96 KB | 0,58 KB | Al abrir «¿No os decidís?» |
+| `TinderPage` | 1,20 KB | | Al abrir Tinder |
+| `Tinder` (inicio y RPC de las salas) | 8,42 KB | 0,44 KB | Con sesión iniciada |
+| `Setup` | 5,86 KB | | Al preparar una partida |
+| `Room` (sala en línea y canal en vivo) | 8,39 KB | 0,51 KB | Al entrar en una sala |
+| `PassAndPlay` | 2,55 KB | 0,12 KB | Al jugar en un solo móvil |
+| `SoundButton` (cartas, gestos, audio y desempate) | 6,83 KB | 1,39 KB | Con cualquiera de los dos anteriores |
 
-Comparte con la biblioteca `library-api` (112,48 KB), `people` (3,11 KB) y `library-sync` (2,18 KB).
+Comparte con el recomendador `shelf` (4,93 KB), `GuestForm` (3,12 KB) y `Roulette` (1,78 KB). `supabase` (115,92 KB, incluye Realtime) ya se cargaba con la sesión. El recomendador queda en `RecommenderPage` 1,34 KB, `Recommender` 7,48 KB y `Tiebreak` 1,73 KB.
 
 ## Prueba en navegador
 
-Chromium a 375 px y 1440 px, contra un backend local que ejecuta las migraciones 0001 a 0006 sobre PGlite. Todas las comprobaciones correctas:
+Chromium a 375×667 y 1280×800, con dos cuentas en dos navegadores, contra un backend local: las migraciones 0001 a 0007 sobre PGlite y un servidor Realtime simulado que aplica las políticas reales al entrar al canal. Todas las comprobaciones correctas:
 
-- **Simple:** quién juega, invitados, tiempo y ánimo. Se conserva al recargar.
-- **Avanzado:** filtro de mesa, fuera de rango al final, copias completas, modo rescate y desglose de puntos.
-- **Privacidad:** los juegos privados o prestados no salen y ningún año de nacimiento llega a la pantalla.
-- **Cross-play:** el aviso nombra a quien le falta la copia y la plataforma.
-- **Sin conexión:** misma respuesta, otra combinación de personas y ruleta.
-- **Desempate:** el puntero acaba sobre el ganador en cada giro, no repite el anterior, y el descarte se puede deshacer.
-- **Consola:** 0 errores de la app y 0 avisos de CSP. Los únicos mensajes son los 7 fallos de red del paso sin conexión.
-- **Animación:** solo `transform`. Mediana de 16,7 ms por fotograma en una pantalla de 60 Hz; 120 Hz no se ha podido medir. Con `prefers-reduced-motion` no gira.
+- **En vivo:** código y enlace, presencia, mismo mazo, gesto, teclado, propuesta aprobada que cambia el mazo, progreso y match en las dos pantallas. El progreso llegó en 61 ms y el veto en 140 ms, en local.
+- **Quedada:** plazo, votos sin conexión que se envían al volver, recarga a medias y cambio del último voto.
+- **Desempate:** las tres salidas. Relajar dice qué cede y solo saca la carta nueva; la ruleta termina la sala para todos.
+- **Canal caído:** la sala sigue por relectura (9,7 s) y se reconecta sola.
+- **Un solo móvil:** toda la partida sin red, incluidas la preparación, la recarga y las tres salidas.
+- **Acceso:** una persona ajena no recibe el canal ni la presencia, y a quien se expulsa se le avisa. Al salir no queda ningún canal abierto.
+- **Consola:** 0 errores de la app y 0 avisos de CSP. Los mensajes restantes los provoca la prueba: red cortada, canal caído y sala de la que se expulsa a alguien.
+- **Animación:** el arrastre solo cambia `transform` y `opacity`. Con `prefers-reduced-motion` las cartas no vuelan. No se ha medido en una pantalla de 120 Hz ni en un móvil real.
 
-**No probado:** la app contra Supabase real con dos cuentas, Safari, Firefox y la instalación de la PWA.
+La prueba destapó dos fallos, ya corregidos: una carta duplicada al deshacer y votar deprisa, y lecturas que seguían tras cerrar la sala.
+
+**No probado:** la app con dos cuentas contra el Supabase real, dos votos simultáneos sobre un Postgres con varias conexiones (PGlite solo tiene una; el bloqueo de la sala se comprueba en el código), vibración en un móvil, Safari, Firefox y la instalación de la PWA.
 
 ## Limitaciones conocidas
 
@@ -147,14 +175,16 @@ Chromium a 375 px y 1440 px, contra un backend local que ejecuta las migraciones
 
 ## Dependencias nuevas
 
-Ninguna en la Fase 2.
+Ninguna en la Fase 3.
 
 ## Archivos
 
 | Ruta | Contenido |
 |---|---|
 | `packages/core/src/recommender*.ts` | Motor, contratos y unión de bibliotecas |
+| `packages/core/src/tinder*.ts` | Votos, mayorías, mazo, relajar filtros y partida en un solo móvil |
 | `packages/core/bench` | Prueba de velocidad |
-| `packages/ui-web/src/modules/recommender` | Interfaz, desempate y carga de bibliotecas ajenas |
-| `packages/ui-web/src/lib` | Lo que comparten catálogo y recomendador: portadas, ventanas, etiquetas, réplica local y personas |
-| `supabase/migrations`, `supabase/tests` | Migraciones 0001 a 0006 y verificación RLS |
+| `packages/ui-web/src/modules/recommender` | Interfaz del recomendador |
+| `packages/ui-web/src/modules/tinder` | Salas, votación, desempate y un solo móvil |
+| `packages/ui-web/src/lib` | Lo que comparten los módulos: portadas, filtros, ruleta, réplica local, personas y bibliotecas ajenas |
+| `supabase/migrations`, `supabase/tests` | Migraciones 0001 a 0007 y verificación RLS |
