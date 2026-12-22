@@ -1,0 +1,14 @@
+.gradle/
+build/
+local.properties
+captures/
+.idea/
+*.iml
+.cxx/
+
+# Written by `cap sync` from package.json and capacitor.config.ts.
+capacitor-cordova-android-plugins/
+capacitor.settings.gradle
+app/capacitor.build.gradle
+app/src/main/assets/
+app/src/main/res/xml/config.xml

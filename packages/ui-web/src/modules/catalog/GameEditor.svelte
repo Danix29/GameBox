@@ -9,7 +9,7 @@
   import { session } from '../../lib/session.svelte.ts';
   import { compressCover } from './cover-file.ts';
   import CrossplayEditor from './CrossplayEditor.svelte';
-  import { createCustomGame, createItem, type Destination } from './importer.ts';
+  import { createCustomGame, createItem, type Destination } from '../../lib/importer.ts';
   import {
     KINDS,
     MODES,

@@ -1,10 +1,10 @@
 import svelte from 'eslint-plugin-svelte';
 import tseslint from 'typescript-eslint';
 
-const MODULES = ['account', 'social', 'catalog', 'recommender', 'tinder', 'stats', 'utilities', 'party'];
+const MODULES = ['account', 'social', 'catalog', 'recommender', 'tinder', 'stats', 'utilities', 'party', 'devices'];
 
 export default tseslint.config(
-  { ignores: ['**/dist/', '**/.wrangler/', '**/node_modules/', '**/public/'] },
+  { ignores: ['**/dist/', '**/.wrangler/', '**/node_modules/', '**/public/', 'apps/android/android/', 'apps/desktop-agent/src-tauri/'] },
   ...tseslint.configs.strict,
   ...svelte.configs['flat/recommended'],
   {
@@ -30,12 +30,25 @@ export default tseslint.config(
         'error',
         { paths: [{ name: 'svelte/store', message: 'Use runes instead of stores.' }] },
       ],
+      // A static import would put the native code in the web. Types cost nothing.
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@capacitor/*', '@capgo/*', '@tauri-apps/*'],
+              allowTypeImports: true,
+              message: 'Load native code with import().',
+            },
+          ],
+        },
+      ],
     },
   },
   {
     files: ['packages/core/src/**'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: ['svelte*', '@supabase/*', 'dexie', '@gamebox/*'] }],
+      'no-restricted-imports': ['error', { patterns: ['svelte*', '@supabase/*', 'dexie', '@gamebox/*', '@capacitor/*', '@tauri-apps/*'] }],
       'no-restricted-globals': ['error', 'window', 'document', 'localStorage', 'navigator'],
     },
   },

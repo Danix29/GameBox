@@ -4,7 +4,8 @@ import { CATEGORY_OF, wantsNotice, type PendingNotice, type PushDevice } from '.
 import { fromBase64Url, toBase64Url, utf8, type Bytes } from '../functions/push-dispatch/encoding.ts';
 import type { DispatchEnv } from '../functions/push-dispatch/env.ts';
 import { handleRequest } from '../functions/push-dispatch/handler.ts';
-import { buildPushRequest, encryptPayload, signVapidHeader, type VapidKeys } from '../functions/push-dispatch/web-push.ts';
+import { read } from './database.ts';
+import { buildPushRequest, encryptPayload, isPushEndpoint, signVapidHeader, type VapidKeys } from '../functions/push-dispatch/web-push.ts';
 
 const NOW = Date.parse('2026-12-22T20:00:00Z');
 const URL_BASE = 'https://project.supabase.co';
@@ -55,6 +56,7 @@ beforeAll(async () => {
   env = {
     SUPABASE_URL: URL_BASE, SUPABASE_ANON_KEY: 'anon.public.key', SUPABASE_SERVICE_ROLE_KEY: 'service-key',
     VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey, PUSH_DISPATCH_SECRET: SECRET,
+    ALLOWED_ORIGINS: 'https://gamebox.test, https://localhost',
   };
 });
 
@@ -112,6 +114,33 @@ describe('signVapidHeader', () => {
     const request = await buildPushRequest(browser.device, '{}', vapid, NOW);
     expect([request.method, request.url, request.redirect]).toEqual(['POST', browser.device.endpoint, 'manual']);
     expect(Object.fromEntries(request.headers)).toMatchObject({ 'content-encoding': 'aes128gcm', ttl: '86400' });
+  });
+});
+
+describe('isPushEndpoint', () => {
+  it.each([
+    'https://fcm.googleapis.com/fcm/send/abc', 'https://jmt17.google.com/fcm/send/abc',
+    'https://updates.push.services.mozilla.com/wpush/v2/abc', 'https://web.push.apple.com/abc?x=1',
+    'https://db5p.notify.windows.com/w/?token=a%2fb',
+  ])('knows %s', (endpoint) => expect(isPushEndpoint(endpoint)).toBe(true));
+
+  it.each([
+    '', 'not an address', 'http://fcm.googleapis.com/x', 'https://fcm.googleapis.com', 'https://fcm.googleapis.com:8443/x',
+    'https://fcm.googleapis.com:443/x', 'https://user:pass@fcm.googleapis.com/x', 'https://fcm.googleapis.com@evil.test/x',
+    'https://evil.test/https://fcm.googleapis.com/x', 'https://fcm.googleapis.com.evil.test/x', 'https://evilpush.apple.com/x',
+    'https://127.0.0.1/x', 'https://169.254.169.254/latest/meta-data/', 'https://[::1]/x', 'https://10.0.0.1/x', 'https://localhost/x',
+    'https://project.supabase.co/rest/v1/profiles', 'https://fcm.googleapis.com\\@evil.test/x', ' https://fcm.googleapis.com/x',
+    'file:///etc/passwd', `https://fcm.googleapis.com/${'x'.repeat(1000)}`,
+  ])('refuses %j', async (endpoint) => {
+    expect(isPushEndpoint(endpoint)).toBe(false);
+    await expect(buildPushRequest({ ...browser.device, endpoint }, '{}', vapid, NOW)).rejects.toThrow('invalid_endpoint');
+  });
+
+  it('is the list of the database', () => {
+    const migration = read('../migrations/0008_phase4_history_elo_loans_achievements.sql');
+    for (const host of ['fcm.googleapis.com', 'jmt17.google.com', 'push.services.mozilla.com', 'push.apple.com', 'notify.windows.com']) {
+      expect(migration).toContain(host.replaceAll('.', '\\.'));
+    }
   });
 });
 
@@ -209,6 +238,18 @@ describe('handleRequest', () => {
     expect(pushed.map(({ id }) => id)).toEqual(['b']);
   });
 
+  it('writes to nobody but the push services, and does not insist', async () => {
+    const { run, pushed, settled, calls, log } = setUp([
+      notice({ subscriptions: [{ ...device('a'), endpoint: 'https://169.254.169.254/latest/a' }, device('b')] }),
+      notice({ id: 'notice-2', subscriptions: [{ ...device('c'), endpoint: 'https://evil.test/c' }] }),
+    ]);
+    expect(await (await run()).json()).toEqual({ skipped: false, sent: 1, expired: 0, retried: 0 });
+    expect([pushed.map(({ id }) => id), settled]).toEqual([['b'], []]);
+    expect(calls).toEqual(['/rest/v1/rpc/claim_push_notifications', '/fcm/send/b']);
+    expect(log).toHaveBeenCalledWith('push_failed', { error: 'invalid_endpoint' });
+    expect(JSON.stringify(log.mock.calls)).not.toContain('evil.test');
+  });
+
   it('lets a person with a session ask for it, without telling them about the rest', async () => {
     const { run, pushed } = setUp([notice()]);
     const response = await run({ method: 'POST', headers: { Authorization: 'Bearer good.user.token' } });
@@ -247,10 +288,29 @@ describe('handleRequest', () => {
     expect([failing.status, await failing.json()]).toEqual([502, { code: 'DISPATCH_FAILED' }]);
   });
 
-  it('answers the browser before the call and refuses other methods', async () => {
+  it('answers only the browsers of the app, and refuses other methods', async () => {
     const { run } = setUp([]);
-    const preflight = await run({ method: 'OPTIONS' });
-    expect([preflight.status, preflight.headers.get('Access-Control-Allow-Origin')]).toEqual([204, '*']);
+    const origin = 'https://gamebox.test';
+    const preflight = await run({ method: 'OPTIONS', headers: { Origin: origin } });
+    expect([preflight.status, preflight.headers.get('Access-Control-Allow-Origin'), preflight.headers.get('Vary')]).toEqual([204, origin, 'Origin']);
+    expect(preflight.headers.get('Access-Control-Allow-Headers')).toContain('authorization');
+    const call = await run({ method: 'POST', headers: { Origin: 'https://localhost', Authorization: 'Bearer good.user.token' } });
+    expect([call.status, call.headers.get('Access-Control-Allow-Origin')]).toEqual([200, 'https://localhost']);
+    const scheduled = await run();
+    expect([scheduled.status, scheduled.headers.get('Access-Control-Allow-Origin')]).toEqual([200, null]);
     expect((await run({ method: 'GET' })).status).toBe(405);
+  });
+
+  it.each<[string, string, string | undefined]>([
+    ['another website', 'https://evil.test', undefined], ['a sandboxed page', 'null', undefined],
+    ['anyone while there is no list', 'https://gamebox.test', ''], ['anyone with a wildcard', 'https://evil.test', '*'],
+    ['anyone with a wrong entry', 'https://gamebox.test', 'https://gamebox.test/app'],
+  ])('refuses %s, even with a session', async (_, origin, allowed) => {
+    const { run, calls } = setUp([notice()], undefined, allowed === undefined ? {} : { ALLOWED_ORIGINS: allowed });
+    for (const method of ['POST', 'OPTIONS']) {
+      const response = await run({ method, headers: { Origin: origin, Authorization: 'Bearer good.user.token' } });
+      expect([response.status, response.headers.get('Access-Control-Allow-Origin')]).toEqual([403, null]);
+    }
+    expect(calls).toEqual([]);
   });
 });

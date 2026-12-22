@@ -1,6 +1,7 @@
 import { DEFAULT_PUSH_PREFS, pushPrefsSchema, type PushPrefs } from '@gamebox/core';
 import { z } from 'zod';
 import { UserError } from './errors.ts';
+import { runtime } from './native/runtime.ts';
 import { PUSH_PUBLIC_KEY, rpc, supabase, unwrap } from './supabase.ts';
 
 /**
@@ -29,8 +30,9 @@ export function detectPush(device: Device): PushSupport {
   return device.permission === 'denied' ? 'denied' : 'ready';
 }
 
+/** The native apps have no worker to receive them. */
 const hasPush = () =>
-  'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  runtime === 'web' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
 export const pushSupport = (): PushSupport =>
   detectPush({

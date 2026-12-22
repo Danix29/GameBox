@@ -77,6 +77,10 @@ async function send(
     deps.log('push_failed', { status, service: new URL(device.endpoint).hostname });
     return status === 429 || status >= 500 ? 'retry' : 'refused';
   } catch (error) {
+    if (error instanceof Error && error.message === 'invalid_endpoint') {
+      deps.log('push_failed', { error: 'invalid_endpoint' });
+      return 'refused';
+    }
     deps.log('push_failed', { error: error instanceof Error ? error.name : 'unknown' });
     return 'retry';
   }

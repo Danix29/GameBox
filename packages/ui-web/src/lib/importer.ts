@@ -14,10 +14,10 @@ import {
   type LibraryItem,
   type Visibility,
 } from '@gamebox/core';
-import { db } from '../../lib/db.ts';
-import { saveItems, saveNewCustomGames } from '../../lib/library-db.ts';
-import { upsertGames, type GameToSave } from '../../lib/library-api.ts';
-import { getBggGames } from '../../lib/proxy.ts';
+import { db } from './db.ts';
+import { saveItems, saveNewCustomGames } from './library-db.ts';
+import { upsertGames, type GameToSave } from './library-api.ts';
+import { getBggGames } from './proxy.ts';
 
 const BGG_DETAILS_BATCH = 20;
 

@@ -5,7 +5,7 @@
   import { toUserMessage } from '../../lib/errors.ts';
   import { session } from '../../lib/session.svelte.ts';
   import FriendLibraries from './FriendLibraries.svelte';
-  import type { Owner } from './importer.ts';
+  import type { Owner } from '../../lib/importer.ts';
   import { library } from '../../lib/library.svelte.ts';
   import LibraryView from './LibraryView.svelte';
   import SyncStatus from '../../lib/components/SyncStatus.svelte';
@@ -48,7 +48,10 @@
 
 <div class="flex flex-wrap items-center justify-between gap-3">
   <h1>Biblioteca</h1>
-  <button class="btn" onclick={() => (isAdding = true)}><Icon name="plus" size={16} />Añadir juegos</button>
+  <div class="flex flex-wrap gap-3">
+    <a class="btn btn-quiet" href="#/dispositivos">Escanear dispositivo</a>
+    <button class="btn" onclick={() => (isAdding = true)}><Icon name="plus" size={16} />Añadir juegos</button>
+  </div>
 </div>
 
 <Tabs label="Bibliotecas" tabs={TABS} selected={tab} panelId="shelf-panel" onselect={(id) => (tab = id)} />

@@ -10,6 +10,8 @@ Fase 3: implementada en `0007_phase3_tinder_rooms.sql` y verificada por `0005_ph
 
 Fase 4: implementada en `0008_phase4_history_elo_loans_achievements.sql` y verificada por `0006_phase4_rls_verify.sql`.
 
+Fase 5: `0009_phase5_hardening.sql` corrige tres hallazgos de la auditoría de la Fase 4 y la verifica `0007_phase5_hardening_verify.sql`. No añade tablas, columnas ni RPC: las apps nativas usan las mismas que la web.
+
 ## Tablas
 
 ### `public.profiles`
@@ -88,7 +90,7 @@ Todas `SECURITY DEFINER` con `SET search_path = public` y tablas cualificadas.
 | `create_ghost_claim_code(ghost_id)` | Solo quien creó el fantasma y sigue en sus grupos; caduca en 7 días |
 | `claim_ghost_profile(claim_code)` | Un solo uso; exige que quien creó el fantasma siga en sus grupos; traslada los grupos al perfil real y borra el fantasma |
 | `export_my_data()` | JSON completo de la cuenta |
-| `delete_my_account()` | Borra `auth.users` y cascada |
+| `delete_my_account()` | Borra `auth.users` y cascada. En las partidas que apuntaron otras personas queda como «Jugador eliminado» |
 | `keepalive()` | Única función accesible para `anon`; no expone datos |
 
 La **tarjeta mínima** es `id`, `username`, `display_name`, `avatar_url` e `is_ghost`. En un perfil `private`, el nombre visible se sustituye por el `username` y no hay avatar.
@@ -387,7 +389,7 @@ Solo `authenticated`, salvo las dos últimas.
 
 ### Elo
 
-Cada partida competitiva con dos perfiles o más y un resultado se puntúa por parejas, K = 32, y la suma se reparte entre el número de rivales. Mismo puesto, empate. Sin puesto, ganar es ser primero y el resto comparte el último lugar. Invitados, cooperativas y partidas `private` no puntúan.
+Cada partida competitiva con dos perfiles o más y un resultado se puntúa por parejas, K = 32, y la suma se reparte entre el número de rivales. Mismo puesto, empate. Sin puesto, ganar es ser primero y el resto comparte el último lugar. Invitados, cooperativas y partidas `private` no puntúan. Excepción: quien borró su cuenta sigue contando como rival, con el Elo que tenía.
 
 El Elo depende del orden de las partidas, así que al llegar una con retraso, editarla o borrarla se recalculan desde ese momento las de la gente afectada (`private.rebuild_ratings`). Un bloqueo por juego (`pg_advisory_xact_lock`) hace que se escriban de una en una. `calculateMultiplayerElo` en `packages/core` es la misma fórmula y un test compara ambas.
 
@@ -412,6 +414,14 @@ El Elo depende del orden de las partidas, así que al llegar una con retraso, ed
 La 0008 corrige además tres puntos de la auditoría de la Fase 3: una propuesta no se puede votar en una sala caducada y caduca con ella (M1), una expansión que necesita su juego base no entra en el mazo (M2) y las cuentas más los invitados no pasan de 20 (L1).
 
 **Límites conocidos:** el nombre y la fecha de una partida los escribe quien la apunta y nadie los confirma, así que el Elo vale entre gente de confianza. Las medias del grupo incluyen partidas `friends` apuntadas en él aunque algún miembro no pueda ver la partida.
+
+# Fase 5: correcciones de seguridad
+
+41. Salir de un grupo quita de la vista los fantasmas creados allí, y con ellos su Elo. `profiles_select` y `get_activity` exigen haberlos creado **y** compartir grupo.
+42. Borrar una cuenta o un fantasma no cambia el Elo de nadie más. `private.leave_history` convierte a esa persona en un invitado sin nombre y borra lo que opinó. Se conserva su `elo_before`, sin el que los puntos de sus rivales no cuadrarían.
+43. Un invitado con `elo_before` es siempre alguien que borró su cuenta. Nadie puede crear uno desde la API, y editar la partida lo conserva mientras siga en ella.
+
+Las partidas que apuntó la propia persona se borran con su cuenta, y el Elo de quienes jugaron en ellas se recalcula.
 
 ## Reserved Future Tables (no crear todavía)
 

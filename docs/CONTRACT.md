@@ -9,14 +9,15 @@ Organizador multiplataforma, **0 EUR** y **local-first**, de juegos de mesa, vid
 | Cliente | Tecnología | Fase |
 |---|---|---|
 | Web, iOS, macOS | PWA | 0 |
-| Android APK | Capacitor 7 + plugin Kotlin AppScanner + OTA | 5 |
-| PC Agent | Tauri v2 (Hydra, ROMs, Playnite) | 5 |
+| Android APK | Capacitor 7 + plugin Kotlin `AppScanner` + actualización en dos capas | 5 |
+| PC | Tauri v2 en Rust (Steam, Epic, Hydra, Playnite y carpetas de ROMs) | 5 |
 
 ## Stack innegociable
 
 - **Monorepo `pnpm`** con TypeScript estricto (`strict`, `noUncheckedIndexedAccess: true`).
 - **`packages/core`**: dominio puro. TS + Zod + Vitest. Cero DOM, Svelte o Supabase.
 - **`packages/ui-web`**: Svelte 5 **solo Runes** (`$state`, `$derived`, `$effect`, `$props`), Vite, Tailwind CSS v4, Dexie.js, `vite-plugin-pwa`.
+- **`apps/android`** y **`apps/desktop-agent`**: envoltorios nativos de `packages/ui-web/dist`. No tienen interfaz propia.
 - **`supabase/`**: Postgres + Auth + RLS + Realtime Broadcast/Presence, y la Edge Function `push-dispatch` para Web Push.
 - **`services/worker-proxy`**: Cloudflare Workers TS. CORS y secretos de terceros desde la Fase 1.
 
@@ -32,13 +33,19 @@ flowchart LR
   W -->|Bearer secreto| BGG[BGG XML API2]
   W -->|claves secretas| EXT[Steam, IGDB y DeepL]
   UI -->|Fase 4, JWT| P[supabase/functions/push-dispatch]
+  AND[apps/android] -->|empaqueta dist| UI
+  PC[apps/desktop-agent] -->|empaqueta dist| UI
+  AND -->|manifest y archivos con SHA-256| REL[GitHub Releases]
+  PC -->|manifest| REL
   P -->|clave de servicio de su entorno| DB
   P -->|VAPID, cuerpo cifrado| PUSH[Servicios push de los navegadores]
 ```
 
 - `core` no importa de ningún otro paquete.
-- Módulos de dominio en `packages/ui-web/src/modules/`: `catalog`, `recommender`, `tinder`, `stats`, `utilities` y `party`, más los transversales `account` y `social`. **Ningún módulo importa de otro**; lo compartido vive en `src/lib`. ESLint lo hace cumplir.
+- Módulos de dominio en `packages/ui-web/src/modules/`: `catalog`, `recommender`, `tinder`, `stats`, `utilities` y `party`, más los transversales `account`, `social` y `devices`. **Ningún módulo importa de otro**; lo compartido vive en `src/lib`. ESLint lo hace cumplir.
 - `party` se crea cuando llegue su fase.
+- `src/lib/native` es el único puente con lo nativo. `@capacitor/*` y `@tauri-apps/*` solo se cargan con `import()` y caen en `assets/native/`. La web no pide esa carpeta ni la guarda sin conexión; lo comprueba `pnpm check:bundle`.
+- El service worker solo se registra en la web. Dentro de las apps se elimina.
 
 ## Seguridad (repositorio público)
 
@@ -50,6 +57,15 @@ flowchart LR
 6. El usuario puede exportar todos sus datos en JSON y borrar su cuenta en cascada.
 7. Todo dato externo (RPC, `localStorage`, Dexie) se valida con Zod antes de usarse.
 8. El build inyecta una CSP con `script-src 'self'`.
+9. Las apps nativas solo se actualizan desde las releases de `Danix29/GameBox`. La dirección tiene que ser de esa misma versión y el SHA-256 coincidir. Sin eso no se instala nada.
+10. La clave de firma de Android vive solo en GitHub Secrets y en la copia de quien dirige el proyecto.
+
+## Permisos de las apps nativas
+
+- **Android:** `INTERNET`, `QUERY_ALL_PACKAGES`, `REQUEST_INSTALL_PACKAGES` y `ACCESS_NETWORK_STATE`. El último es un permiso normal: lo exige WorkManager, con el que `@capgo/capacitor-updater` descarga. CI falla si una librería añade otro.
+- **Lista de apps:** se queda en el móvil hasta que la persona guarda. Una app que quizá no sea un juego sale desmarcada, y su identificador nunca llega al catálogo compartido.
+- **Escritorio:** los escáneres solo leen. JavaScript no puede dar rutas: elige una carpeta el diálogo del sistema, y Rust rechaza cualquier otra. La ventana no navega fuera de GameBox; los enlaces abren el navegador.
+- **`@capgo/capacitor-updater`** funciona en modo manual, sin llamar a los servidores de Capgo.
 
 ## BoardGameGeek
 
@@ -66,6 +82,7 @@ flowchart LR
 - Gráficas en CSS o SVG propio, sin librerías.
 - Recomendador: < 5 ms de media para 2.000 juegos y 6 personas, O(n) más la ordenación final. Lo comprueba `pnpm --filter @gamebox/core test:speed`.
 - Animaciones a 120 Hz solo con `transform` y `opacity`, respetando `prefers-reduced-motion`.
+- La interfaz y las apps comparten versión: `version` del `package.json` de la raíz.
 
 ## UX
 

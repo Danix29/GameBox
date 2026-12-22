@@ -4,14 +4,19 @@ import { COVER_ORIGINS } from './cover-hosts.ts';
 export interface CspSources {
   supabaseUrl: string | undefined;
   proxyUrl: string | undefined;
+  /** The window of the desktop app talks to Rust through an address of its own. */
+  isDesktop?: boolean;
 }
 
-export function buildCsp({ supabaseUrl, proxyUrl }: CspSources): string {
+const TAURI_IPC = ['ipc:', 'http://ipc.localhost', 'https://ipc.localhost'];
+
+export function buildCsp({ supabaseUrl, proxyUrl, isDesktop = false }: CspSources): string {
   const connect = ["'self'"];
   const url = URL.parse(supabaseUrl ?? '');
   if (url) connect.push(url.origin, url.origin.replace(/^http/, 'ws'));
   const proxy = URL.parse(proxyUrl ?? '');
   if (proxy) connect.push(proxy.origin);
+  if (isDesktop) connect.push(...TAURI_IPC);
   return [
     "default-src 'self'",
     "script-src 'self'",
