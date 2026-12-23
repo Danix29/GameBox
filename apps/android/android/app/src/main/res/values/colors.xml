@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Same as --ground and --accent in packages/ui-web/src/app.css. -->
+    <!-- Same as the ground and accent colours in packages/ui-web/src/app.css. -->
     <color name="ground">#FFFFFF</color>
     <color name="brand">#6424E0</color>
     <color name="launcher">#000000</color>
