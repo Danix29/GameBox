@@ -276,6 +276,20 @@ describe('music', () => {
     expect(await read(await app.call(MUSIC))).toEqual(result);
     expect(app.calls).toHaveLength(4);
   });
+  it('does not play tutorials nor matches', async () => {
+    const app = setup([
+      found(ID(1), ID(2)),
+      videos(video(ID(1), 'Catan - El juego de tablero - Tutorial rápido'), video(ID(2), 'Catan with the family')),
+      found(ID(3), ID(4)),
+      videos(video(ID(3), 'How to play cozy music'), video(ID(4), 'Cozy piano')),
+    ]);
+    const result = await read(await app.call('/api/music/search?q=Catan%3A%20El%20Juego&kind=board&mood=cozy_relax'));
+    expect(result).toMatchObject({ isExact: false, tracks: [{ title: 'Cozy piano' }] });
+    expect(result.tracks).toHaveLength(1);
+    const searches = app.calls.map(({ url }) => new URL(url)).filter(({ pathname }) => pathname.endsWith('/search'));
+    // 10 is the music category of YouTube.
+    expect(searches.map(({ searchParams }) => searchParams.get('videoCategoryId'))).toEqual(['10', '10']);
+  });
   it('takes what is typed by hand as it is', async () => {
     const app = setup([found(ID(1)), videos(video(ID(1), 'Anything'))]);
     expect((await read(await app.call('/api/music/search?q=lofi%20jazz&kind=any'))).tracks).toHaveLength(1);

@@ -103,6 +103,7 @@ flowchart LR
 
 - **El reproductor de YouTube siempre se ve,** con 200×200 px como mínimo y sin nada encima. No hay reproducción oculta ni solo de audio.
 - **No se carga ningún script de terceros.** YouTube se maneja con `postMessage`, comprobando el origen y la forma de cada mensaje.
+- **Solo suena música.** Se busca en la categoría Música de YouTube. Un vídeo vale para un juego si su título lo nombra, dice que es música y no es un tutorial, una reseña ni una partida. Si no hay ninguno, suena la de su ambiente.
 - **Los datos de YouTube compartidos caducan a los 25 días.** El máximo permitido es 30.
 - **Spotify suena en su propio reproductor.** Sin sesión de Spotify solo da 30 segundos por canción. GameBox no pide acceso a la cuenta de nadie.
 - **Melodice solo se enlaza.** No se copian sus datos.
