@@ -14,6 +14,8 @@ Fase 5: `0009_phase5_hardening.sql` corrige tres hallazgos de la auditoría de l
 
 Fase 6: implementada en `0010_phase6_utilities_party_hangouts.sql` y verificada por `0008_phase6_rls_verify.sql`.
 
+Fase 7: implementada en `0011_phase7_playlists_and_scan_quota.sql` y verificada por `0009_phase7_rls_verify.sql`.
+
 ## Tablas
 
 ### `public.profiles`
@@ -534,5 +536,76 @@ Tipos de cambio de una quedada: `expense`, `settle`, `tournament`, `poll`, `vote
 Verificada por `0008_phase6_rls_verify.sql`; la igualdad entre la base y `packages/core`, por `parity-phase6.test.ts`.
 
 **Límites conocidos:** quien está sentado en una mesa puede mandar por el canal un marcador falso, porque eso no pasa por la base; los demás móviles comprueban la forma de cada mensaje, no que sea cierto. Los roles y las palabras sí los reparte el servidor.
+
+---
+
+# Fase 7: música de cada juego y cuota del escáner
+
+## Tablas de la Fase 7
+
+### `public.game_playlists`
+
+Una lista viva por juego y dueño. El dueño es una persona, un grupo o nadie, si es la caché compartida.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | uuid PK | |
+| `game_id` | uuid FK `games` | `on delete cascade` |
+| `owner_user_id`, `owner_group_id` | uuid FK | Exactamente uno, salvo en la caché, que no tiene ninguno |
+| `is_default_cache` | boolean | Lista encontrada en YouTube y compartida por todos |
+| `visibility` | text | `friends`, `group` o `private`. La de un grupo es siempre `group` |
+| `title` | text | De 1 a 80 caracteres |
+| `spotify_url`, `youtube_music_url` | text | Solo direcciones de `open.spotify.com`, `music.youtube.com` y listas de `www.youtube.com`, con su forma exacta |
+| `melodice_slug` | text | Minúsculas, cifras y guiones |
+| `created_at`, `updated_at`, `deleted_at` | timestamptz | Lo borrado se elimina a los 30 días, al volver a guardar una lista |
+
+### `public.game_playlist_tracks`
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | uuid PK | |
+| `playlist_id` | uuid FK `game_playlists` | `on delete cascade` |
+| `position` | smallint | Única dentro de la lista |
+| `provider` | text | `youtube`, `spotify` o `youtube_music` |
+| `external_id` | text | 22 caracteres en Spotify y 11 en YouTube. Acaba en la dirección de un reproductor, así que la base comprueba su forma |
+| `title`, `channel_or_artist` | text | Hasta 200 caracteres. Son textos ajenos: se pintan siempre como texto |
+| `duration_sec` | int | De 1 segundo a 12 horas, o vacío |
+
+### Contadores en `private`
+
+| Tabla | Contenido |
+|---|---|
+| `private.daily_limits` | Límite suave y límite duro de cada uso: `shelf_scan`, 15 y 60; `playlist_cache`, sin suave y 40. Se cambian con un `update`, sin desplegar nada |
+| `private.daily_usage` | Usos por persona, tipo y día (hora de Madrid). Se guardan 30 días |
+
+Ningún rol de la API puede leerlas ni escribirlas.
+
+## RPC de la Fase 7
+
+Todas son `SECURITY DEFINER`, con `search_path` fijo y `EXECUTE` solo para `authenticated`.
+
+| RPC | Qué hace |
+|---|---|
+| `register_shelf_scan(bypass_soft_limit)` | Apunta un escaneo y devuelve `allowed`, `used`, `limit` y `can_bypass`. La llama el Worker antes de gastar cuota. Un menor de 18 recibe `adults_only` |
+| `get_game_playlists(target_game_id)` | Las listas que puedo oír de un juego: mías, de mis grupos, de amistades y la compartida |
+| `save_game_playlist(payload)` | Crea o cambia mi lista, o la de un grupo mío. Hasta 100 canciones y 2.000 listas |
+| `delete_game_playlist(playlist_id)` | Borra una lista mía o de mi grupo. La compartida, solo un admin |
+| `cache_default_playlist(target_game_id, tracks)` | Guarda la lista encontrada en YouTube si el juego aún no tiene una |
+| `my_game_playlist_ids()` | Helper de las políticas |
+
+**Funciones anteriores que cambian:** `keepalive` borra además las listas compartidas caducadas y pasa a ser `SECURITY DEFINER`; sigue respondiendo solo `ok`. `admin_merge_games` y `claim_ghost_profile` trasladan las listas. `export_my_data` pasa a `schema_version` 6.
+
+## RLS de la Fase 7
+
+53. Las dos tablas solo se leen; se escriben por RPC. `anon` no accede a ninguna.
+54. Una lista la oyen su dueño, sus amistades si es `friends`, y quienes comparten grupo si es `group`. `private` y los bloqueos cortan el acceso en ambas direcciones.
+55. La lista de un grupo la ve y la edita cualquier miembro. Quien sale del grupo la pierde al momento.
+56. Una lista no revela un juego que no se puede ver.
+57. En la caché compartida, la primera lista se queda: nadie la pisa ni la borra, y no dice quién la encontró. Solo admite vídeos de YouTube.
+58. La caché caduca a los 25 días, porque YouTube no permite guardar sus datos más de 30. Desde ese día nadie la ve, y `keepalive` la borra.
+59. Pasado el límite suave hay que confirmar. El límite duro no se puede saltar.
+60. `export_my_data` incluye las listas propias y los contadores, no las listas de grupo.
+
+**Límites conocidos:** la lista que alguien guarda a mano conserva títulos de YouTube mientras exista. Un escaneo que falla después de apuntarse también cuenta.
 
 Cuando una tabla futura referencie `profiles`, `claim_ghost_profile` y `export_my_data` deben ampliarse en la misma migración.

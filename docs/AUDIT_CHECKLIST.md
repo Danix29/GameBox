@@ -15,11 +15,15 @@ Lista para el agente auditor (Antigravity). Un fallo **BLOQUEANTE** impide el `P
 - [ ] `wrangler.toml` no contiene secretos.
 - [ ] Las rutas `/api/*` del Worker exigen una sesión válida de Supabase y tienen límite de peticiones.
 - [ ] Cero `{@html}`, `innerHTML` y `eval`.
-- [ ] El `index.html` del build lleva CSP con `script-src 'self'`.
+- [ ] El `index.html` del build lleva CSP con `script-src 'self'` y `frame-src` solo con `www.youtube-nocookie.com` y `open.spotify.com`; `tauri.conf.json` lleva el mismo `frame-src`.
+- [ ] `GEMINI_API_KEY`, `YOUTUBE_API_KEY` y las de Spotify solo están en el Worker: ni en el repo ni en `packages/ui-web/dist`.
+- [ ] Los títulos que devuelven Gemini, YouTube y Spotify se validan con Zod y se pintan como texto.
+- [ ] La foto de una estantería no se guarda en Supabase ni en el Worker, y Gemini la recibe con `store: false`.
+- [ ] Los mensajes del reproductor de YouTube se aceptan solo de su origen y de su propio iframe.
 - [ ] Los workflows declaran `permissions` mínimos. Solo el job `publish` de `release.yml` tiene `contents: write`.
 - [ ] `git ls-files | grep -iE "\.(jks|keystore|apk|aab|exe|msi)$|/target/"` no devuelve nada, y tampoco lo hay en el historial.
 - [ ] El APK solo pide los cuatro permisos de `CONTRACT.md` (`apps/android/check-permissions.sh`).
-- [ ] El `FileProvider` solo comparte `cache/updates/`.
+- [ ] El `FileProvider` solo comparte `cache/updates/` y la carpeta `Pictures/` privada de la app, donde deja la foto la cámara. Se vacía al arrancar.
 - [ ] El APK se instala solo desde una release de `Danix29/GameBox`, con su SHA-256, el mismo paquete, la misma firma y más nuevo.
 - [ ] La app de escritorio solo expone los comandos de `capabilities/main.json`; ninguno lee un archivo elegido por JavaScript.
 - [ ] Los escáneres de Rust no escriben fuera de la carpeta de configuración de GameBox.
@@ -29,7 +33,7 @@ Lista para el agente auditor (Antigravity). Un fallo **BLOQUEANTE** impide el `P
 Comprobar en la migración **y** en la base de datos viva.
 
 - [ ] RLS activo en toda tabla: `select relname, relrowsecurity from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r';`
-- [ ] En `public` solo existen las tablas de `SCHEMA.md`: 4 de la Fase 0, 6 de la Fase 1, 5 de la Fase 3, 8 de la Fase 4 y 10 de la Fase 6 (33).
+- [ ] En `public` solo existen las tablas de `SCHEMA.md`: 4 de la Fase 0, 6 de la Fase 1, 5 de la Fase 3, 8 de la Fase 4, 10 de la Fase 6 y 2 de la Fase 7 (35).
 - [ ] Todos los `supabase/tests/*_verify.sql` terminan con `RLS_VERIFY_OK` y no dejan datos.
 - [ ] La persona extraña no ve perfiles, amistades ni grupos ajenos.
 - [ ] `private` oculta el perfil a amigos y miembros de grupo.
@@ -74,6 +78,11 @@ Comprobar en la migración **y** en la base de datos viva.
 - [ ] Quien no es del grupo no lee ni escribe sus gastos, torneos, votaciones o listas.
 - [ ] Un gasto cuyas partes no suman el total se rechaza, y un torneo desfasado da `stale_hangout`.
 - [ ] Borrar una cuenta no descuadra los gastos del resto.
+- [ ] `game_playlists` y `game_playlist_tracks` no aceptan escrituras directas, y nadie de la API lee `private.daily_usage` ni `private.daily_limits`.
+- [ ] Una lista `private` solo la oye su dueño; un bloqueo o salir del grupo cortan el acceso.
+- [ ] Nadie puede pisar ni borrar la lista compartida de un juego, y deja de verse a los 25 días.
+- [ ] La base rechaza direcciones que no sean de Spotify o YouTube y los `external_id` con otra forma.
+- [ ] `register_shelf_scan` rechaza a menores de 18, y nadie pasa del límite duro.
 
 Aviso esperado del linter: "SECURITY DEFINER function executable by authenticated". Es intencionado en las RPC de `SCHEMA.md`.
 
@@ -96,6 +105,9 @@ Aviso esperado del linter: "SECURITY DEFINER function executable by authenticate
 - [ ] La lógica de comparación del escaneo y de las actualizaciones está en `packages/core`, sin nada nativo.
 - [ ] Un escaneo nunca borra ni cambia nada por su cuenta: solo guarda lo marcado.
 - [ ] Cada fallo de un proveedor externo da un mensaje claro, incluido BGG sin token.
+- [ ] El Worker comprueba la foto (tipo y tamaño) y apunta el escaneo antes de llamar a Gemini.
+- [ ] El cruce entre lo que lee la IA y el catálogo, y las reglas de las listas, están en `packages/core`, sin red.
+- [ ] El escáner solo guarda lo marcado y no duplica lo que ya se tiene.
 
 ## Gate 4: Performance & UX (ALTO)
 
@@ -113,6 +125,9 @@ Aviso esperado del linter: "SECURITY DEFINER function executable by authenticate
 - [ ] Los utilitarios, los ocho juegos en un móvil y las quedadas del dispositivo funcionan sin conexión ni cuenta.
 - [ ] Una partida, un marcador o un reloj siguen ahí al recargar.
 - [ ] El rol secreto solo se ve mientras se mantiene pulsado.
+- [ ] El escáner, la banda sonora, el editor y el mini-reproductor están cada uno en su chunk, y ninguno en el JS inicial.
+- [ ] La música sigue sonando, sin recargar, al cambiar de pantalla y al abrir una ficha.
+- [ ] El vídeo de YouTube mide 200×200 px o más, no lo tapa nada y se puede tocar, también con un diálogo abierto.
 - [ ] Con la letra del sistema al 130 %, los nombres del menú de abajo se leen enteros en 360 px.
 - [ ] La web compilada con `--base=/GameBox/` se instala y abre sin conexión, y el manifiesto, `sw.js`, los avisos y los enlaces se quedan en esa carpeta.
 - [ ] En `oled`, el lienzo de Pictionary y el selector de dedos también son `rgb(0, 0, 0)`.
