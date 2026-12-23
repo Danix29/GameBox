@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { gameKindSchema, motivationSchema } from './catalog.ts';
-import type { GameKind, Motivation } from './constants.ts';
+import { motivationSchema } from './catalog.ts';
+import { GAME_KINDS, type GameKind, type Motivation } from './constants.ts';
 import { visibilitySchema } from './schemas.ts';
 import { normalizeTitle } from './title.ts';
 
@@ -73,7 +73,8 @@ export const musicSearchQuerySchema = z.strictObject({
     .max(200)
     .transform((text) => text.replace(/[^\p{L}\p{N}\p{M} '&:.,!?]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 100))
     .pipe(z.string().min(2)),
-  kind: gameKindSchema,
+  /** `any` looks for the text as it is, for whoever is choosing songs by hand. */
+  kind: z.enum([...GAME_KINDS, 'any']),
   mood: motivationSchema.optional(),
 });
 
@@ -253,7 +254,8 @@ const KIND_QUERIES: Record<GameKind, string> = {
 };
 
 /** Nothing on YouTube is called «Impostor» because of our game, so party games go by mood. */
-export function musicQueries({ q, kind, mood }: MusicSearchQuery): { exact: string | null; themed: string } {
+export function musicQueries({ q, kind, mood }: MusicSearchQuery): { exact: string | null; themed: string | null } {
+  if (kind === 'any') return { exact: q, themed: null };
   const exact = kind === 'video' ? `${q} original soundtrack` : kind === 'board' ? `${q} board game music` : null;
   return { exact, themed: mood ? MOOD_QUERIES[mood] : KIND_QUERIES[kind] };
 }

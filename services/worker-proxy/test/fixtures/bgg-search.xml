@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<items total="6" termsofuse="https://boardgamegeek.com/xmlapi/termsofuse">
+  <item type="boardgame" id="27710"><name type="primary" value="Catan Dice Game"/><yearpublished value="2007"/></item>
+  <item type="boardgame" id="325"><name type="primary" value="CATAN: Seafarers"/><yearpublished value="1997"/></item>
+  <item type="boardgame" id="13"><name type="alternate" value="Los Colonos de Cat&#225;n"/><yearpublished value="1995"/></item>
+  <item type="boardgameexpansion" id="325"><name type="primary" value="CATAN: Seafarers"/><yearpublished value="1997"/></item>
+  <item type="boardgame" id="99"><name type="primary" value="&lt;b&gt;Colonos&lt;/b&gt;"/></item>
+  <item type="boardgame" id="x"><name type="primary" value="Bad id"/></item>
+</items>

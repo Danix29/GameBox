@@ -176,6 +176,7 @@ describe('search', () => {
     expect(musicQueries({ q: 'Hades', kind: 'video' }).exact).toBe('Hades original soundtrack');
     expect(musicQueries({ q: 'Tabú', kind: 'party' })).toEqual({ exact: null, themed: 'fun party game background music' });
     expect(musicQueries({ q: 'Dados', kind: 'utility' }).exact).toBeNull();
+    expect(musicQueries({ q: 'lofi jazz', kind: 'any' })).toEqual({ exact: 'lofi jazz', themed: null });
   });
   it('knows if a video is about the game', () => {
     expect(namesGame('CATÁN – Music to play (1 hour)', 'Catan')).toBe(true);

@@ -289,4 +289,5 @@ export type ExternalProvider = z.infer<typeof externalProviderSchema>;
 export type ExternalSyncResult = z.infer<typeof externalSyncResultSchema>;
 export type ExternalGames = z.infer<typeof externalGamesSchema>;
 export type BggSearchResult = z.infer<typeof bggSearchResultSchema>;
+export type ProxyFailure = z.infer<typeof proxyErrorSchema>;
 export type ProxyErrorCode = (typeof PROXY_ERROR_CODES)[number];

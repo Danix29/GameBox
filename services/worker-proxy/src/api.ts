@@ -1,4 +1,5 @@
 import { translateRequestSchema } from '@gamebox/core';
+import { musicSearchQuerySchema } from '@gamebox/core/music';
 import type { z } from 'zod';
 import { createAuthenticator } from './auth.ts';
 import type { Handler } from './cors.ts';
@@ -6,8 +7,12 @@ import type { Deps, Env } from './env.ts';
 import { ProxyError } from './errors.ts';
 import { collectionQuerySchema, createBgg, thingQuerySchema } from './providers/bgg.ts';
 import { createDeepl } from './providers/deepl.ts';
+import { createGemini, readPhoto } from './providers/gemini.ts';
 import { createIgdb, gameIdSchema, searchQuerySchema, type IgdbCredentials } from './providers/igdb.ts';
+import { createSpotify } from './providers/spotify.ts';
 import { createSteam, ownedQuerySchema } from './providers/steam.ts';
+import { createYoutube } from './providers/youtube.ts';
+import { registerScan, scanQuerySchema } from './scan-quota.ts';
 import { readLimited } from './upstream.ts';
 
 /** 4,000 characters, each at worst a \uXXXX escape, plus the JSON around them. */
@@ -60,6 +65,9 @@ export function createApi(deps: Deps): Handler {
   const steam = createSteam(deps);
   const igdb = createIgdb(deps);
   const deepl = createDeepl(deps);
+  const gemini = createGemini(deps);
+  const youtube = createYoutube(deps);
+  const spotify = createSpotify(deps);
 
   // Input is checked before the secret, so a bad request is always a 400.
   const routes: Route[] = [
@@ -78,6 +86,11 @@ export function createApi(deps: Deps): Handler {
         const { ids } = parse(thingQuerySchema, readQuery(url));
         return bgg.things(ids, secret(env.BGG_BEARER_TOKEN, 'bgg'));
       },
+    },
+    {
+      method: 'GET',
+      path: /^\/api\/bgg\/search$/,
+      handle: ({ url, env }) => bgg.search(parse(searchQuerySchema, readQuery(url)).q, secret(env.BGG_BEARER_TOKEN, 'bgg')),
     },
     {
       method: 'GET',
@@ -105,6 +118,30 @@ export function createApi(deps: Deps): Handler {
         const apiKey = secret(env.DEEPL_API_KEY, 'deepl');
         await enforceLimit(env.TRANSLATE_LIMITER, `user:${user}`);
         return deepl.translate(text, apiKey);
+      },
+    },
+    {
+      method: 'GET',
+      path: /^\/api\/music\/search$/,
+      handle: async ({ url, env, user }) => {
+        const query = parse(musicSearchQuerySchema, readQuery(url));
+        const apiKey = secret(env.YOUTUBE_API_KEY, 'youtube');
+        await enforceLimit(env.MUSIC_LIMITER, `user:${user}`);
+        const [found, playlists] = await Promise.all([youtube.search(query, apiKey), spotify.suggest(query, env)]);
+        return { provider: 'youtube', ...found, playlists };
+      },
+    },
+    {
+      method: 'POST',
+      path: /^\/api\/vision\/scan-shelf$/,
+      handle: async ({ request, url, env, user }) => {
+        const { bypassSoftLimit } = parse(scanQuerySchema, readQuery(url));
+        const photo = await readPhoto(request);
+        const apiKey = secret(env.GEMINI_API_KEY, 'gemini');
+        await enforceLimit(env.SCAN_LIMITER, `user:${user}`);
+        // Counted before asking: a failed answer has spent the shared quota all the same.
+        const usage = await registerScan(deps, env, request.headers.get('Authorization') ?? '', bypassSoftLimit);
+        return { detections: await gemini.scanShelf(photo, apiKey, env.GEMINI_MODEL), usage };
       },
     },
   ];

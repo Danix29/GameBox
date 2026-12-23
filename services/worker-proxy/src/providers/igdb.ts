@@ -24,7 +24,7 @@ const FIELDS = [
   'age_ratings.rating_category.rating', 'external_games.uid', 'external_games.external_game_source.name',
 ].join(',');
 
-/** Quotes, backslashes and semicolons would let a search text rewrite the query. */
+/** Quotes, backslashes and semicolons would let a search text rewrite the query. BGG shares it. */
 export const searchQuerySchema = z.strictObject({
   q: z
     .string()
