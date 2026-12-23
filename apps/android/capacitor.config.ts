@@ -8,7 +8,6 @@ const config: CapacitorConfig = {
   loggingBehavior: 'debug',
   server: { androidScheme: 'https' },
   android: {
-    backgroundColor: '#e6eeff',
     // MainActivity places the content itself, also on phones with an old WebView.
     adjustMarginsForEdgeToEdge: 'disable',
   },
