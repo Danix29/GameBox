@@ -52,6 +52,9 @@
   });
   onDestroy(() => scan.stop());
 
+  /** On a phone the news come up below the fold. */
+  const reveal = (block: ScrollLogicalPosition) => (node: HTMLElement) => node.scrollIntoView({ block });
+
   function readFiles(event: Event & { currentTarget: HTMLInputElement }) {
     const input = event.currentTarget;
     notice = '';
@@ -90,18 +93,18 @@
         <input class="sr-only" type="file" accept="image/*" capture="environment" disabled={action.busy} onchange={readFiles} />
       </label>
       <label class="btn btn-quiet pick">
-        Elegir de la galería
+        De la galería
         <input class="sr-only" type="file" accept="image/*" multiple disabled={action.busy} onchange={readFiles} />
       </label>
     </div>
     <p class="hint">
       La foto se reduce aquí y la lee Google Gemini. GameBox no la guarda. Mejor sin personas ni papeles a la vista.
-      {#if scan.usage && !scan.askToGoOn}<span class="block">Hoy llevas {scan.usage.used} de {scan.usage.limit} fotos.</span>{/if}
+      {#if scan.usage && !scan.askToGoOn}<span class="block">Hoy llevas {scan.usage.used} fotos, de {scan.usage.limit} recomendadas.</span>{/if}
     </p>
   </div>
 
   {#if scan.askToGoOn && scan.usage}
-    <div class="notice-box grid justify-items-start gap-3" role="alert">
+    <div class="notice-box grid justify-items-start gap-3" role="alert" {@attach reveal('nearest')}>
       <p>
         Hoy has leído {scan.usage.used} fotos y lo recomendado son {scan.usage.limit}. El servicio es gratuito y lo
         compartís todos los que usáis GameBox.
@@ -111,13 +114,13 @@
   {/if}
 
   <div class="flex flex-wrap items-center gap-3 empty:hidden" role="status">
-    {#if doing}<p class={{ 'font-semibold': doing === notice }}>{doing}</p>{/if}
+    {#if doing}<p {@attach reveal('nearest')} class={{ 'font-semibold': doing === notice }}>{doing}</p>{/if}
     {#if scan.waitingFor.length > 0}
       <button type="button" class="btn btn-quiet" onclick={() => scan.stopSearching()}>No buscar más</button>
     {/if}
   </div>
   {#if scan.error}
-    <div class="grid justify-items-start gap-2" role="alert">
+    <div class="grid justify-items-start gap-2" role="alert" {@attach reveal('nearest')}>
       <p class="text-danger">{scan.error}</p>
       {#if scan.photosLeft > 0}
         <button type="button" class="btn btn-quiet" onclick={() => scan.read([])}>Volver a intentarlo</button>
@@ -128,7 +131,7 @@
 
   {#if scan.items.length > 0}
     <section class="grid gap-4" aria-labelledby="scan-title">
-      <h3 id="scan-title">{scan.items.length === 1 ? 'Hemos visto 1 juego' : `Hemos visto ${scan.items.length} juegos`}</h3>
+      <h3 id="scan-title" {@attach reveal('start')}>{scan.items.length === 1 ? 'Hemos visto 1 juego' : `Hemos visto ${scan.items.length} juegos`}</h3>
       <ul class="grid gap-3">
         {#each scan.items as item (item.key)}
           <li><ScanCard {item} {scan} isWaiting={scan.waitingFor.includes(item.key)} /></li>

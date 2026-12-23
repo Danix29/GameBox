@@ -1,6 +1,7 @@
 <script lang="ts">
   import { spotifyEmbedUrl, trackUrl } from '@gamebox/core/music';
   import Icon from '../components/Icon.svelte';
+  import { placeDock } from './dock.ts';
   import { player } from './player.svelte.ts';
   import YoutubeFrame from './YoutubeFrame.svelte';
 
@@ -56,7 +57,7 @@
   }
 </script>
 
-<section class={['dock', { 'is-spotify': isSpotify }]} aria-label="Música" bind:offsetHeight={height}>
+<section class={['dock', { 'is-spotify': isSpotify }]} aria-label="Música" bind:offsetHeight={height} {@attach placeDock}>
   {#if isListOpen}
     <ol class="queue">
       {#each tracks as song, index (index)}
@@ -155,6 +156,12 @@
       opacity 200ms var(--ease-out);
   }
 
+  /* A dialog covers the menu. */
+  :global(dialog) > .dock {
+    bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
   @starting-style {
     .dock {
       opacity: 0;
@@ -176,7 +183,7 @@
     align-content: space-between;
     gap: 0.5rem;
     min-width: 0;
-    padding: 0.75rem;
+    padding: 0.5rem;
   }
 
   .title {
@@ -190,16 +197,20 @@
     overflow-wrap: anywhere;
   }
 
+  /* Two rows of three beside the video, one row when it is folded. */
   .buttons {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .is-folded + .side .buttons,
+  .is-spotify .buttons {
+    grid-template-columns: repeat(auto-fit, minmax(2.75rem, 1fr));
   }
 
   .buttons button {
     display: grid;
-    flex: 1 0 2.75rem;
     place-items: center;
-    max-width: 4rem;
     height: 2.75rem;
     cursor: pointer;
     transition: transform 160ms var(--ease-out);
@@ -243,7 +254,8 @@
   }
 
   @media (min-width: 768px) {
-    .dock {
+    .dock,
+    :global(dialog) > .dock {
       right: 1.5rem;
       bottom: 1.5rem;
       left: auto;

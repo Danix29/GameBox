@@ -27,7 +27,9 @@
     onclick={toggle}
   >
     <Icon name={isPlaying ? 'pause' : 'music'} size={18} />
-    {#if action.busy}Buscando…{:else if isShort}Música{:else}{isPlaying ? 'Quitar música' : 'Poner música'}{/if}
+    <span class={{ 'max-md:sr-only': isShort }}>
+      {#if action.busy}Buscando…{:else if isShort}Música{:else}{isPlaying ? 'Quitar música' : 'Poner música'}{/if}
+    </span>
   </button>
   {#if action.error}<p class="basis-full" role="alert">{action.error}</p>{/if}
 {/if}

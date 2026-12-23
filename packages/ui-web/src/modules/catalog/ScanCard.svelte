@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { ExternalGame } from '@gamebox/core';
+  import { normalizeTitle, type ExternalGame } from '@gamebox/core';
   import { PLATFORM_IDS } from '@gamebox/core/constants';
   import type { ScanConfidence, ShelfScanResolvedItem } from '@gamebox/core/shelf-scan';
   import { Action } from '../../lib/action.svelte.ts';
@@ -46,7 +46,7 @@
     <span class="w-16"><Cover game={cover} /></span>
     <span class="min-w-0">
       <span class="block leading-tight font-semibold break-words">{item.title}</span>
-      {#if item.title !== item.detection.title}
+      {#if normalizeTitle(item.title) !== normalizeTitle(item.detection.title)}
         <span class="hint block break-words">En la foto: {item.detection.title}</span>
       {/if}
       {#if isWaiting}<span class="hint block">Buscando portada…</span>{/if}
