@@ -1,6 +1,7 @@
 import {
+  isAboutPlaying,
+  isGameMusic,
   musicQueries,
-  namesGame,
   TRACK_SECONDS_MAX,
   TRACK_TITLE_MAX,
   trackSchema,
@@ -23,6 +24,8 @@ const RESULTS = 25;
 const TRACKS_WANTED = 15;
 /** Shorter ones are trailers of trailers and sound effects. */
 const MIN_SECONDS = 45;
+/** «Music», the same number in every country. */
+const MUSIC_CATEGORY = '10';
 
 const searchSchema = z.object({ items: z.array(z.unknown()).default([]) });
 const foundSchema = z.object({ id: z.object({ videoId: youtubeIdSchema }) });
@@ -92,7 +95,7 @@ export function createYoutube(deps: Deps) {
     const found = await read(
       'search',
       {
-        part: 'snippet', type: 'video', videoEmbeddable: 'true', videoSyndicated: 'true', safeSearch: 'strict',
+        part: 'snippet', type: 'video', videoCategoryId: MUSIC_CATEGORY, videoEmbeddable: 'true', videoSyndicated: 'true', safeSearch: 'strict',
         maxResults: String(RESULTS), q: text,
       },
       apiKey,
@@ -119,10 +122,11 @@ export function createYoutube(deps: Deps) {
       const { exact, themed } = musicQueries(query);
       if (exact) {
         const found = await find(exact, apiKey);
-        const tracks = themed ? found.filter(({ title }) => namesGame(title, query.q)) : found;
+        const tracks = themed ? found.filter(({ title }) => isGameMusic(title, query.q)) : found;
         if (tracks.length > 0 || !themed) return { isExact: true, tracks: tracks.slice(0, TRACKS_WANTED) };
       }
-      return { isExact: false, tracks: themed ? (await find(themed, apiKey)).slice(0, TRACKS_WANTED) : [] };
+      const ambient = themed ? (await find(themed, apiKey)).filter(({ title }) => !isAboutPlaying(title)) : [];
+      return { isExact: false, tracks: ambient.slice(0, TRACKS_WANTED) };
     },
   };
 }
