@@ -252,18 +252,35 @@ const KIND_QUERIES: Record<GameKind, string> = {
   utility: 'game night background music',
 };
 
+/** «Catan: El Juego» is «Catan» for whoever names a video. */
+const GENERIC_SUBTITLE =
+  /(?<=\S)(?::|\s[-–—])\s*(?:el |the )?(?:juego(?: de (?:mesa|tablero|cartas))?|(?:board |card )?game)\s*$/iu;
+const shortName = (title: string): string => title.replace(GENERIC_SUBTITLE, '');
+
+const MUSIC_WORDS =
+  /\b(?:music|musica|soundtracks?|ost|bso|bgm|banda sonora|score|themes?|songs?|cancion(?:es)?|ambien(?:t|ce|te)|ambiance|instrumental|playlist|lofi)\b/;
+const TALK_WORDS =
+  /\b(?:tutorial(?:es|s)?|how to|como (?:se )?jueg[ao]|como jugar|let ?s play|reviews?|resena|unboxing|walkthrough|playthrough|reaction|reaccion|explained|reglas|rules|chords|acordes|karaoke|lessons?|podcast)\b/;
+
 /** Nothing on YouTube is called «Impostor» because of our game, so party games go by mood. */
 export function musicQueries({ q, kind, mood }: MusicSearchQuery): { exact: string | null; themed: string | null } {
   if (kind === 'any') return { exact: q, themed: null };
-  const exact = kind === 'video' ? `${q} original soundtrack` : kind === 'board' ? `${q} board game music` : null;
+  const name = shortName(q);
+  const exact = kind === 'video' ? `${name} original soundtrack` : kind === 'board' ? `${name} board game music` : null;
   return { exact, themed: mood ? MOOD_QUERIES[mood] : KIND_QUERIES[kind] };
 }
 
 /** If every word of the game is in the name of the video. */
 export function namesGame(videoTitle: string, gameTitle: string): boolean {
   const words = new Set(normalizeTitle(videoTitle).split(' '));
-  return normalizeTitle(gameTitle).split(' ').every((word) => words.has(word));
+  return normalizeTitle(shortName(gameTitle)).split(' ').every((word) => words.has(word));
 }
+
+/** Tutorials, reviews and matches name the game too, and some are filed as music. */
+export const isAboutPlaying = (videoTitle: string): boolean => TALK_WORDS.test(normalizeTitle(videoTitle));
+
+export const isGameMusic = (videoTitle: string, gameTitle: string): boolean =>
+  namesGame(videoTitle, gameTitle) && MUSIC_WORDS.test(normalizeTitle(videoTitle)) && !isAboutPlaying(videoTitle);
 
 /** «3:32», or «1:02:05» from one hour on. */
 export function formatDuration(seconds: number): string {

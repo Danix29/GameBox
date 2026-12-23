@@ -3,6 +3,7 @@ import {
   addTracks,
   formatDuration,
   gamePlaylistSchema,
+  isGameMusic,
   isPlayable,
   isSameSong,
   melodiceUrl,
@@ -179,6 +180,33 @@ describe('search', () => {
     expect(namesGame('CATÁN – Music to play (1 hour)', 'Catan')).toBe(true);
     expect(namesGame('Catania by night', 'Catan')).toBe(false);
     expect(namesGame('Brass band', 'Brass: Birmingham')).toBe(false);
+  });
+  it('leaves out of the name what only says that it is a game', () => {
+    expect(musicQueries({ q: 'Catan: El Juego', kind: 'board' }).exact).toBe('Catan board game music');
+    expect(musicQueries({ q: 'Dune - The Board Game', kind: 'board' }).exact).toBe('Dune board game music');
+    expect(musicQueries({ q: 'Brass: Birmingham', kind: 'board' }).exact).toBe('Brass: Birmingham board game music');
+    expect(musicQueries({ q: 'The Game', kind: 'board' }).exact).toBe('The Game board game music');
+    expect(namesGame('Catan music', 'Catan: El Juego')).toBe(true);
+  });
+  it.each([
+    ['CATÁN – Music to play (1 hour)', 'Catan: El Juego'],
+    ['Hades - Original Soundtrack', 'Hades'],
+    ['Geometry Dash OST: Stereo Madness', 'Geometry Dash'],
+    ['Banda sonora de Catan', 'Catan'],
+  ])('takes «%s» as music', (video, game) => {
+    expect(isGameMusic(video, game)).toBe(true);
+  });
+  it.each([
+    ['Catan - El juego de tablero - Tutorial rápido', 'Catan: El Juego'],
+    ['Catan: how to play, with music', 'Catan'],
+    ['Cómo se juega a Catan (música de fondo)', 'Catan'],
+    ['Bounce Off Ping Pong Game', 'Bounce-Off'],
+    ['Father & Son PLAY BOUNCE OFF! / The Trick Shot Game!', 'Bounce-Off'],
+    ['Bounce-Off Chords: Introduction (46 seconds)', 'Bounce-Off'],
+    ['Bounce Off', 'Bounce-Off'],
+    ['Relaxing music', 'Catan'],
+  ])('does not take «%s» as music', (video, game) => {
+    expect(isGameMusic(video, game)).toBe(false);
   });
   it('writes durations', () => {
     expect([5, 212, 3600, 3725].map(formatDuration)).toEqual(['0:05', '3:32', '1:00:00', '1:02:05']);
