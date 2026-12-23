@@ -180,7 +180,7 @@
     if (isReduced() || (held.dx === 0 && held.dy === 0)) return;
     held.element.animate([{ transform: from }, { transform: 'none' }], {
       duration: 320,
-      easing: 'cubic-bezier(0.2, 0.9, 0.3, 1.25)',
+      easing: 'cubic-bezier(0.23, 1, 0.32, 1)',
     });
   }
 
@@ -227,12 +227,12 @@
   </div>
 
   <div class="votes" role="group" aria-label="Tu voto">
-    <button type="button" class="vote [--face:var(--red)]" disabled={!current} aria-keyshortcuts="ArrowLeft" onclick={() => vote('no')}>
+    <button type="button" class="vote is-no" disabled={!current} aria-keyshortcuts="ArrowLeft" onclick={() => vote('no')}>
       <Glyph name="no" size={26} />No
     </button>
     <button
       type="button"
-      class="vote is-small [--face:#3d4380]"
+      class="vote is-small"
       disabled={!current || vetoesLeft === 0}
       aria-keyshortcuts="V"
       aria-label="Vetar. Te {vetoesLeft === 1 ? 'queda 1 veto' : `quedan ${vetoesLeft} vetos`}"
@@ -242,14 +242,14 @@
     </button>
     <button
       type="button"
-      class="vote is-small [--face:var(--blue)]"
+      class="vote is-small"
       disabled={!current}
       aria-keyshortcuts="ArrowUp"
       onclick={() => vote('superlike')}
     >
       <Glyph name="superlike" size={22} />Súper
     </button>
-    <button type="button" class="vote [--face:var(--green)]" disabled={!current} aria-keyshortcuts="ArrowRight" onclick={() => vote('yes')}>
+    <button type="button" class="vote is-yes" disabled={!current} aria-keyshortcuts="ArrowRight" onclick={() => vote('yes')}>
       <Glyph name="yes" size={26} />Sí
     </button>
   </div>
@@ -273,7 +273,7 @@
   .slot {
     position: absolute;
     inset: 0;
-    transition: transform 220ms cubic-bezier(0.2, 0.9, 0.3, 1.1);
+    transition: transform 220ms var(--ease-out);
   }
 
   .draggable {
@@ -296,42 +296,40 @@
 
   .stamp {
     position: absolute;
-    top: 2rem;
-    padding: 0.125rem 0.875rem;
-    border: 5px solid currentColor;
-    border-radius: 1rem;
-    background: var(--surface);
-    font-family: var(--font-display);
-    font-size: 2.25rem;
+    top: 1.5rem;
+    padding: 0.25rem 1rem;
+    border-radius: var(--radius);
+    color: var(--ground);
+    font-size: 1.875rem;
     font-weight: 700;
     opacity: 0;
     pointer-events: none;
   }
 
   .stamp.yes {
-    left: 1.5rem;
-    color: var(--green);
-    transform: rotate(-14deg);
+    left: 1.25rem;
+    background: var(--good);
+    transform: rotate(-8deg);
   }
 
   .stamp.no {
-    right: 1.5rem;
-    color: var(--red);
-    transform: rotate(14deg);
+    right: 1.25rem;
+    background: var(--danger);
+    transform: rotate(8deg);
   }
 
   .stamp.superlike {
-    top: auto;
-    bottom: 5rem;
+    top: 40%;
     left: 50%;
-    color: var(--blue);
-    transform: translateX(-50%) rotate(-6deg);
+    background: var(--accent);
+    color: var(--on-accent);
+    transform: translateX(-50%);
   }
 
   .votes {
     display: grid;
     grid-template-columns: 1.25fr 1fr 1fr 1.25fr;
-    gap: 0.625rem;
+    gap: 0.5rem;
   }
 
   .vote {
@@ -340,14 +338,21 @@
     align-content: center;
     gap: 0.125rem;
     min-height: 4.25rem;
-    border-radius: 1.125rem;
-    background: var(--face);
-    color: #ffffff;
-    font-family: var(--font-display);
+    border: 1px solid var(--edge);
+    border-radius: var(--radius);
     font-weight: 600;
     cursor: pointer;
-    box-shadow: 0 5px 0 color-mix(in srgb, var(--face), #000 35%);
-    transition: transform 120ms ease-out;
+    transition: transform 160ms var(--ease-out);
+  }
+
+  .vote.is-no {
+    color: var(--danger);
+  }
+
+  .vote.is-yes {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
   }
 
   .vote.is-small {
@@ -355,11 +360,11 @@
   }
 
   .vote:active:not(:disabled) {
-    transform: translateY(4px);
+    transform: scale(0.96);
   }
 
   .vote:disabled {
-    opacity: 0.5;
+    opacity: 0.45;
     cursor: not-allowed;
   }
 </style>

@@ -221,8 +221,8 @@
 
   .notice {
     padding: 0.5rem 0.875rem;
-    border: 2px solid var(--yellow);
-    border-radius: 0.875rem;
+    border: 1px solid var(--accent-text);
+    border-radius: var(--radius);
   }
 
   @media (min-width: 1024px) {

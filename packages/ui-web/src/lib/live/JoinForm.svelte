@@ -25,7 +25,7 @@
     <label class="field">
       Código de la sala
       <input
-        class="input font-display text-xl tracking-widest uppercase"
+        class="input text-xl tracking-widest uppercase"
         bind:value={code}
         maxlength="10"
         autocomplete="off"

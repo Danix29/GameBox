@@ -243,7 +243,10 @@ importers:
       '@capacitor/core':
         specifier: ^7.6.11
         version: 7.6.11
-      '@fontsource-variable/fredoka':
+      '@fontsource-variable/familjen-grotesk':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource-variable/red-hat-mono':
         specifier: ^5.3.1
         version: 5.3.1
       '@gamebox/core':
@@ -1094,8 +1097,11 @@ packages:
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
-  '@fontsource-variable/fredoka@5.3.1':
-    resolution: {integrity: sha512-3LRAz0YVjTw/B4oa9T3J0uN/cuEbrGYXEeWHRvAkqLuhYwgAnLRJA7aeTBC0K2VezY+wXSfYRbhgVLVvJtbr9w==}
+  '@fontsource-variable/familjen-grotesk@5.3.1':
+    resolution: {integrity: sha512-BePmNYuVVU2kAVccQLLwEFksm/yCPQr8AElWWJ8Jt/O7sU+tTLNFRBpru4wd5JzGTLvh3jULAQ6dCsY08+t+eA==}
+
+  '@fontsource-variable/red-hat-mono@5.3.1':
+    resolution: {integrity: sha512-4JAvC9VG4dMC7gF35KzG6KMNIcKCEPNnQp2eKYcH/j/sXcODB09nsgr1c01wqLUbL1Muz4hPSEmVskjLsS47KQ==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -4788,7 +4794,9 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
-  '@fontsource-variable/fredoka@5.3.1': {}
+  '@fontsource-variable/familjen-grotesk@5.3.1': {}
+
+  '@fontsource-variable/red-hat-mono@5.3.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

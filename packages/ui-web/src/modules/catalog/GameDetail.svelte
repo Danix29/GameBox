@@ -190,7 +190,7 @@
           {#if game.motivations.length > 0}
             <ul class="flex flex-wrap gap-2" aria-label="Qué ofrece">
               {#each game.motivations as motivation (motivation)}
-                <li class="chip">{MOTIVATION_LABELS[motivation]}</li>
+                <li class="tag">{MOTIVATION_LABELS[motivation]}</li>
               {/each}
             </ul>
           {/if}
@@ -316,25 +316,24 @@
     gap: 0.625rem 1rem;
   }
 
+  .facts > div {
+    padding-top: 0.375rem;
+    border-top: 1px solid var(--ink);
+  }
+
   dt {
     color: var(--muted);
     font-size: 0.875rem;
   }
 
   dd {
+    font-size: 1.125rem;
     font-weight: 600;
-  }
-
-  .chip {
-    padding: 0.125rem 0.75rem;
-    border: 2px solid var(--line);
-    border-radius: 999px;
-    font-size: 0.875rem;
-    font-weight: 600;
+    line-height: 1.25;
   }
 
   .mine {
     padding-top: 1.25rem;
-    border-top: 2px solid var(--line);
+    border-top: 1px solid var(--line);
   }
 </style>

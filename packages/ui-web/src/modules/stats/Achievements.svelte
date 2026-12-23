@@ -128,7 +128,7 @@
     height: 0.625rem;
     overflow: hidden;
     border: 0;
-    border-radius: 0.25rem;
+    border-radius: var(--radius);
     background: color-mix(in srgb, var(--data) 22%, var(--surface));
     appearance: none;
   }
@@ -138,7 +138,7 @@
   }
 
   progress::-webkit-progress-value {
-    border-radius: 0 0.25rem 0.25rem 0;
+    border-radius: var(--radius);
     background: var(--data);
   }
 

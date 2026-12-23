@@ -4,8 +4,8 @@
 
   const {
     title,
-    color = 'var(--yellow)',
-    ink = '#1b1f4b',
+    color = 'var(--accent)',
+    ink = 'var(--on-accent)',
     againLabel = 'Otra ronda',
     onagain,
     children,
@@ -39,16 +39,16 @@
     display: grid;
     gap: 0.75rem;
     padding: 1.75rem 1.25rem;
-    border-radius: 1.75rem;
+    border-radius: var(--radius);
     text-align: center;
     overflow-wrap: anywhere;
-    animation: land 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+    animation: land 320ms var(--ease-out);
   }
 
   @keyframes land {
     from {
       opacity: 0;
-      transform: scale(0.9);
+      transform: scale(0.96);
     }
   }
 </style>

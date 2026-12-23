@@ -239,7 +239,7 @@
         <ul class="grid grid-cols-1 gap-3">
           {#each results as game (game.external_ids.igdb_id)}
             <li class="grid grid-cols-[4rem_1fr_auto] items-center gap-3">
-              <Cover game={{ ...game, normalized_title: game.title }} />
+              <Cover {game} />
               <span class="min-w-0 font-semibold break-words">{game.title}</span>
               <button class="btn btn-quiet" disabled={action.busy} aria-label="Añadir {game.title}" onclick={() => addResult(game)}>
                 Añadir

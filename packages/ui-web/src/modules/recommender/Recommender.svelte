@@ -1,11 +1,15 @@
 <script lang="ts">
+  import { MediaQuery } from 'svelte/reactivity';
+  import { MOTIVATION_LABELS } from '@gamebox/core/constants';
   import { library } from '../../lib/library.svelte.ts';
   import { plays } from '../../lib/plays.svelte.ts';
   import AdvancedFilters from '../../lib/components/AdvancedFilters.svelte';
+  import Modal from '../../lib/components/Modal.svelte';
   import FilterPanel from './FilterPanel.svelte';
   import { GameNight } from './night.svelte.ts';
   import ParticipantPicker from './ParticipantPicker.svelte';
-  import ResultCard from './ResultCard.svelte';
+  import BestResult from './BestResult.svelte';
+  import ResultRow from './ResultRow.svelte';
   import { seatNames, TIEBREAK_MAX, TIEBREAK_MIN } from '../../lib/tiebreak.ts';
 
   const PAGE = 12;
@@ -16,8 +20,9 @@
 
   let limit = $state(PAGE);
   let isDeciding = $state(false);
-  let results: HTMLElement | undefined = $state();
-  let areResultsVisible = $state(true);
+  /** With room for it, the questions stay next to the answers. On a phone they wait in a sheet. */
+  const isWide = new MediaQuery('min-width: 1024px');
+  let isAsking = $state(false);
 
   /** Only games that suit everyone reach the tiebreak. */
   const finalists = $derived(
@@ -29,30 +34,47 @@
   const names = $derived(seatNames(night.participants.map(({ name }) => name), night.players));
   const total = $derived(night.results.length);
   const label = $derived(total === 1 ? '1 juego' : `${total} juegos`);
+  const [best, others] = $derived([night.results[0], night.results.slice(1, limit)]);
+  const people = $derived(
+    night.participants.map(({ id, name }) => ({
+      id,
+      name,
+      isGuest: night.setup.guests.some((guest) => guest.id === id),
+    })),
+  );
+  const summary = $derived.by(() => {
+    const { motivations, maxDurationMin } = night.filters;
+    return [
+      night.players === 1 ? '1 jugador' : `${night.players} jugadores`,
+      maxDurationMin === null ? 'sin prisa' : `hasta ${maxDurationMin} min`,
+      ...motivations.map((motivation) => MOTIVATION_LABELS[motivation].toLowerCase()),
+    ].join(', ');
+  });
 
   $effect(() => library.connect());
   $effect(() => plays.connect());
   const ready = night.restore().then(() => void night.load());
-
-  $effect(() => {
-    if (!results) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      areResultsVisible = entry?.isIntersecting ?? true;
-    });
-    observer.observe(results);
-    return () => observer.disconnect();
-  });
-
-  function showResults() {
-    const isReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    results?.scrollIntoView({ behavior: isReduced ? 'auto' : 'smooth' });
-    results?.focus({ preventScroll: true });
-  }
 </script>
 
 <svelte:window ononline={() => void night.load()} />
 
-<h1 class="mb-5">Recomendador</h1>
+{#snippet questions()}
+  <ParticipantPicker {night} />
+  <FilterPanel {night} />
+  {#if night.isAdvanced}
+    <AdvancedFilters filters={night.setup.filters} onfilter={(patch) => night.filter(patch)} />
+  {/if}
+  <button
+    type="button"
+    class="btn btn-quiet justify-self-start"
+    aria-expanded={night.isAdvanced}
+    onclick={() => (night.isAdvanced = !night.isAdvanced)}
+  >
+    {night.isAdvanced ? 'Quitar las opciones avanzadas' : 'Más opciones'}
+  </button>
+{/snippet}
+
+<h1 class="sr-only">Recomendador</h1>
 
 {#await ready}
   <p class="text-muted" role="status">Preparando la mesa…</p>
@@ -72,59 +94,48 @@
       </div>
     {/if}
     <div class="layout">
-      <div class="grid content-start gap-4">
-        <ParticipantPicker {night} />
-        <FilterPanel {night} />
-        {#if night.isAdvanced}<AdvancedFilters
-            filters={night.setup.filters}
-            onfilter={(patch) => night.filter(patch)}
-          />{/if}
-        <button
-          type="button"
-          class="btn btn-quiet justify-self-start"
-          aria-expanded={night.isAdvanced}
-          onclick={() => (night.isAdvanced = !night.isAdvanced)}
-        >
-          {night.isAdvanced ? 'Quitar las opciones avanzadas' : 'Más opciones'}
-        </button>
-      </div>
-
-      <section
-        bind:this={results}
-        class="grid content-start gap-4 outline-none"
-        aria-labelledby="results-title"
-        tabindex="-1"
-      >
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="results-title" aria-live="polite">{label} para hoy</h2>
-          {#if finalists.length >= TIEBREAK_MIN}
-            <button type="button" class="btn" onclick={() => (isDeciding = true)}>¿No os decidís?</button>
-          {/if}
-        </div>
+      <section class="answers" aria-label="A qué jugar">
+        <p class="sr-only" role="status">{label} para hoy</p>
+        {#if !isWide.current}
+          <button type="button" class="asked" aria-haspopup="dialog" onclick={() => (isAsking = true)}>
+            <span class="truncate">Para {summary}</span>
+            <span class="flex-none font-semibold text-accent-text">Cambiar</span>
+          </button>
+        {/if}
 
         {#if library.items === null}
           <p class="text-muted" role="status">Abriendo tu biblioteca…</p>
         {:else if night.candidates.length === 0}
-          <div class="panel grid justify-items-start gap-3">
-            <p>No hay juegos en las bibliotecas que habéis elegido.</p>
+          <div class="grid justify-items-start gap-3">
+            <h2>No hay juegos en las bibliotecas que habéis elegido</h2>
             <a class="btn" href="#/biblioteca">Añadir juegos</a>
           </div>
-        {:else if total === 0}
-          <div class="panel grid justify-items-start gap-3">
-            <p>
-              Ninguno de los {night.candidates.length} juegos encaja. Prueba con más tiempo, otro número
-              de jugadores o menos filtros.
-            </p>
-            <button type="button" class="btn btn-quiet" onclick={() => night.resetFilters()}>
-              Quitar los filtros
-            </button>
+        {:else if !best}
+          <div class="grid justify-items-start gap-3">
+            <h2>Ninguno de los {night.candidates.length} juegos encaja</h2>
+            <p>Prueba con más tiempo, otro número de jugadores o menos filtros.</p>
+            <button type="button" class="btn" onclick={() => night.resetFilters()}>Quitar los filtros</button>
           </div>
         {:else}
-          <ol class="grid gap-3">
-            {#each night.results.slice(0, limit) as result (result.game.id)}
-              <li><ResultCard {result} isDetailed={night.isAdvanced} /></li>
-            {/each}
-          </ol>
+          <BestResult
+            result={best}
+            players={night.players}
+            {people}
+            isDetailed={night.isAdvanced}
+            canDecide={finalists.length >= TIEBREAK_MIN}
+            ondecide={() => (isDeciding = true)}
+            onpeople={isWide.current ? undefined : () => (isAsking = true)}
+          />
+          {#if others.length > 0}
+            <div>
+              <h2 class="mb-2">También encajan</h2>
+              <ol class="rows">
+                {#each others as result (result.game.id)}
+                  <li><ResultRow {result} isDetailed={night.isAdvanced} /></li>
+                {/each}
+              </ol>
+            </div>
+          {/if}
           {#if total > limit}
             <button type="button" class="btn btn-quiet justify-self-start" onclick={() => (limit += PAGE)}>
               Ver más ({total - limit})
@@ -132,13 +143,18 @@
           {/if}
         {/if}
       </section>
-    </div>
 
-    {#if total > 0 && !areResultsVisible}
-      <button type="button" class="btn jump" onclick={showResults}>Ver {label}</button>
-    {/if}
+      {#if isWide.current}<div class="grid content-start gap-4">{@render questions()}</div>{/if}
+    </div>
   {/if}
 {/await}
+
+{#if isAsking && !isWide.current}
+  <Modal title="¿Quiénes y qué?" onclose={() => (isAsking = false)}>
+    <div class="grid gap-4">{@render questions()}</div>
+    <div class="done"><button type="button" class="btn w-full" onclick={() => (isAsking = false)}>Ver {label}</button></div>
+  </Modal>
+{/if}
 
 {#if isDeciding}
   {#await import('./Tiebreak.svelte') then { default: Tiebreak }}
@@ -150,28 +166,48 @@
   .layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 1.5rem;
+    gap: 2.5rem;
   }
 
-  section {
-    scroll-margin-top: 1rem;
+  .answers {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 1.75rem;
   }
 
-  /* On a phone the answers are below the questions: this keeps them one tap away. */
-  .jump {
-    position: fixed;
-    right: 1rem;
-    bottom: calc(6.75rem + env(safe-area-inset-bottom));
-    z-index: 5;
+  .asked {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 2.75rem;
+    margin-block: -0.5rem -1.25rem;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .rows {
+    border-block: 1px solid var(--ink);
+  }
+
+  .rows li + li {
+    border-top: 1px solid var(--line);
+  }
+
+  /* Always at hand, however long the questions are. */
+  .done {
+    position: sticky;
+    bottom: calc(-1.25rem - env(safe-area-inset-bottom));
+    margin: 1rem -1.25rem calc(-1.25rem - env(safe-area-inset-bottom));
+    padding: 0.75rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: var(--ground);
   }
 
   @media (min-width: 1024px) {
     .layout {
-      grid-template-columns: minmax(0, 23rem) minmax(0, 1fr);
-    }
-
-    .jump {
-      display: none;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 21rem);
     }
   }
 </style>

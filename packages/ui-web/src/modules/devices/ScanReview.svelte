@@ -67,7 +67,7 @@
     <label class="flex cursor-pointer items-center gap-3 py-2">
       <input
         type="checkbox"
-        class="size-5 flex-none accent-(--blue)"
+        class="size-5 flex-none"
         checked={isChosen(game)}
         onchange={(event) => choose(game, event.currentTarget.checked)}
       />
@@ -143,7 +143,7 @@
   .rows {
     max-height: 28rem;
     overflow-y: auto;
-    border-block: 2px solid var(--line);
+    border-block: 1px solid var(--line);
   }
 
   /* Rows out of sight cost nothing, even with thousands of games. */
@@ -153,6 +153,6 @@
   }
 
   .row + .row {
-    border-top: 2px solid var(--line);
+    border-top: 1px solid var(--line);
   }
 </style>

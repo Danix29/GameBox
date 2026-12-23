@@ -7,7 +7,6 @@
   <EmptyState
     title="Biblioteca"
     icon="shelf"
-    color="var(--red)"
     heading="Tu estantería te espera"
     body="Entra para guardar tus juegos de mesa y videojuegos, compartir la estantería de casa y ver qué tienen tus amigos."
   >

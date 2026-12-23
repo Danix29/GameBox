@@ -46,28 +46,35 @@
 <style>
   .tabs {
     display: flex;
-    gap: 0.5rem;
-    margin-block: 1.25rem 0.75rem;
-    padding-bottom: 0.25rem;
+    gap: 1.25rem;
+    margin-block: 1rem 1.25rem;
     overflow-x: auto;
+    border-bottom: 1px solid var(--line);
     scrollbar-width: none;
   }
 
   [role='tab'] {
+    position: relative;
     flex: none;
-    min-height: var(--control);
-    padding-inline: 1rem;
-    border: 2px solid var(--line);
-    border-radius: 999px;
-    background: var(--surface);
-    font-family: var(--font-display);
+    min-height: 3rem;
+    color: var(--muted);
     font-weight: 600;
     cursor: pointer;
   }
 
+  [role='tab']:focus-visible {
+    outline-offset: -3px;
+  }
+
   [role='tab'][aria-selected='true'] {
-    border-color: var(--section, var(--red));
-    background: var(--section, var(--red));
-    color: #ffffff;
+    color: var(--accent-text);
+  }
+
+  [role='tab'][aria-selected='true']::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background: currentcolor;
   }
 </style>

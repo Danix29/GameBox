@@ -199,10 +199,10 @@
 
   <div class="flex flex-wrap items-center gap-4">
     {#if cover}
-      <img src={cover.url} alt="Portada elegida" class="h-28 rounded-xl" />
+      <img src={cover.url} alt="Portada elegida" class="h-28" />
     {:else if draft.cover_url?.startsWith('manual-covers/')}
       {#await manualCoverUrl(draft.cover_url) then src}
-        <img {src} alt="Portada actual" class="h-28 rounded-xl" />
+        <img {src} alt="Portada actual" class="h-28" />
       {:catch}{/await}
     {/if}
     <label class="field">

@@ -7,7 +7,6 @@
   <EmptyState
     title="Tinder"
     icon="cards"
-    color="var(--purple)"
     heading="Votad y jugad a lo que queráis todos"
     body="Cada persona desliza las cartas de vuestros juegos y GameBox avisa cuando coincidís. Entra para usar tu biblioteca. Si te han pasado un enlace, ábrelo otra vez después de entrar."
   >

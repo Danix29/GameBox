@@ -49,7 +49,7 @@
     <svg width="44" height="44" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true">
       <path d="M12 5c5.500 0 9 4.500 10.500 7C21 14.500 17.500 19 12 19S3 14.500 1.500 12C3 9.500 6.500 5 12 5zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z" />
     </svg>
-    <span class="font-display text-xl font-semibold">{label}</span>
+    <span class="text-xl font-semibold">{label}</span>
   {/if}
 </button>
 
@@ -62,9 +62,9 @@
     width: 100%;
     min-height: 15rem;
     padding: 1.5rem;
-    border-radius: 1.75rem;
-    background: var(--purple);
-    color: #ffffff;
+    border-radius: var(--radius);
+    background: var(--accent);
+    color: var(--on-accent);
     text-align: center;
     overflow-wrap: anywhere;
     cursor: pointer;
@@ -81,7 +81,7 @@
   }
 
   .card.is-held {
-    background: var(--yellow);
-    color: #1b1f4b;
+    background: var(--soft);
+    color: var(--on-soft);
   }
 </style>

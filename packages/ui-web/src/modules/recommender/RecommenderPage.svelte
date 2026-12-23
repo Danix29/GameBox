@@ -7,8 +7,6 @@
   <EmptyState
     title="Recomendador"
     icon="die"
-    color="var(--yellow)"
-    ink="#1b1f4b"
     heading="¿A qué jugamos hoy?"
     body="Di cuántos sois, cuánto tiempo tenéis y qué os apetece. GameBox elige entre los juegos que ya tenéis y te cuenta por qué. Entra para usar tu biblioteca."
   >

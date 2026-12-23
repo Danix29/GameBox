@@ -107,8 +107,8 @@
     align-content: start;
     gap: 0.5rem;
     padding: 1.125rem;
-    border-radius: 1.5rem;
-    animation: deal 300ms var(--delay) cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+    border-radius: var(--radius);
+    animation: deal 300ms var(--delay) var(--ease-out) both;
   }
 
   @keyframes deal {

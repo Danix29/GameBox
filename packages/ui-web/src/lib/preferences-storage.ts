@@ -8,18 +8,40 @@ import {
 } from '@gamebox/core/constants';
 
 export interface PreferenceValues {
+  /** The one kept in the account. */
   theme: ThemeMode;
+  /** Only of this device: the account may be open on a phone at night and on a computer by day. */
+  followsSystem: boolean;
   uiMode: UiMode;
   parentalFilter: boolean;
 }
 
-/** `public/theme-init.js` repeats this key and these colors because it runs before the bundle. */
+/** What the person chooses, and what ends up on the screen. */
+export type ThemeChoice = 'light' | 'dark' | 'auto';
+export type ShownTheme = 'light' | 'oled';
+
+/** `public/theme-init.js` repeats this key, these colors and these rules: it runs before the bundle. */
 export const PREFERENCES_KEY = 'gamebox:preferences';
-export const THEME_COLORS: Record<ThemeMode, string> = {
-  light: '#e6eeff',
-  dark: '#171a3d',
-  oled: '#000000',
-};
+export const DARK_QUERY = '(prefers-color-scheme: dark)';
+export const THEME_COLORS: Record<ShownTheme, string> = { light: '#ffffff', oled: '#000000' };
+
+type ThemeValues = Pick<PreferenceValues, 'theme' | 'followsSystem'>;
+
+/** Every dark theme is pure black: old accounts may still say `dark`. */
+export function shownTheme({ theme, followsSystem }: ThemeValues, isSystemDark: boolean): ShownTheme {
+  const isDark = followsSystem ? isSystemDark : theme !== 'light';
+  return isDark ? 'oled' : 'light';
+}
+
+export function themeChoice({ theme, followsSystem }: ThemeValues): ThemeChoice {
+  if (followsSystem) return 'auto';
+  return theme === 'light' ? 'light' : 'dark';
+}
+
+export function choicePatch(choice: ThemeChoice): Partial<ThemeValues> {
+  if (choice === 'auto') return { followsSystem: true };
+  return { theme: choice === 'light' ? 'light' : 'oled', followsSystem: false };
+}
 
 export function parsePreferences(raw: string | null): PreferenceValues {
   let saved: Record<string, unknown> = {};
@@ -29,8 +51,10 @@ export function parsePreferences(raw: string | null): PreferenceValues {
   } catch {
     // Corrupt value: fall through to the defaults.
   }
+  const theme = saved['theme'];
   return {
-    theme: isThemeMode(saved['theme']) ? saved['theme'] : DEFAULT_THEME,
+    theme: isThemeMode(theme) ? theme : DEFAULT_THEME,
+    followsSystem: saved['followsSystem'] === true || !isThemeMode(theme),
     uiMode: isUiMode(saved['uiMode']) ? saved['uiMode'] : DEFAULT_UI_MODE,
     parentalFilter: saved['parentalFilter'] === true,
   };

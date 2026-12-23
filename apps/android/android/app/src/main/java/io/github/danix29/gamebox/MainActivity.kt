@@ -1,5 +1,6 @@
 package io.github.danix29.gamebox
 
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -29,10 +30,13 @@ class MainActivity : BridgeActivity() {
         installSplashScreen()
         instanceState = savedInstanceState
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
-        )
+        // Until the page says which theme it has.
+        val bars = if (isNight()) {
+            SystemBarStyle.dark(Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        }
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         useFastestRefreshRate()
         // Without a WebView there is no bridge, only Capacitor's own explanation.
         bridge?.let { placeContent(it.webView.parent as View) }
@@ -53,9 +57,14 @@ class MainActivity : BridgeActivity() {
             .addPlugin(AppUpdaterPlugin::class.java)
             .addPlugin(SystemBarsPlugin::class.java)
             .create()
+        // A WebView is white until the page paints, which would flash after a black splash screen.
+        bridge.webView?.setBackgroundColor(getColor(R.color.ground))
         keepRunning = bridge.shouldKeepRunning()
         onNewIntent(intent)
     }
+
+    private fun isNight(): Boolean =
+        resources.configuration.uiMode.and(Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 
     /** Phones with 120 Hz screens may start apps at 60 until they ask for more. */
     private fun useFastestRefreshRate() {

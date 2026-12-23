@@ -12,7 +12,7 @@ function followTheme(): void {
   const root = document.documentElement;
   const paint = () => {
     const theme = root.dataset['theme'];
-    if (theme !== 'light' && theme !== 'dark' && theme !== 'oled') return;
+    if (theme !== 'light' && theme !== 'oled') return;
     setSystemBars(THEME_COLORS[theme], theme !== 'light').catch((error: unknown) => {
       console.warn('The system bars keep their color', error);
     });

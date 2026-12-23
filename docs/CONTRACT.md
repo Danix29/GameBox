@@ -99,8 +99,13 @@ flowchart LR
 ## UX
 
 - Castellano (`es`) por defecto.
-- Diseño colorido y redondeado, familiar, para 12-50 años.
-- Temas `light`, `dark` y `oled` (`#000000` puro), aplicados antes del primer paint.
+- Diseño editorial, sobrio y legible, para 12-50 años: portadas grandes, bloques planos y esquinas de 2 px.
+- Un solo acento, morado. Rojo, azul, verde, amarillo, morado y naranja son solo de jugadores y equipos.
+- Familjen Grotesk para el texto y Red Hat Mono para las cifras que se leen en columna (`.data`).
+- Todo texto cumple AA sobre `#ffffff` y sobre `#000000`.
+- Tema `Claro`, `Oscuro` (`#000000` puro) o `Automático`, que sigue al dispositivo. Se aplica antes del primer paint.
+- `Automático` es de cada dispositivo y no sube a la cuenta. El valor `dark` de cuentas antiguas se ve como `oled`.
+- Lo que depende del tema mira `preferences.shownTheme`, nunca el guardado.
 - Densidad `simple` o `advanced`.
 - Filtro parental activable.
 

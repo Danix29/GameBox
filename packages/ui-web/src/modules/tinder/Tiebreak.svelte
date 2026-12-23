@@ -71,7 +71,7 @@
   <div class="grid gap-3 sm:grid-cols-3">
     <button
       type="button"
-      class="exit [--face:var(--purple)]"
+      class="exit"
       aria-pressed={open === 'top3'}
       disabled={ranked.length === 0}
       onclick={() => show('top3')}
@@ -81,7 +81,7 @@
     </button>
     <button
       type="button"
-      class="exit [--face:var(--green)]"
+      class="exit"
       aria-pressed={open === 'relax'}
       disabled={waitingFor !== ''}
       onclick={() => show('relax')}
@@ -91,7 +91,7 @@
     </button>
     <button
       type="button"
-      class="exit [--face:var(--blue)]"
+      class="exit"
       aria-pressed={open === 'roulette'}
       disabled={waitingFor !== '' || finalists.length < TIEBREAK_MIN}
       onclick={() => show('roulette')}
@@ -107,7 +107,7 @@
     <ol class="way grid gap-3" aria-label="Los más votados" {@attach reveal}>
       {#each ranked.slice(0, TOP) as { game, points: score, yesCount, superlikeCount }, index (game.id)}
         <li class="panel flex items-center gap-4">
-          <span class="font-display text-3xl font-bold" aria-hidden="true">{index + 1}</span>
+          <span class="text-3xl font-bold" aria-hidden="true">{index + 1}</span>
           <div class="w-14 flex-none text-[0.5rem]"><Cover {game} /></div>
           <div class="min-w-0 flex-1">
             <h3 class="break-words">{game.title}</h3>
@@ -159,31 +159,27 @@
     align-content: center;
     min-height: 5rem;
     padding: 0.875rem 1rem;
-    border-radius: 1.125rem;
-    background: var(--face);
-    color: #ffffff;
-    font-family: var(--font-display);
+    border-radius: var(--radius);
+    background: var(--surface);
     font-size: 1.25rem;
     font-weight: 600;
     text-align: left;
     cursor: pointer;
-    box-shadow: 0 5px 0 color-mix(in srgb, var(--face), #000 35%);
-    transition: transform 120ms ease-out;
+    transition: transform 220ms var(--ease-out);
   }
 
   .exit small {
-    font-family: var(--font-sans);
     font-size: 0.875rem;
     font-weight: 400;
   }
 
   .exit:active:not(:disabled) {
-    transform: translateY(4px);
+    transform: scale(0.985);
   }
 
   .exit[aria-pressed='true'] {
-    outline: 3px solid var(--ink);
-    outline-offset: 2px;
+    background: var(--accent);
+    color: var(--on-accent);
   }
 
   .exit:disabled {

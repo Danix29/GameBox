@@ -82,7 +82,7 @@
   }
 
   tbody tr {
-    border-top: 2px solid var(--line);
+    border-top: 1px solid var(--line);
   }
 
   .match {
@@ -93,8 +93,8 @@
     width: 100%;
     min-height: var(--control);
     padding-inline: 0.875rem;
-    border: 2px solid var(--line);
-    border-radius: 0.875rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     background: var(--surface);
     cursor: pointer;
   }

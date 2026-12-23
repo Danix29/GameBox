@@ -102,25 +102,22 @@
     position: relative;
     display: grid;
     place-items: center;
-    width: 3rem;
-    height: 3rem;
-    border: 2px solid var(--line);
-    border-radius: 999px;
-    background: var(--surface);
+    width: 2.75rem;
+    height: 2.75rem;
     color: var(--ink);
     cursor: pointer;
   }
 
   .badge {
     position: absolute;
-    top: -0.375rem;
-    right: -0.375rem;
+    top: 0;
+    right: 0;
     min-width: 1.5rem;
     padding-inline: 0.3rem;
     border: 2px solid var(--ground);
-    border-radius: 999px;
-    background: var(--red);
-    color: #ffffff;
+    border-radius: var(--radius);
+    background: var(--accent);
+    color: var(--on-accent);
     font-size: 0.75rem;
     font-weight: 700;
     line-height: 1.25rem;
@@ -131,11 +128,11 @@
     display: grid;
     gap: 0.125rem;
     padding: 0.625rem 0.875rem;
-    border: 2px solid var(--line);
-    border-radius: 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
   }
 
   .unread {
-    border-color: var(--data);
+    border-color: var(--accent-text);
   }
 </style>

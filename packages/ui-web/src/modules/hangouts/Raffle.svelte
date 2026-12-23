@@ -39,8 +39,8 @@
       <ol class="grid gap-3">
         {#each winners as name, index (index)}
           <li class="ticket" style:--delay="{index * 120}ms">
-            {#if winners.length > 1}<span class="font-display text-xl">{index + 1}</span>{/if}
-            <strong class="min-w-0 font-display text-3xl break-words">{name}</strong>
+            {#if winners.length > 1}<span class="text-xl">{index + 1}</span>{/if}
+            <strong class="min-w-0 text-3xl break-words">{name}</strong>
           </li>
         {/each}
       </ol>
@@ -54,10 +54,10 @@
     align-items: center;
     gap: 1rem;
     padding: 1.125rem 1.25rem;
-    border-radius: 1.25rem;
-    background: var(--yellow);
-    color: #1b1f4b;
-    animation: out-of-hat 360ms var(--delay) cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+    border-radius: var(--radius);
+    background: var(--accent);
+    color: var(--on-accent);
+    animation: out-of-hat 360ms var(--delay) var(--ease-out) both;
   }
 
   @keyframes out-of-hat {

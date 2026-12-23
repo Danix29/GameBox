@@ -69,19 +69,17 @@
     <h1>Partidas</h1>
     <a class="btn" href={viewHash({ name: 'new' })}><Icon name="plus" size={16} />Apuntar partida</a>
   </div>
-  <div class="[--section:var(--orange)]">
-    <Tabs
-      label="Partidas"
-      tabs={TABS}
-      selected={view.tab}
-      panelId="stats-panel"
-      onselect={(tab) => openView({ name: 'tab', tab })}
-    />
-  </div>
+  <Tabs
+    label="Partidas"
+    tabs={TABS}
+    selected={view.tab}
+    panelId="stats-panel"
+    onselect={(tab) => openView({ name: 'tab', tab })}
+  />
   <div class="grid gap-3 empty:hidden"><SyncStatus /></div>
 
   <!-- Each tab brings its own code. -->
-  <div id="stats-panel" role="tabpanel" aria-labelledby="tab-{view.tab}" class="mt-4">
+  <div id="stats-panel" role="tabpanel" aria-labelledby="tab-{view.tab}">
     {#if library.failed}
       <p role="alert">
         Este navegador no deja guardar datos en el dispositivo. Sal del modo privado o libera espacio

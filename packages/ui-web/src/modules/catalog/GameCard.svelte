@@ -17,7 +17,7 @@
 
 <button type="button" class="card" onclick={onopen}>
   <Cover {game} />
-  <span class="mt-2.5 line-clamp-2 font-display leading-tight font-semibold">{game.title}</span>
+  <span class="title">{game.title}</span>
   {#if players}<span class="hint">{players}</span>{/if}
   {#if held > 0}
     <span class="hint">{held === 1 ? 'Con 1 expansión' : `Con ${held} expansiones`}</span>
@@ -38,17 +38,26 @@
     height: 100%;
     text-align: left;
     cursor: pointer;
-    transition: transform 160ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+    transition: transform 220ms var(--ease-out);
     /* Skips the work of cards that are off screen in long libraries. */
     content-visibility: auto;
     contain-intrinsic-size: auto 18rem;
   }
 
-  .card:hover {
-    transform: translateY(-0.25rem);
+  .card:active {
+    transform: scale(0.985);
   }
 
-  .card:active {
-    transform: translateY(0.125rem);
+  /* The size of the letters comes from the shelf, which makes some games bigger. */
+  .title {
+    display: -webkit-box;
+    margin-top: 0.625rem;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    font-weight: 600;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
   }
 </style>

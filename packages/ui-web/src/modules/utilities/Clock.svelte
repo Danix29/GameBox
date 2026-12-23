@@ -73,7 +73,7 @@
             disabled={!isActive || (left === 0 && board.state.players.length === 1)}
             onclick={() => tap(board)}
           >
-            <span class="max-w-full truncate font-display text-xl font-semibold">{player.name}</span>
+            <span class="max-w-full truncate text-xl font-semibold">{player.name}</span>
             <span class={['time', { 'is-low': left > 0 && left < LOW_MS }]}>{formatClock(left)}</span>
             <span class="text-sm font-semibold">
               {left === 0 ? 'Sin tiempo' : isActive ? (board.state.runningSince === null ? 'Toca para empezar' : 'Toca al terminar') : ''}
@@ -146,7 +146,7 @@
     min-height: 8rem;
     padding: 1rem;
     border: 4px solid var(--color);
-    border-radius: 1.75rem;
+    border-radius: var(--radius);
     background: var(--surface);
     touch-action: manipulation;
   }
@@ -162,7 +162,6 @@
   }
 
   .time {
-    font-family: var(--font-display);
     font-size: clamp(3rem, 16vw, 5.5rem);
     font-weight: 700;
     font-variant-numeric: tabular-nums;

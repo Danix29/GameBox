@@ -34,7 +34,7 @@
       −
     </button>
     <output class="min-w-16 text-center" aria-live="polite">
-      <span class="block font-display text-5xl leading-none font-bold">{players}</span>
+      <span class="block text-5xl leading-none font-bold">{players}</span>
       <span class="hint">{players === 1 ? 'jugador' : 'jugadores'}</span>
     </output>
     <button
@@ -60,7 +60,7 @@
   </div>
 
   <fieldset class="grid gap-3">
-    <legend class="mb-2 font-display text-lg font-semibold">¿Quién juega?</legend>
+    <legend class="mb-2 text-lg font-semibold">¿Quién juega?</legend>
     {#if groups.length > 0}
       <div class="flex flex-wrap gap-2" role="group" aria-label="Grupos">
         {#each groups as group (group.id)}
@@ -112,7 +112,7 @@
   </fieldset>
 
   <fieldset>
-    <legend class="mb-2 font-display text-lg font-semibold">¿Con qué juegos?</legend>
+    <legend class="mb-2 text-lg font-semibold">¿Con qué juegos?</legend>
     <div class="flex flex-wrap gap-2">
       <Chip pressed={setup.usesMine} onclick={() => night.change({ usesMine: !setup.usesMine })}>
         Los míos

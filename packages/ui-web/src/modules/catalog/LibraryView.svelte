@@ -7,6 +7,8 @@
   import { library } from '../../lib/library.svelte.ts';
 
   const PAGE = 60;
+  /** With fewer games, a big one would leave holes. */
+  const BIG_FROM = 4;
 
   const {
     items,
@@ -73,12 +75,13 @@
 {/snippet}
 
 {#if items.some((item) => item.deleted_at === null)}
-  <search class="grid gap-3">
-    <label class="field">
-      Buscar
+  <search class="grid gap-1">
+    <label>
+      <span class="sr-only">Buscar</span>
       <input
         class="input"
         type="search"
+        placeholder="Buscar en la biblioteca"
         bind:value={filters.text}
         oninput={() => (limit = PAGE)}
         autocomplete="off"
@@ -108,7 +111,7 @@
     </details>
   </search>
 
-  <p class="hint my-4" role="status">
+  <p class="hint mt-1 mb-3" role="status">
     {entries.length === 1 ? '1 juego' : `${entries.length} juegos`}
     {#if preferences.parentalFilter}
       <span class="block">
@@ -124,7 +127,7 @@
       <button class="btn btn-quiet" onclick={clearFilters}>Quitar filtros</button>
     </div>
   {:else}
-    <ul class="grid-games">
+    <ul class={['grid-games', { 'is-wide': entries.length >= BIG_FROM }]}>
       {#each entries.slice(0, limit) as entry (entry.item.id)}
         <li><GameCard {entry} onopen={() => (openItemId = entry.item.id)} /></li>
       {/each}
@@ -157,7 +160,23 @@
 <style>
   .grid-games {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(8.75rem, 1fr));
-    gap: calc(var(--gap) * 1.5) var(--gap);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.5rem 1rem;
+    font-size: 0.875rem;
+  }
+
+  /* The first one opens the shelf, like the cover of a magazine. */
+  .is-wide li:first-child {
+    grid-column: span 2;
+    grid-row: span 2;
+    font-size: 1.625rem;
+    letter-spacing: -0.025em;
+  }
+
+  @media (min-width: 640px) {
+    .grid-games {
+      grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+      gap: 2rem 1.25rem;
+    }
   }
 </style>

@@ -53,19 +53,19 @@
 {#snippet secretCard(secret: Secret | null)}
   {#if secret?.game === 'impostor' && secret.role === 'crew'}
     <span class="font-semibold">La palabra es</span>
-    <strong class="font-display text-4xl leading-tight">{secret.word}</strong>
+    <strong class="text-4xl leading-tight">{secret.word}</strong>
   {:else if secret?.game === 'impostor' && secret.role === 'impostor'}
-    <strong class="font-display text-4xl leading-tight">Eres el impostor</strong>
+    <strong class="text-4xl leading-tight">Eres el impostor</strong>
     <span>{secret.hint ? `Tu pista: ${secret.hint}` : 'Disimula: los demás saben la palabra y tú no.'}</span>
   {:else if secret?.game === 'espia' && secret.role === 'guest'}
     <span class="font-semibold">Estáis en</span>
-    <strong class="font-display text-4xl leading-tight">{secret.place}</strong>
+    <strong class="text-4xl leading-tight">{secret.place}</strong>
     {#if secret.job}<span>Tu papel: {secret.job}</span>{/if}
   {:else if secret?.game === 'espia' && secret.role === 'spy'}
-    <strong class="font-display text-4xl leading-tight">Eres el espía</strong>
+    <strong class="text-4xl leading-tight">Eres el espía</strong>
     <span>Descubre dónde estáis sin que se note.</span>
   {:else}
-    <span class="font-display text-xl">En esta ronda miras. Entrarás en la siguiente.</span>
+    <span class="text-xl">En esta ronda miras. Entrarás en la siguiente.</span>
   {/if}
 {/snippet}
 

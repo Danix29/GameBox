@@ -46,7 +46,7 @@
           {#if board.state.rolls[0]}
             {@render result(board.state.rolls[0])}
           {:else}
-            <p class="font-display text-xl">Elige los dados y tira.</p>
+            <p class="text-xl">Elige los dados y tira.</p>
           {/if}
         {/key}
       </section>
@@ -93,7 +93,7 @@
           <ol class="grid gap-1.5">
             {#each board.state.rolls.slice(1) as roll, index (index)}
               <li class="grid grid-cols-[3.5rem_minmax(0,1fr)] items-baseline gap-3">
-                <strong class="text-right font-display text-xl tabular-nums">{roll.total}</strong>
+                <strong class="text-right text-xl tabular-nums">{roll.total}</strong>
                 <span class="hint break-words">{roll.by ? `${roll.by}: ` : ''}{formatDice(roll)} ({describe(roll)})</span>
               </li>
             {/each}
@@ -110,7 +110,7 @@
     {#each roll.kept.slice(0, DICE_SHOWN) as value, index (index)}<Die {value} sides={roll.sides} {index} />{/each}
     {#each roll.dropped.slice(0, DICE_SHOWN) as value, index (index)}<Die {value} sides={roll.sides} {index} isDropped />{/each}
   </div>
-  <p class="font-display text-6xl leading-none font-bold tabular-nums">{roll.total}</p>
+  <p class="text-6xl leading-none font-bold tabular-nums">{roll.total}</p>
   <p class="hint">{describe(roll)}</p>
 {/snippet}
 
@@ -130,9 +130,9 @@
     min-height: 17rem;
     padding: 1.25rem;
     overflow: hidden;
-    border: 10px solid color-mix(in srgb, var(--blue) 60%, var(--ground));
-    border-radius: 2rem;
-    background: color-mix(in srgb, var(--blue) 16%, var(--ground));
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
     text-align: center;
     contain: paint;
   }

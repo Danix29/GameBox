@@ -74,17 +74,17 @@
     right: -1rem;
     width: 1rem;
     height: 50%;
-    border-right: 3px solid var(--line);
+    border-right: 1px solid var(--edge);
   }
 
   .has-next:nth-child(odd)::after {
     top: 50%;
-    border-top: 3px solid var(--line);
+    border-top: 1px solid var(--edge);
   }
 
   .has-next:nth-child(even)::after {
     bottom: 50%;
-    border-bottom: 3px solid var(--line);
+    border-bottom: 1px solid var(--edge);
   }
 
   .has-previous::before {
@@ -92,15 +92,15 @@
     position: absolute;
     left: -1rem;
     width: 1rem;
-    border-top: 3px solid var(--line);
+    border-top: 1px solid var(--edge);
   }
 
   .match {
     display: grid;
     width: 100%;
     overflow: hidden;
-    border: 2px solid var(--line);
-    border-radius: 0.875rem;
+    border: 1px solid var(--edge);
+    border-radius: var(--radius);
     background: var(--surface);
     text-align: left;
     cursor: pointer;
@@ -119,12 +119,12 @@
   }
 
   .side + .side {
-    border-top: 2px solid var(--line);
+    border-top: 1px solid var(--edge);
   }
 
   .is-winner {
-    background: var(--green);
-    color: #ffffff;
+    background: var(--accent);
+    color: var(--on-accent);
     font-weight: 700;
   }
 

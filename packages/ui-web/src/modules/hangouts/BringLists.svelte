@@ -55,7 +55,7 @@
             <label class="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
               <input
                 type="checkbox"
-                class="mt-0.5 size-5 flex-none accent-(--green)"
+                class="mt-0.5 size-5 flex-none"
                 checked={item.is_done}
                 onchange={(event) => void store.change({ type: 'done', id: item.id, is_done: event.currentTarget.checked }, person)}
               />

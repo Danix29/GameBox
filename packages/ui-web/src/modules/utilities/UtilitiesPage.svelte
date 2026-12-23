@@ -11,7 +11,6 @@
   } from '../../lib/toolbox.ts';
   import { AREAS, parseToolbox, toolboxHash } from '../../lib/toolbox-view.ts';
 
-  const COLORS = { mesa: 'var(--blue)', fiesta: 'var(--purple)', quedadas: 'var(--green)' } as const;
 
   let hash = $state(location.hash);
   let isJoining = $state(false);
@@ -55,7 +54,7 @@
   {/key}
 {:else}
   <h1>Utilitarios</h1>
-  <div style:--section={COLORS[view.area]}>
+  <div>
     <Tabs
       label="Tipo de utilitario"
       tabs={AREAS.map((id) => ({ id, label: AREA_LABELS[id] }))}
@@ -70,8 +69,8 @@
             <a class="well" {href}>
               <svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d={icon} /></svg>
               <span class="min-w-0">
-                <span class="block font-display text-lg leading-tight font-semibold break-words">{label}</span>
-                <span class="block text-sm leading-snug">{hint}</span>
+                <span class="block text-lg leading-tight font-semibold break-words">{label}</span>
+                <span class="block hint leading-snug">{hint}</span>
               </span>
             </a>
           </li>
@@ -95,53 +94,55 @@
 {/if}
 
 <style>
-  /* The insert of a game box: one tray, with a wall of cardboard between the wells. */
   .tray {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.5rem;
-    padding: 0.5rem;
-    border-radius: 1.75rem;
-    background: color-mix(in srgb, var(--section) 34%, var(--ground));
+  }
+
+  /* The first one is the big one, and an odd one at the end fills its row. */
+  li:is(:first-child, :last-child:nth-child(even)) {
+    grid-column: span 2;
   }
 
   .well {
     display: grid;
     align-content: space-between;
-    gap: 1.25rem;
+    gap: 1rem;
     height: 100%;
     min-height: 8.5rem;
     padding: 1rem;
-    border-radius: 1.25rem;
-    background: var(--section);
-    color: #ffffff;
-    box-shadow: inset 0 5px 0 rgb(0 0 0 / 0.28);
+    border-radius: var(--radius);
+    background: var(--surface);
+    transition: transform 220ms var(--ease-out);
+  }
+
+  .well:active {
+    transform: scale(0.985);
   }
 
   .well svg {
-    width: 2.75rem;
-    height: 2.75rem;
-    transition: transform 160ms cubic-bezier(0.2, 0.9, 0.3, 1.3);
+    width: 2.25rem;
+    height: 2.25rem;
+    color: var(--accent-text);
   }
 
-  /* Taking a piece out of its place. */
-  .well:hover svg,
-  .well:focus-visible svg {
-    transform: translateY(-5px) rotate(-6deg);
+  li:first-child .well {
+    background: var(--accent);
+    color: var(--on-accent);
   }
 
-  .well:active svg {
-    transform: scale(0.92);
-  }
-
-  :global([data-theme='oled']) .tray {
-    background: #000000;
-    box-shadow: inset 0 0 0 2px var(--line);
+  li:first-child :is(svg, .hint) {
+    color: inherit;
   }
 
   @media (min-width: 640px) {
     .tray {
-      grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    }
+
+    li:last-child:nth-child(even) {
+      grid-column: auto;
     }
   }
 </style>

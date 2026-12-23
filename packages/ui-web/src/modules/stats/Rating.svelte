@@ -47,10 +47,9 @@
     place-items: center;
     width: var(--control);
     height: var(--control);
-    border: 2px solid var(--line);
-    border-radius: 0.875rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     background: var(--surface);
-    font-family: var(--font-display);
     font-size: 1.125rem;
     font-weight: 600;
     cursor: pointer;
@@ -62,9 +61,9 @@
   }
 
   .step:has(:checked) {
-    border-color: var(--yellow);
-    background: var(--yellow);
-    color: #1b1f4b;
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
   }
 
   .step:has(:focus-visible) {

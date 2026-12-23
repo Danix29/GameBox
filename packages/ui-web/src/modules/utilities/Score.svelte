@@ -96,9 +96,9 @@
       {const color = $derived(WHEEL_COLORS[index % WHEEL_COLORS.length] ?? WHEEL_COLORS[0])}
       <li class="peg" style:background={color.face} style:color={color.ink}>
         <span class="text-sm font-semibold">{place}.º</span>
-        <span class="min-w-0 flex-1 truncate font-display text-lg font-semibold">{player.name}</span>
+        <span class="min-w-0 flex-1 truncate text-lg font-semibold">{player.name}</span>
         {#if hasReachedGoal}<span class="text-sm font-semibold">¡Meta!</span>{/if}
-        <strong class="font-display text-3xl leading-none tabular-nums">{total}</strong>
+        <strong class="text-3xl leading-none tabular-nums">{total}</strong>
       </li>
     {/each}
   </ol>
@@ -151,7 +151,7 @@
         {#each QUICK as points (points)}
           {#if points === 1}
             <input
-              class="input px-0 text-center font-display text-lg font-semibold"
+              class="input px-0 text-center text-lg font-semibold"
               inputmode="numeric"
               maxlength="6"
               aria-label="Puntos exactos"
@@ -180,7 +180,7 @@
     gap: 0.625rem;
     min-width: 0;
     padding: 0.625rem 0.875rem;
-    border-radius: 0.875rem;
+    border-radius: var(--radius);
   }
 
   .scroller {
@@ -211,7 +211,7 @@
   }
 
   tbody tr {
-    border-top: 2px solid var(--line);
+    border-top: 1px solid var(--line);
   }
 
   td {
@@ -222,8 +222,7 @@
     width: 100%;
     min-width: 3.5rem;
     min-height: var(--control);
-    border-radius: 0.625rem;
-    font-family: var(--font-display);
+    border-radius: var(--radius);
     font-size: 1.25rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
@@ -231,8 +230,8 @@
   }
 
   .cell.is-picked {
-    background: var(--yellow);
-    color: #1b1f4b;
+    background: var(--accent);
+    color: var(--on-accent);
   }
 
   .pad {

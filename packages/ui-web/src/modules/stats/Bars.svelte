@@ -22,7 +22,7 @@
         <span class="track" aria-hidden="true">
           <span class="bar" style:transform="translateX({(Math.min(1, value / max) - 1) * 100}%)"></span>
         </span>
-        <span class="flex-none font-semibold whitespace-nowrap tabular-nums">{text}</span>
+        <span class="flex-none data font-semibold whitespace-nowrap">{text}</span>
       </div>
     </li>
   {/each}
@@ -31,7 +31,7 @@
 <style>
   .track {
     flex: 1;
-    height: 0.75rem;
+    height: 4px;
     overflow: hidden;
   }
 
@@ -39,7 +39,6 @@
     display: block;
     width: 100%;
     height: 100%;
-    border-radius: 0 0.25rem 0.25rem 0;
     background: var(--data);
   }
 </style>

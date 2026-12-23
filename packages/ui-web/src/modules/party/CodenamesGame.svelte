@@ -70,9 +70,9 @@
 
 <div class="mb-3 grid grid-cols-2 gap-2">
   {#each ['red', 'blue'] as const as side (side)}
-    <div class={['side', { 'is-on': match.turn === side && match.winner === null }]} style:background="var(--{side})">
-      <span class="font-display text-lg font-semibold">Equipo {TEAMS[side]}</span>
-      <strong class="font-display text-3xl leading-none">{wordsLeft(match, side)}</strong>
+    <div class={['side', { 'is-on': match.turn === side && match.winner === null }]} style:--team="var(--{side})">
+      <span class="text-lg font-semibold">Equipo {TEAMS[side]}</span>
+      <strong class="text-3xl leading-none">{wordsLeft(match, side)}</strong>
       <span class="col-span-2 text-sm break-words">{people[side].join(', ')}</span>
     </div>
   {/each}
@@ -81,7 +81,7 @@
 {#if match.winner === null}
   <p class="mb-3 text-center text-lg" role="status">
     {#if match.clue}
-      Pista del equipo {TEAMS[match.turn]}: <strong class="font-display text-2xl">{match.clue.text}, {match.clue.count}</strong>
+      Pista del equipo {TEAMS[match.turn]}: <strong class="text-2xl">{match.clue.text}, {match.clue.count}</strong>
       <span class="hint block">{match.guessesLeft > 9 ? 'Podéis tocar las que queráis.' : `Podéis tocar ${match.guessesLeft} más.`}</span>
     {:else}
       Quien da las pistas del equipo {TEAMS[match.turn]} está pensando.
@@ -146,13 +146,15 @@
     align-items: center;
     gap: 0.25rem 0.5rem;
     padding: 0.625rem 0.875rem;
-    border-radius: 1rem;
-    color: #ffffff;
-    opacity: 0.55;
+    border-radius: var(--radius);
+    box-shadow: inset 0.375rem 0 0 var(--team);
+    background: var(--surface);
   }
 
+  /* The other team stays readable: only its edge keeps the color. */
   .side.is-on {
-    opacity: 1;
+    background: var(--team);
+    color: #ffffff;
   }
 
   .board {
@@ -164,8 +166,8 @@
   .word {
     min-height: 3.75rem;
     padding: 0.25rem 0.125rem;
-    border: 2px solid var(--line);
-    border-radius: 0.5rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     background: var(--surface);
     font-size: clamp(0.625rem, 2.6vw, 1rem);
     font-weight: 700;
@@ -231,7 +233,7 @@
 
     .word {
       min-height: 5rem;
-      border-radius: 0.875rem;
+      border-radius: var(--radius);
     }
   }
 </style>

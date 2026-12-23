@@ -26,6 +26,8 @@ export default defineConfig(({ mode }) => {
     build: {
       target: 'es2022',
       manifest: true,
+      // Small fonts would become data: addresses, which the content policy blocks.
+      assetsInlineLimit: 0,
       rolldownOptions: {
         output: { chunkFileNames: (chunk) => `${chunkFolder(chunk.moduleIds)}/[name]-[hash].js` },
       },
@@ -49,8 +51,8 @@ export default defineConfig(({ mode }) => {
           // Relative to the manifest: the web may live in a folder, as in GitHub Pages.
           start_url: './',
           scope: './',
-          background_color: '#e6eeff',
-          theme_color: '#e6eeff',
+          background_color: '#ffffff',
+          theme_color: '#ffffff',
           icons: [
             { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
             { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -61,7 +63,7 @@ export default defineConfig(({ mode }) => {
           // Web Push: the generated worker knows nothing about it.
           importScripts: ['push-sw.js'],
           globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-          globIgnores: ['**/*hebrew*', `${NATIVE_FOLDER}/**`],
+          globIgnores: ['**/*vietnamese*', `${NATIVE_FOLDER}/**`],
           runtimeCaching: [
             {
               urlPattern: startsWith(CORS_COVER_ORIGINS),

@@ -23,7 +23,7 @@
     align-self: start;
     aspect-ratio: 1;
     border: 0.3rem solid var(--rim);
-    border-radius: 999px;
+    border-radius: var(--radius);
     background: color-mix(in srgb, var(--rim) 24%, var(--surface));
     line-height: 1;
   }

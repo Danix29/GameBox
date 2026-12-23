@@ -48,7 +48,7 @@
 
 <div class="flex flex-wrap items-center justify-between gap-3">
   <h1>Biblioteca</h1>
-  <div class="flex flex-wrap gap-3">
+  <div class="actions flex flex-wrap gap-2">
     <a class="btn btn-quiet" href="#/dispositivos">Escanear dispositivo</a>
     <button class="btn" onclick={() => (isAdding = true)}><Icon name="plus" size={16} />Añadir juegos</button>
   </div>
@@ -58,7 +58,7 @@
 
 <div class="grid gap-3 empty:hidden"><SyncStatus /></div>
 
-<div id="shelf-panel" role="tabpanel" aria-labelledby="tab-{tab}" class="mt-4">
+<div id="shelf-panel" role="tabpanel" aria-labelledby="tab-{tab}">
   {#if library.failed}
     <p role="alert">
       Este navegador no deja guardar datos en el dispositivo. Sal del modo privado o libera espacio y
@@ -109,3 +109,10 @@
     <AddGames {owner} groups={groups ?? []} onclose={() => (isAdding = false)} />
   {/await}
 {/if}
+
+<style>
+  /* Both fit in one row on a phone, so the covers start higher. */
+  .actions > :global(.btn) {
+    padding-inline: 0.875rem;
+  }
+</style>

@@ -48,7 +48,7 @@
       </button>
       <button
         type="button"
-        class="btn h-auto flex-col py-4 [--face:var(--purple)]"
+        class="btn h-auto flex-col py-4"
         onclick={() => (mode = 'elimination')}
       >
         <span class="text-xl">Descarte</span>
