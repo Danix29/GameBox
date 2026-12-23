@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from './lib/components/Icon.svelte';
   import Logo from './lib/components/Logo.svelte';
+  import { player } from './lib/music/player.svelte.ts';
   import { fitLabels } from './lib/fit-labels.ts';
   import { ACCOUNT, matchRoute, SECTIONS } from './lib/routes.ts';
   import { session } from './lib/session.svelte.ts';
@@ -75,7 +76,7 @@
     </a>
   </nav>
 
-  <main id="contenido" tabindex="-1" class="min-w-0 px-5 pt-2 pb-32 outline-none md:p-0">
+  <main id="contenido" tabindex="-1" class="min-w-0 px-5 pt-2 outline-none md:p-0">
     {#if route.requiresAccount && session.status === 'loading'}
       <p class="text-muted" role="status">Abriendo tu cuenta…</p>
     {:else if route.requiresAccount && session.status === 'error'}
@@ -97,6 +98,15 @@
     {/if}
   </main>
 </div>
+
+<!-- Outside of the page, so that changing section does not stop it. -->
+{#if player.isOpen}
+  {#await import('./lib/music/MiniPlayer.svelte') then { default: MiniPlayer }}
+    <MiniPlayer />
+  {:catch}
+    <p class="sr-only" role="alert">No se ha podido abrir el reproductor. Comprueba la conexión.</p>
+  {/await}
+{/if}
 
 <style>
   .skip {
@@ -144,6 +154,10 @@
   .account[aria-current],
   .account-row[aria-current] {
     color: var(--accent-text);
+  }
+
+  main {
+    padding-bottom: calc(8rem + var(--dock, 0px));
   }
 
   /* Phone: a bar at the bottom. Only the mark moves; it is used all day long, so it is quick. */
@@ -233,6 +247,7 @@
     .shell > main {
       grid-column: 2;
       grid-row: 1 / span 2;
+      padding-bottom: var(--dock, 0px);
     }
 
     nav {

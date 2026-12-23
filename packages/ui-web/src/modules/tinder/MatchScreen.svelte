@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { Game } from '@gamebox/core';
   import Cover from '../../lib/components/Cover.svelte';
+  import MusicButton from '../../lib/music/MusicButton.svelte';
+  import { player } from '../../lib/music/player.svelte.ts';
   import { openPlayForm, toPlayedGame, type PlayDraft } from '../../lib/play-draft.ts';
   import { WHEEL_COLORS } from '../../lib/tiebreak.ts';
   import { effects } from '../../lib/effects.svelte.ts';
@@ -39,6 +41,10 @@
   });
 
   $effect(() => effects.play('match'));
+  // The table tools offer the music of the game that was chosen.
+  $effect(() => {
+    player.table = game;
+  });
 </script>
 
 <section class="match" aria-live="assertive">
@@ -66,6 +72,7 @@
     >
       Apuntar partida
     </button>
+    <MusicButton {game} look="btn-outline" />
     {#if onagain}<button type="button" class="btn btn-outline" onclick={onagain}>Otra partida</button>{/if}
     {#if playNow}
       <a class="btn btn-invert" href={playNow}>Jugar ahora</a>

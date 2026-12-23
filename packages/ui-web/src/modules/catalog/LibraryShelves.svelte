@@ -49,7 +49,10 @@
 <div class="flex flex-wrap items-center justify-between gap-3">
   <h1>Biblioteca</h1>
   <div class="actions flex flex-wrap gap-2">
-    <a class="btn btn-quiet" href="#/dispositivos">Escanear dispositivo</a>
+    <a class="btn btn-quiet" href="#/dispositivos" aria-label="Escanear dispositivo">
+      <span class="sm:hidden" aria-hidden="true">Dispositivos</span>
+      <span class="hidden sm:inline" aria-hidden="true">Escanear dispositivo</span>
+    </a>
     <button class="btn" onclick={() => (isAdding = true)}><Icon name="plus" size={16} />Añadir juegos</button>
   </div>
 </div>
@@ -111,8 +114,9 @@
 {/if}
 
 <style>
-  /* Both fit in one row on a phone, so the covers start higher. */
+  /* Both fit in one row on a phone, also with larger letters, so the covers start higher. */
   .actions > :global(.btn) {
-    padding-inline: 0.875rem;
+    padding-inline: 0.75rem;
+    white-space: nowrap;
   }
 </style>

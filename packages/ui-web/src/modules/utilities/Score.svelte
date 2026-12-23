@@ -236,7 +236,7 @@
 
   .pad {
     position: sticky;
-    bottom: calc(6rem + env(safe-area-inset-bottom));
+    bottom: calc(6rem + var(--dock, 0px) + env(safe-area-inset-bottom));
     z-index: 5;
     display: grid;
     gap: 0.625rem;
