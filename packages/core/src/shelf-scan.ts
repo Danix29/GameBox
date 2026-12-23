@@ -58,11 +58,15 @@ export type ShelfScanResponse = z.infer<typeof shelfScanResponseSchema>;
 
 const confidenceOrder = (confidence: ScanConfidence) => SCAN_CONFIDENCES.indexOf(confidence);
 
-/** The same box seen twice, in one photo or in several, counts once: the clearest one. */
+/** Two detections with the same key are the same box. */
+export const boxKey = ({ kind, platformHint, title }: ShelfScanDetection): string =>
+  `${kind} ${platformHint ?? ''} ${normalizeTitle(title)}`;
+
+/** The same box seen twice counts once: the clearest one. */
 export function mergeDetections(detections: readonly ShelfScanDetection[]): ShelfScanDetection[] {
   const byBox = new Map<string, ShelfScanDetection>();
   for (const detection of detections) {
-    const key = `${detection.kind} ${detection.platformHint ?? ''} ${normalizeTitle(detection.title)}`;
+    const key = boxKey(detection);
     const known = byBox.get(key);
     if (!known || confidenceOrder(detection.confidence) < confidenceOrder(known.confidence)) byBox.set(key, detection);
   }
@@ -142,19 +146,28 @@ export function createShelfIndex(owned: readonly OwnedGame[]): ShelfIndex {
   };
 }
 
-function refresh(item: ShelfScanResolvedItem, shelf: ShelfIndex): ShelfScanResolvedItem {
-  const { detection, game, title } = item;
+/** Says again if it is already there. What the person marked stays, unless that answer changes. */
+export function placeItem(
+  item: ShelfScanResolvedItem,
+  shelf: ShelfIndex,
+  changes: Partial<Pick<ShelfScanResolvedItem, 'game' | 'title' | 'platformId' | 'alternatives'>> = {},
+): ShelfScanResolvedItem {
+  const next = { ...item, ...changes };
+  const { detection, title, game } = next;
   // «Other» is not knowing: a copy for anything counts as the same game.
-  const platformId = item.platformId === 'other' ? null : item.platformId;
+  const platformId = next.platformId === 'other' ? null : next.platformId;
   const alreadyOwned = shelf.has(detection.kind, title, game?.external_ids ?? {}, platformId);
-  return { ...item, alreadyOwned, isSelected: detection.confidence === 'high' && !alreadyOwned };
+  const isSelected =
+    alreadyOwned === item.alreadyOwned ? item.isSelected : detection.confidence === 'high' && !alreadyOwned;
+  return { ...next, alreadyOwned, isSelected };
 }
 
 export function resolveDetection(detection: ShelfScanDetection, key: string, shelf: ShelfIndex): ShelfScanResolvedItem {
-  const platformId =
-    detection.kind === 'board' ? 'physical_board' : detection.platformHint ? PLATFORM_OF[detection.platformHint] : 'other';
-  return refresh(
-    { key, detection, title: detection.title, platformId, game: null, alternatives: [], alreadyOwned: false, isSelected: false },
+  const { title, kind, platformHint, confidence } = detection;
+  const platformId = kind === 'board' ? 'physical_board' : platformHint ? PLATFORM_OF[platformHint] : 'other';
+  const isSelected = confidence === 'high';
+  return placeItem(
+    { key, detection, title, platformId, game: null, alternatives: [], alreadyOwned: false, isSelected },
     shelf,
   );
 }
@@ -165,22 +178,15 @@ export function withMatches(
   candidates: readonly ExternalGame[],
   shelf: ShelfIndex,
 ): ShelfScanResolvedItem {
-  const [best, ...rest] = rankMatches(item.detection.title, candidates);
-  if (!best || titleSimilarity(item.detection.title, best.title) < LIKELY) {
-    return { ...item, alternatives: best ? [best, ...rest] : [] };
-  }
-  return refresh({ ...item, game: best, title: best.title, alternatives: rest }, shelf);
+  const alternatives = rankMatches(item.detection.title, candidates);
+  const best = alternatives[0];
+  if (!best || titleSimilarity(item.detection.title, best.title) < LIKELY) return { ...item, alternatives };
+  return placeItem(item, shelf, { game: best, title: best.title, alternatives: alternatives.slice(1) });
 }
 
 /** Someone said which one it is, so it is worth adding whatever the confidence was. */
 export function chooseGame(item: ShelfScanResolvedItem, game: ExternalGame | null, shelf: ShelfIndex): ShelfScanResolvedItem {
-  const others = [item.game, ...item.alternatives].flatMap((other) => (other && other !== game ? [other] : []));
-  const chosen = refresh({ ...item, game, title: game?.title ?? item.detection.title, alternatives: others }, shelf);
+  const alternatives = [item.game, ...item.alternatives].flatMap((other) => (other && other !== game ? [other] : []));
+  const chosen = placeItem(item, shelf, { game, title: game?.title ?? item.detection.title, alternatives });
   return { ...chosen, isSelected: !chosen.alreadyOwned };
-}
-
-export function choosePlatform(item: ShelfScanResolvedItem, platformId: PlatformId, shelf: ShelfIndex): ShelfScanResolvedItem {
-  const moved = refresh({ ...item, platformId }, shelf);
-  // If the other console was the only reason to leave it out, it is no longer left out.
-  return { ...moved, isSelected: !moved.alreadyOwned && (item.isSelected || item.alreadyOwned) };
 }

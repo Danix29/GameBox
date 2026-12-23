@@ -1,5 +1,5 @@
 import { translateRequestSchema } from '@gamebox/core';
-import { musicSearchQuerySchema } from '@gamebox/core/music';
+import { musicSearchQuerySchema, musicVideoQuerySchema } from '@gamebox/core/music';
 import type { z } from 'zod';
 import { createAuthenticator } from './auth.ts';
 import type { Handler } from './cors.ts';
@@ -129,6 +129,14 @@ export function createApi(deps: Deps): Handler {
         await enforceLimit(env.MUSIC_LIMITER, `user:${user}`);
         const [found, playlists] = await Promise.all([youtube.search(query, apiKey), spotify.suggest(query, env)]);
         return { provider: 'youtube', ...found, playlists };
+      },
+    },
+    {
+      method: 'GET',
+      path: /^\/api\/music\/video$/,
+      handle: async ({ url, env }) => {
+        const { id } = parse(musicVideoQuerySchema, readQuery(url));
+        return { provider: 'youtube', ...(await youtube.video(id, secret(env.YOUTUBE_API_KEY, 'youtube'))), playlists: [] };
       },
     },
     {

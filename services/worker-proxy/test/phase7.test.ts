@@ -16,6 +16,7 @@ afterEach(() => {
 
 const SCAN = '/api/vision/scan-shelf';
 const MUSIC = '/api/music/search?q=Catan&kind=board&mood=cozy_relax';
+const VIDEO = '/api/music/video?id=dQw4w9WgXcQ';
 const FIND = '/api/bgg/search?q=Los%20colonos%20de%20Catan';
 
 const JPEG = [0xff, 0xd8, 0xff, 0xe0];
@@ -38,7 +39,7 @@ const scanWith = (quotaAnswer: () => Response | Error, path = SCAN) => {
 };
 
 describe('access', () => {
-  const routes: [string, RequestInit][] = [[SCAN, photo()], [MUSIC, {}], [FIND, {}]];
+  const routes: [string, RequestInit][] = [[SCAN, photo()], [MUSIC, {}], [VIDEO, {}], [FIND, {}]];
   it.each(routes)('%s needs a session and a known origin', async (path, init) => {
     const app = setup();
     for (const Authorization of ['', 'Bearer nonsense', `Bearer ${makeToken({ exp: 1 })}`]) {
@@ -53,6 +54,7 @@ describe('access', () => {
   it.each<[string, string, keyof Env, RequestInit]>([
     [SCAN, 'gemini', 'GEMINI_API_KEY', photo()],
     [MUSIC, 'youtube', 'YOUTUBE_API_KEY', {}],
+    [VIDEO, 'youtube', 'YOUTUBE_API_KEY', {}],
     [FIND, 'bgg', 'BGG_BEARER_TOKEN', {}],
   ])('%s without its key answers 503', async (path, provider, key, init) => {
     const app = setup([], { [key]: undefined });
@@ -281,6 +283,12 @@ describe('music', () => {
     const empty = setup([Response.json({})]);
     expect(await read(await empty.call('/api/music/search?q=lofi&kind=any'))).toMatchObject({ isExact: true, tracks: [] });
     expect(empty.calls).toHaveLength(1);
+  });
+  it('names a video that someone pasted', async () => {
+    const app = setup([videos(video(ID(1), 'Pasted'))]);
+    expect(await read(await app.call(`/api/music/video?id=${ID(1)}`))).toMatchObject({ tracks: [{ title: 'Pasted' }] });
+    expect(app.calls.map(({ url }) => new URL(url).pathname)).toEqual(['/youtube/v3/videos']);
+    expect((await app.call('/api/music/video?id=../evil')).status).toBe(400);
   });
   it.each<[string, Response | Error, number, string]>([
     ['the quota', Response.json({ error: { errors: [{ reason: 'quotaExceeded' }] } }, { status: 403 }), 503, 'PROVIDER_QUOTA'],

@@ -80,6 +80,9 @@ export function createYoutube(deps: Deps) {
     return body.items;
   }
 
+  const describe = async (ids: readonly string[], apiKey: string): Promise<Track[]> =>
+    (await read('videos', { part: 'snippet,contentDetails,status', id: ids.join(',') }, apiKey)).flatMap(toTrack);
+
   async function find(text: string, apiKey: string): Promise<Track[]> {
     const cached = cache.get(text);
     if (cached) return cached;
@@ -93,15 +96,15 @@ export function createYoutube(deps: Deps) {
     );
     const ids = [...new Set(found.flatMap((row) => foundSchema.safeParse(row).data?.id.videoId ?? []))];
     // The search does not say how long they are.
-    const videos = ids.length > 0
-      ? await read('videos', { part: 'snippet,contentDetails,status', id: ids.join(',') }, apiKey)
-      : [];
-    const tracks = videos.flatMap(toTrack);
+    const tracks = ids.length > 0 ? await describe(ids, apiKey) : [];
     cache.set(text, tracks, CACHE_TTL_MS);
     return tracks;
   }
 
   return {
+    /** One video that someone pasted. It does not touch the hundred searches. */
+    video: async (id: string, apiKey: string) => ({ isExact: true, tracks: await describe([id], apiKey) }),
+
     /** The music of the game, or music with its mood when nobody has named a video after it. */
     async search(query: MusicSearchQuery, apiKey: string): Promise<{ isExact: boolean; tracks: Track[] }> {
       const { exact, themed } = musicQueries(query);

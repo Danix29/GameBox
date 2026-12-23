@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { bggSearchResultSchema, createExternalGame, proxyErrorSchema, type ExternalGame } from '../src/index.ts';
 import {
   chooseGame,
-  choosePlatform,
   createShelfIndex,
   parseDetections,
+  placeItem,
   rankMatches,
   resolveDetection,
   SCAN_DETECTIONS_MAX,
@@ -101,9 +101,15 @@ describe('against the library', () => {
     expect(video('ps5')).toMatchObject({ platformId: 'ps5', alreadyOwned: false, isSelected: true });
     expect(video('pc')).toMatchObject({ platformId: 'other', alreadyOwned: true });
     expect(video()).toMatchObject({ platformId: 'other', alreadyOwned: true });
-    expect(choosePlatform(video(), 'xbox', shelf)).toMatchObject({ platformId: 'xbox', alreadyOwned: false, isSelected: true });
-    expect(choosePlatform(video('ps5'), 'ps4', shelf)).toMatchObject({ alreadyOwned: true, isSelected: false });
-    expect(choosePlatform({ ...video('ps5'), isSelected: false }, 'xbox', shelf).isSelected).toBe(false);
+    expect(placeItem(video(), shelf, { platformId: 'xbox' })).toMatchObject({ platformId: 'xbox', alreadyOwned: false, isSelected: true });
+    expect(placeItem(video('ps5'), shelf, { platformId: 'ps4' })).toMatchObject({ alreadyOwned: true, isSelected: false });
+  });
+  it('respects what the person marked while the answer is the same', () => {
+    const item = resolveDetection(seen({ title: 'Azul' }), 'k', shelf);
+    expect(placeItem({ ...item, isSelected: false }, shelf).isSelected).toBe(false);
+    const extraCopy = { ...resolveDetection(seen(), 'k', shelf), isSelected: true };
+    expect(placeItem(extraCopy, shelf)).toMatchObject({ alreadyOwned: true, isSelected: true });
+    expect(placeItem({ ...extraCopy, detection: seen({ confidence: 'low' }) }, createShelfIndex([]))).toMatchObject({ alreadyOwned: false, isSelected: false });
   });
   it('recognises a game by its id when the box has another name', () => {
     const item = resolveDetection(seen({ title: 'Los colonos de Catan' }), 'k', shelf);

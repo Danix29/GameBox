@@ -143,6 +143,9 @@ function readSpotify({ path }: PlainUrl): MusicLink | null {
   return externalId ? { type: 'track', provider: 'spotify', externalId } : { type: 'list', service: 'spotify', url };
 }
 
+/** To put the name of a video that someone pasted. */
+export const musicVideoQuerySchema = z.strictObject({ id: youtubeIdSchema });
+
 /** What someone pasted, reduced to an id or to a clean address. Null for anything unknown. */
 export function parseMusicLink(text: string): MusicLink | null {
   const url = readUrl(text);
@@ -157,10 +160,6 @@ export function parseMusicLink(text: string): MusicLink | null {
 }
 
 export const melodiceUrl = (slug: string): string => `https://melodice.org/playlist/${melodiceSlugSchema.parse(slug)}/`;
-
-/** Melodice names its pages after the title and the year of BoardGameGeek. */
-export const melodiceSlug = (title: string, year: number): string | null =>
-  melodiceSlugSchema.safeParse(`${normalizeTitle(title).replaceAll(' ', '-')}-${year}`).data ?? null;
 
 /** Where a person can open a song in its own service. */
 export function trackUrl({ provider, external_id }: Pick<Track, 'provider' | 'external_id'>): string {

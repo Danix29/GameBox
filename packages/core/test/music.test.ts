@@ -5,7 +5,6 @@ import {
   gamePlaylistSchema,
   isPlayable,
   isSameSong,
-  melodiceSlug,
   melodiceUrl,
   moveTrack,
   musicQueries,
@@ -93,9 +92,7 @@ describe('addresses', () => {
     expect(() => spotifyEmbedUrl('https://evil.example/')).toThrow();
     expect(spotifyUrlSchema.safeParse(`https://open.spotify.com/playlist/${SONG}\n`).success).toBe(false);
   });
-  it('names the page of Melodice', () => {
-    expect(melodiceSlug('Brass: Birmingham', 2018)).toBe('brass-birmingham-2018');
-    expect(melodiceSlug('???', 2018)).toBeNull();
+  it('opens the page of Melodice', () => {
     expect(melodiceUrl('catan-1995')).toBe('https://melodice.org/playlist/catan-1995/');
     expect(() => melodiceUrl('../x')).toThrow();
   });
