@@ -1,6 +1,6 @@
 # PHASE STATUS
 
-- **Estado:** Fase 7 `READY_FOR_AUDIT` (2026-12-23), junto con el rediseño de la PR 12. Fases 0 a 6 `COMPLETED`. Migraciones 0001 a 0011 aplicadas en la base viva.
+- **Estado:** Fase 7 `READY_FOR_AUDIT` (2026-12-23), junto con el rediseño de la PR 12. Fases 0 a 6 `COMPLETED`. Migraciones 0001 a 0012 aplicadas en la base viva.
 - **Versión:** `1.0.0` (`versionCode` 10000).
 - **RELEASE_STATUS:** `NOT_PUBLISHED`. Faltan los secretos de firma de Android y la etiqueta `v1.0.0`: ver `NATIVE_RELEASES.md`.
 - **PWA_STATUS:** `DEPLOYED` en https://danix29.github.io/GameBox/ (2026-12-22).
@@ -40,7 +40,7 @@
 - **La cuota se apunta antes de llamar a Gemini.** Si la llamada falla, el escaneo cuenta. Al revés, varias peticiones a la vez se saltarían el límite.
 - **`keepalive` ahora borra.** Es `SECURITY DEFINER`, la ejecuta `anon` y solo elimina listas compartidas ya caducadas. No admite argumentos y responde siempre `ok`.
 - **La primera lista compartida se queda.** Evita que alguien pise la de otra persona, pero también conserva una mala hasta que caduca o la borra un admin.
-- **Mayores de 18.** Se aplica en la base con el año de nacimiento. Sin ese dato no se trata a nadie como menor, igual que en los packs de adultos.
+- **Mayores de 18.** Se aplica en la base con el año de nacimiento. Sin ese dato no se trata a nadie como menor, igual que en los packs de adultos. Una cuenta de menor no puede cambiar ese año (`0012`).
 
 ### Condiciones de los proveedores
 
@@ -147,14 +147,14 @@ Desde la Fase 4 estas reglas usan el historial real: el recomendador lo lee del 
 
 | Elemento | Estado |
 |---|---|
-| Migraciones 0001 a 0011 en Postgres embebido (PGlite) | `RLS_VERIFY_OK` en los nueve ficheros de verificación |
-| Migraciones en la BD viva | 0001 a 0011. La 0011 se aplicó entera el 2026-12-23 |
-| Test RLS en la BD viva | `0009` con `RLS_VERIFY_OK` tras la 0011, con `rollback` y 0 filas después. `0001` a `0008` no se han repetido en vivo tras la 0011; pasan en PGlite |
-| Paridad con el repo | Mismo hash en 182 funciones (código y permisos), 43 políticas, 340 columnas con sus permisos, 273 restricciones, 126 índices, 40 triggers, 16 plataformas y el bucket. Las 3 políticas de `realtime.messages` no entran en ese hash; las comprueba el test `0008` |
+| Migraciones 0001 a 0012 en Postgres embebido (PGlite) | `RLS_VERIFY_OK` en los diez ficheros de verificación |
+| Migraciones en la BD viva | 0001 a 0012. La 0011 y la 0012 se aplicaron enteras el 2026-12-23 |
+| Test RLS en la BD viva | `0009` con `RLS_VERIFY_OK` tras la 0011, con `rollback` y 0 filas después. `0010` con `RLS_VERIFY_OK` tras la 0012, igual. Los demás no se han repetido en vivo desde entonces; pasan en PGlite |
+| Paridad con el repo | Mismo hash en 183 funciones (código y permisos), 43 políticas, 340 columnas con sus permisos, 273 restricciones, 126 índices, 41 triggers, 16 plataformas y el bucket. Las 3 políticas de `realtime.messages` no entran en ese hash; las comprueba el test `0008` |
 
 **Ajuste hecho al probar en vivo:** `realtime.send` de Supabase añade un `id` aleatorio a cada mensaje. El test exigía un mensaje vacío y ahora exige que no lleve nada más que ese `id`.
 
-### Advisors en vivo (2026-12-23, tras la 0011)
+### Advisors en vivo (2026-12-23, tras la 0012, que no añade ninguno)
 
 | `name` | `level` | Entidades |
 |---|---|---|
@@ -199,7 +199,7 @@ Cada proveedor sin clave responde `503 PROVIDER_NOT_CONFIGURED` y la app lo expl
 | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | Sugerencias de Spotify | Pendientes, opcionales |
 | `DEEPL_API_KEY` | Traducir descripciones | Pendiente |
 
-**Redesplegado el 2026-12-23** (versión `7ecab3ce-b177-4312-8275-1edf01880694`), sin leer ni tocar sus secretos. Comprobado en vivo: las cuatro rutas nuevas responden `401` sin sesión o con una falsa, y un origen ajeno recibe `403`, también en el *preflight*. El `503` de un proveedor sin clave se ha visto en vivo con YouTube.
+**Redesplegado el 2026-12-23** (versión `af78fb6e-e4b7-4827-8cd0-0d072bc8f647`), sin leer ni tocar sus secretos. Comprobado en vivo: las cuatro rutas nuevas responden `401` sin sesión o con una falsa, y un origen ajeno recibe `403`, también en el *preflight*. El `503` de un proveedor sin clave se ha visto en vivo con YouTube.
 
 En local, `VITE_PROXY_URL` está en `.env.local`.
 
@@ -209,11 +209,13 @@ En local, `VITE_PROXY_URL` está en `.env.local`.
 |---|---|
 | `pnpm typecheck` | OK, 0 errores y 0 avisos |
 | `pnpm lint` | OK, 0 avisos |
-| `pnpm test` | OK, **1.395 tests**: core 727 (cobertura 100 %) y 2 de velocidad, worker-proxy 186, ui-web 399, base de datos, paridad y `push-dispatch` 81 |
+| `pnpm test` | OK, **1.398 tests**: core 727 (cobertura 100 %) y 2 de velocidad, worker-proxy 188, ui-web 399, base de datos, paridad y `push-dispatch` 82 |
 | `pnpm build` | OK, incluido `wrangler deploy --dry-run` |
-| `pnpm check:bundle` | OK, **33,43 KB gzip** de JS inicial (entrada 32,98 KB; límite 60 KB) |
+| `pnpm check:bundle` | OK, **33,53 KB gzip** de JS inicial (entrada 33,08 KB; límite 60 KB) |
 
-Se ejecutó cada paquete por separado, con los mismos comandos que lanza `pnpm`. Con los 28 de Kotlin y los 54 de Rust, **1.477 tests**.
+Se ejecutó cada paquete por separado, con los mismos comandos que lanza `pnpm`. Con los 28 de Kotlin y los 54 de Rust, **1.480 tests**.
+
+**Velocidad del recomendador:** en la última pasada las 2 pruebas no cumplieron el límite en el portátil (5,2 y 11 ms, con límites de 5 y 10), que en ese momento iba lento con cualquier programa. `packages/core` no ha cambiado desde que daban 2,44 y 4,27 ms allí mismo. Valen las del CI.
 
 ### Chunks de la Fase 7 (KB gzip)
 
@@ -230,6 +232,16 @@ Cada uno se descarga al abrir su pantalla. `check:bundle` falla si alguno acaba 
 | Party games | `Party` 10,78 · `PackManager` 4,71 · `LiveParty` 4,04 · `CardGame` 3,23 · `DrawPad` 3,23 · `SecretGame` 3,10 · `WerewolfGame` 3,10 · `CodenamesGame` 2,50 · `LiveWerewolf` 1,95 · `WhoAmIGame` 1,62 |
 | Diccionarios | `tabu` 2,38 · `impostor` 2,03 · `espia` 1,78 · `quien_soy` 1,27 · `mimica` 1,11 · `hombres_lobo` 1,00 · `pictionary` 0,86 · `codenames` 0,82 |
 | Quedadas | `Tournaments` 4,39 · `Expenses` 4,21 · `Hangout` 3,20 · `Polls` 2,87 · `BringLists` 2,09 · `Raffle` 1,27 |
+
+## Correcciones tras la auditoría (2026-12-23)
+
+| Hallazgo | Causa | Corrección |
+|---|---|---|
+| H1 | `authenticated` tiene `UPDATE` sobre `birth_year` y ningún trigger miraba el valor anterior, así que un menor podía escribir otro año y saltarse los límites por edad | Trigger `profiles_guard_birth_year` (`0012`). Perfil desactiva el campo y lo explica |
+| L1 | El `README.md` conservaba cifras de fases anteriores | ~33 KB gzip, `schema_version: 6` y número de migraciones y suites |
+| L2 | `youtube.video()` llamaba a `videos.list` cada vez | Caché de 1 hora por `videoId`, hasta 300. Los fallos no se guardan |
+
+Sin el trigger, `0010` falla en su primer intento de cambiar el año. Al probar Perfil salió otro fallo, anterior a esta fase: al abrir la app en esa pantalla, el formulario se quedaba con la copia del dispositivo, y guardar podía devolver un año ya corregido. El campo sigue ahora al servidor. Comprobado en Chromium con respuestas simuladas: menor, adulto, sin año, admin y rechazo del servidor.
 
 ## Prueba en navegador de la Fase 7
 
@@ -273,6 +285,7 @@ Chromium a 375×667 y 1280×800, con la base real en PGlite y un Realtime simula
 ## Limitaciones conocidas
 
 - **Búsquedas de YouTube.** 100 al día entre todas las personas. Agotadas, la app lo explica y siguen valiendo las listas guardadas, los enlaces pegados y Melodice.
+- **Año de nacimiento.** Es opcional y lo dice cada persona: el bloqueo impide cambiarlo, no detecta a quien no lo pone o abre otra cuenta. Quien se equivoque y ponga un año de menor necesita que lo corrijan desde el SQL Editor; ahora mismo ninguna cuenta tiene `is_admin`.
 - **Títulos de YouTube en listas propias.** La caché caduca a los 25 días, pero una lista guardada a mano conserva sus títulos.
 - **Escaneo lento con muchas cajas.** El Worker espera 5 segundos entre peticiones a BGG.
 - **Spotify en la app de Android.** Su reproductor no comparte la sesión de la app de Spotify: suenan 30 segundos por canción. «Abrir en Spotify» la reproduce entera.
@@ -321,6 +334,7 @@ Ninguna.
 | `packages/ui-web/src/lib/music` | Reproductor, banda sonora y editor, cada uno en su chunk |
 | `packages/ui-web/src/modules/catalog/{ShelfScanner,ScanCard}.svelte` | Escáner y sus tarjetas |
 | `supabase/migrations/0011_phase7_playlists_and_scan_quota.sql`, `supabase/tests/0009_phase7_rls_verify.sql` | Tablas, RPC, políticas y su verificación |
+| `supabase/migrations/0012_lock_minor_birth_year.sql`, `supabase/tests/0010_minor_birth_year_verify.sql` | Bloqueo del año de nacimiento de los menores y su verificación |
 | `packages/core/src/table` | Dados, marcador, reloj, equipos, asientos y notas de deducción |
 | `packages/core/src/party` | Reglas de los ocho juegos, packs y formato de los trazos |
 | `packages/core/src/hangouts` | Gastos, torneos, votaciones, listas y sorteos |

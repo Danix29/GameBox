@@ -42,7 +42,7 @@ Elegir a qué jugar en grupo suele terminar igual: **veinte minutos mirando caja
 | **Local-first real** | La biblioteca, los filtros, el recomendador y la ruleta abren y funcionan **sin conexión** gracias a IndexedDB (Dexie.js) y cola de sincronización *last-write-wins*. |
 | **Recomendador explicable (< 5 ms)** | Ninguna caja negra: cada juego recibe una nota `0–100` con los motivos y avisos exactos en castellano, en menos de 5 ms para 2.000 juegos y 6 personas. |
 | **Privacidad por diseño** | Postgres + RLS estricto, privilegios por columna, perfiles `friends / group / private`, cero `service_role` en el cliente y exportación/borrado real de cuenta. |
-| **Rendimiento 120 Hz y OLED `#000000`** | Bundle inicial de **~30 KB gzip** (presupuesto `<= 60 KB`), animaciones solo con `transform`/`opacity`, `prefers-reduced-motion` y tema OLED aplicado antes del primer paint. |
+| **Rendimiento 120 Hz y OLED `#000000`** | Bundle inicial de **~33 KB gzip** (presupuesto `<= 60 KB`), animaciones solo con `transform`/`opacity`, `prefers-reduced-motion` y tema OLED aplicado antes del primer paint. |
 
 ---
 
@@ -110,7 +110,7 @@ Elegir a qué jugar en grupo suele terminar igual: **veinte minutos mirando caja
 
 ## ✨ Funcionalidades actuales
 
-- **Cuentas y capa social (Fase 0):** registro/login con PKCE, perfiles con privacidad granular (`friends`, `group`, `private`), amistades y bloqueos bilaterales, grupos con estantería compartida, perfiles fantasma reclamables, exportación JSON (`schema_version: 5`) y borrado real de cuenta en cascada.
+- **Cuentas y capa social (Fase 0):** registro/login con PKCE, perfiles con privacidad granular (`friends`, `group`, `private`), amistades y bloqueos bilaterales, grupos con estantería compartida, perfiles fantasma reclamables, exportación JSON (`schema_version: 6`) y borrado real de cuenta en cascada.
 - **Catálogo, bibliotecas y sincronización (Fase 1):** 16 plataformas oficiales (físico, PC, consolas, móvil, emuladores), 12 estados de copia, matriz de cross-play, importación desde **BoardGameGeek**, **Steam**, **IGDB** y archivos **CSV/JSON/Playnite** (con enriquecimiento BGG en lotes de 20 y defensa contra CSV injection), portadas manuales comprimidas a WebP `<= 60 KB` en Storage privado y sincronización delta *offline-first*.
 - **Motor recomendador explicable y desempate (Fase 2):** evaluación pura y determinista (`O(n)` + ordenación final), metadatos por tramos de edad (`age_tier`, jamás expone `birth_year`), filtro parental automático con menores, detección de copias compatibles en `online_each_copy`, medias comunitarias (`sample_count >= 2`), ruleta y descarte por turnos.
 - **Salas Tinder (Fase 3):** votar juegos deslizando cartas, **en vivo**, **durante varios días** o **pasando un solo móvil** sin conexión. Se eligen las bibliotecas que entran, el voto es secreto hasta el final, hay vetos limitados y los filtros se cambian por mayoría. Si no hay *match*: los tres más votados, relajar filtros o ruleta. Sonido opcional, apagado de serie.
@@ -193,7 +193,7 @@ flowchart LR
 | `apps/android` | La PWA como app de Android, con el escáner y el actualizador en Kotlin. |
 | `apps/desktop-agent` | La PWA como app de escritorio, con los escáneres en Rust. |
 | `services/worker-proxy` | Proxy autenticado en Cloudflare Workers con CORS estricto, *rate limiting* y secretos aislados del cliente. |
-| `supabase/` | Migraciones `0001..0011`, la Edge Function `push-dispatch` y 9 suites de verificación RLS ejecutables sobre PGlite y Postgres real con `ROLLBACK`. |
+| `supabase/` | Migraciones `0001..0012`, la Edge Function `push-dispatch` y 10 suites de verificación RLS ejecutables sobre PGlite y Postgres real con `ROLLBACK`. |
 | `docs/` | [`CONTRACT.md`](docs/CONTRACT.md) · [`SCHEMA.md`](docs/SCHEMA.md) · [`AUDIT_CHECKLIST.md`](docs/AUDIT_CHECKLIST.md) · [`PHASE_STATUS.md`](docs/PHASE_STATUS.md) · [`NATIVE_RELEASES.md`](docs/NATIVE_RELEASES.md) |
 
 ---
@@ -218,7 +218,7 @@ cp packages/ui-web/.env.example packages/ui-web/.env.local
 # Edita VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY
 
 # Aplica en tu proyecto Supabase las migraciones en orden:
-# supabase/migrations/0001_*.sql ... 0011_*.sql
+# supabase/migrations/0001_*.sql ... 0012_*.sql
 
 # Arranca la PWA en http://localhost:3000
 pnpm dev
