@@ -41,6 +41,7 @@ try {
         const message = JSON.parse(data);
         if (message.id !== id) return;
         socket.removeEventListener('message', onMessage);
+        if (message.error) return reject(new Error(message.error.message));
         const { exceptionDetails, result } = message.result;
         if (exceptionDetails) reject(new Error(JSON.stringify(exceptionDetails)));
         else resolve(result.value);
@@ -54,8 +55,13 @@ try {
       .then((value) => ({ value }), (error) => ({ error: String(error) }))`);
   const text = () => run('document.querySelector("main")?.innerText ?? ""');
 
+  // The window is listed before its page loads, and a change of hash made then is lost.
+  await retry('the interface did not start', () => run('document.querySelector("main") !== null'));
   await run('location.hash = "#/dispositivos"');
-  await retry('the page of devices did not open', async () => (await text()).includes('de escritorio'));
+  await retry('the page of devices did not open', async () => (await text()).includes('de escritorio')).catch(async (error) => {
+    console.error(await run('`${location.href} ${document.readyState}: ${document.body.innerText.slice(0, 600)}`'));
+    throw error;
+  });
   console.log('OK the interface opens');
 
   const config = {
