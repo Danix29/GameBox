@@ -17,6 +17,8 @@ import { callProvider, providerFailure, readProviderJson } from '../upstream.ts'
 const API = 'https://www.googleapis.com/youtube/v3';
 /** Each search takes one of the hundred that the whole project has per day. */
 const CACHE_TTL_MS = 12 * 60 * 60_000;
+/** Short: the title or the permission to embed it may change. */
+const VIDEO_TTL_MS = 60 * 60_000;
 const RESULTS = 25;
 const TRACKS_WANTED = 15;
 /** Shorter ones are trailers of trailers and sound effects. */
@@ -61,6 +63,7 @@ function toTrack(row: unknown): Track[] {
 
 export function createYoutube(deps: Deps) {
   const cache = new TtlCache<Track[]>(300, deps.now);
+  const videos = new TtlCache<Track[]>(300, deps.now);
 
   async function read(path: string, values: Record<string, string>, apiKey: string): Promise<unknown[]> {
     const url = `${API}/${path}?${new URLSearchParams(values).toString()}`;
@@ -103,7 +106,13 @@ export function createYoutube(deps: Deps) {
 
   return {
     /** One video that someone pasted. It does not touch the hundred searches. */
-    video: async (id: string, apiKey: string) => ({ isExact: true, tracks: await describe([id], apiKey) }),
+    async video(id: string, apiKey: string): Promise<{ isExact: boolean; tracks: Track[] }> {
+      const cached = videos.get(id);
+      if (cached) return { isExact: true, tracks: cached };
+      const tracks = await describe([id], apiKey);
+      videos.set(id, tracks, VIDEO_TTL_MS);
+      return { isExact: true, tracks };
+    },
 
     /** The music of the game, or music with its mood when nobody has named a video after it. */
     async search(query: MusicSearchQuery, apiKey: string): Promise<{ isExact: boolean; tracks: Track[] }> {

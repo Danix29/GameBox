@@ -290,6 +290,23 @@ describe('music', () => {
     expect(app.calls.map(({ url }) => new URL(url).pathname)).toEqual(['/youtube/v3/videos']);
     expect((await app.call('/api/music/video?id=../evil')).status).toBe(400);
   });
+  it('asks once for the same video while it is fresh', async () => {
+    const app = setup([videos(video(ID(1), 'Pasted')), videos(video(ID(2), 'Another')), videos(video(ID(1), 'Renamed'))]);
+    const headers = { Authorization: `Bearer ${makeToken({ exp: Date.UTC(2027, 0) / 1000 })}` };
+    const title = async (id: string) => (await read(await app.call(`/api/music/video?id=${id}`, { headers }))).tracks[0]?.title;
+    expect(await title(ID(1))).toBe('Pasted');
+    expect(await title(ID(1))).toBe('Pasted');
+    expect(app.calls).toHaveLength(1);
+    expect(await title(ID(2))).toBe('Another');
+    app.advance(60 * 60_000 + 1);
+    expect(await title(ID(1))).toBe('Renamed');
+    expect(app.calls).toHaveLength(3);
+  });
+  it('does not remember a failure', async () => {
+    const app = setup([new Response('{}', { status: 429 }), videos(video(ID(1), 'Pasted'))]);
+    expect((await app.call(`/api/music/video?id=${ID(1)}`)).status).toBe(503);
+    expect(await read(await app.call(`/api/music/video?id=${ID(1)}`))).toMatchObject({ tracks: [{ title: 'Pasted' }] });
+  });
   it.each<[string, Response | Error, number, string]>([
     ['the quota', Response.json({ error: { errors: [{ reason: 'quotaExceeded' }] } }, { status: 403 }), 503, 'PROVIDER_QUOTA'],
     ['too many calls', new Response('{}', { status: 429 }), 503, 'PROVIDER_QUOTA'],
