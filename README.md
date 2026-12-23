@@ -14,7 +14,7 @@ Reúne toda tu estantería física y digital en un solo sitio, funciona sin cone
 ![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?logo=tailwindcss&logoColor=white)
 ![Supabase RLS](https://img.shields.io/badge/Supabase-Postgres_%2B_RLS-3ECF8E?logo=supabase&logoColor=white)
 ![Cloudflare Workers](https://img.shields.io/badge/Cloudflare_Workers-Proxy-F38020?logo=cloudflare&logoColor=white)
-![Local-first](https://img.shields.io/badge/Local--first-Dexie.js-2B5FE3)
+![Local-first](https://img.shields.io/badge/Local--first-Dexie.js-6424E0)
 ![Bundle](https://img.shields.io/badge/JS_inicial-~30_KB_gzip-187C43)
 ![Coste](https://img.shields.io/badge/Coste-0_EUR-FFC22E?labelColor=1B1F4B)
 
@@ -22,7 +22,7 @@ Reúne toda tu estantería física y digital en un solo sitio, funciona sin cone
 
 <br />
 
-<img src="docs/screenshots/recommender-light.png" alt="Recomendador de GameBox en tema claro con 4 jugadores, afinidad porcentual y motivos explicables" width="100%" />
+<img src="docs/screenshots/recommender-light.png" alt="Recomendador de GameBox en tema claro con 4 jugadores: portada del mejor juego, afinidad, datos y el resto de juegos que encajan" width="100%" />
 
 <sub><em>Vista real de la demo en escritorio: recomendador explicable cruzando la biblioteca propia, estanterías de grupo y copias de amigos.</em></sub>
 
@@ -48,14 +48,14 @@ Elegir a qué jugar en grupo suele terminar igual: **veinte minutos mirando caja
 
 ## 📸 Galería de la demo
 
-> *Capturas reales de la PWA corriendo con datos de ejemplo (`Dani`, `Ana`, `Bruno`, `Carla` y `Abuela Rosa`).*
+> *Capturas reales de la PWA corriendo con datos de ejemplo. Los juegos con ilustración son inventados y sus portadas, dibujos propios.*
 
-### Tema Claro (Simple) vs. Tema OLED `#000000` (Avanzado)
+### Tema claro (simple) y tema oscuro `#000000` (avanzado)
 
-| Tema Claro · Modo simple | Tema OLED `#000000` puro · Modo avanzado |
+| Claro, modo simple | Oscuro `#000000`, modo avanzado |
 | :---: | :---: |
 | <img src="docs/screenshots/library-light.png" alt="Biblioteca de GameBox en tema claro y modo simple" width="100%" /> | <img src="docs/screenshots/library-oled.png" alt="Biblioteca de GameBox en tema OLED negro puro y modo avanzado con filtros desplegados" width="100%" /> |
-| <sub>Diseño familiar y colorido como una estantería de cajas de madera.</sub> | <sub>Negro puro `#000000` sin destello claro al recargar, con plataforma, estado, duración, dificultad y filtros visibles.</sub> |
+| <sub>Las portadas mandan: la primera abre la estantería como en una revista.</sub> | <sub>Negro puro `#000000` sin destello claro al recargar, con plataforma, estado, duración, dificultad y filtros visibles.</sub> |
 
 ### Explora el resto de pantallas
 
@@ -89,7 +89,7 @@ Elegir a qué jugar en grupo suele terminar igual: **veinte minutos mirando caja
 <details>
 <summary><b>📱 Vista móvil PWA en OLED negro puro</b></summary>
 <br />
-<p>Diseñada primero para móvil: barra inferior con tapas de colores por sección, salto rápido <b>«Ver X juegos»</b> y soporte sin conexión como aplicación instalable (PWA).</p>
+<p>Diseñada primero para móvil: el mejor juego a sangre con su botón a la vista, los datos en bloques, tema automático según el dispositivo y soporte sin conexión como aplicación instalable (PWA).</p>
 <p align="center">
   <img src="docs/screenshots/mobile-recommender-oled.png" alt="Vista móvil del recomendador de GameBox en tema OLED negro puro" width="320" />
 </p>
@@ -276,7 +276,7 @@ Cada persona lo activa después en **Perfil → Notificaciones Push**. En iPhone
 <summary><b>🎮 Cómo usar GameBox paso a paso</b></summary>
 <br />
 
-1. **Crea tu cuenta y preferencias** en **Perfil**: elige tu nombre, usuario, año de nacimiento *(privado, nunca sale de la base)*, nivel de experiencia (`1–5`), tema (`Claro`, `Oscuro` u `OLED`) y densidad (`Simple` o `Avanzado`).
+1. **Crea tu cuenta y preferencias** en **Perfil**: elige tu nombre, usuario, año de nacimiento *(privado, nunca sale de la base)*, nivel de experiencia (`1–5`), tema (`Claro`, `Oscuro` o `Automático`) y densidad (`Simple` o `Avanzado`).
 2. **Importa tus juegos** desde **Biblioteca → Añadir juegos**:
    - Manualmente (con compresión automática de portada a WebP `<= 60 KB`).
    - Desde **BoardGameGeek** (colección + detalles en lotes de 20).

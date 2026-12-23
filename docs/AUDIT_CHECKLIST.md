@@ -123,6 +123,8 @@ Aviso esperado del linter: "SECURITY DEFINER function executable by authenticate
 - [ ] `prefers-reduced-motion` respetado.
 - [ ] En `oled` el fondo calculado es `rgb(0, 0, 0)`.
 - [ ] Recargar con `dark` u `oled` no muestra un destello claro.
+- [ ] En `Automático`, cambiar el tema del dispositivo cambia la app abierta, también el logo de BGG y el lienzo.
+- [ ] Con el móvil en oscuro, la app de Android abre en negro, sin destello blanco.
 - [ ] Usable a 375 px y en escritorio horizontal, con foco de teclado visible.
 
 ## Gate 5: CI & Reproducibility (BLOQUEANTE)
