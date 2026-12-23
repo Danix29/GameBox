@@ -30,3 +30,7 @@ export const describeMe = (
   age: null,
   experienceLevel: profile?.experience_level ?? null,
 });
+
+/** Known to be under 18. Without a birth year there is only the parental filter. */
+export const isUnderAge = (profile: Profile | null, now = new Date()): boolean =>
+  !['adult_18_plus', 'unknown'].includes(ageTierFromBirthYear(profile?.birth_year ?? null, now));

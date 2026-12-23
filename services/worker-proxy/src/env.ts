@@ -8,6 +8,11 @@ export interface Env {
   readonly API_LIMITER: RateLimiter;
   /** Stricter: each translation spends a shared monthly quota. */
   readonly TRANSLATE_LIMITER: RateLimiter;
+  /** A hundred searches a day for everybody is all that YouTube gives. */
+  readonly MUSIC_LIMITER: RateLimiter;
+  readonly SCAN_LIMITER: RateLimiter;
+  /** Which model reads the photos. Public, so it can change without touching code. */
+  readonly GEMINI_MODEL?: string;
 
   // Everything below comes from `wrangler secret put`. Missing values answer 503.
   readonly SUPABASE_URL?: string;
@@ -17,6 +22,11 @@ export interface Env {
   readonly IGDB_CLIENT_ID?: string;
   readonly IGDB_CLIENT_SECRET?: string;
   readonly DEEPL_API_KEY?: string;
+  readonly GEMINI_API_KEY?: string;
+  readonly YOUTUBE_API_KEY?: string;
+  /** Optional: without them there are just no suggestions from Spotify. */
+  readonly SPOTIFY_CLIENT_ID?: string;
+  readonly SPOTIFY_CLIENT_SECRET?: string;
 }
 
 /** Side effects of the outside world, replaced in tests. */

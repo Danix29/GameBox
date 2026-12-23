@@ -35,6 +35,8 @@ type ItemDetails = Pick<LibraryItem, 'platform_id' | 'status'> &
 export interface NewEntry {
   game: ExternalGame;
   item: ItemDetails;
+  /** Someone wants a second copy of what this library already has. */
+  isExtraCopy?: boolean;
 }
 
 export interface ImportSummary {
@@ -168,7 +170,7 @@ const slot = (gameId: string, platformId: string) => `${gameId} ${platformId}`;
 
 /** Adds items for games that already exist, skipping the ones this library already has. */
 async function addItems(
-  entries: readonly { gameId: string; item: ItemDetails }[],
+  entries: readonly { gameId: string; item: ItemDetails; isExtraCopy?: boolean }[],
   destination: Destination,
 ): Promise<ImportSummary> {
   const { owner_user_id, owner_group_id } = destination.owner;
@@ -179,9 +181,9 @@ async function addItems(
     .each((item) => { taken.add(slot(item.game_id, item.platform_id)); });
 
   const items: LibraryItem[] = [];
-  for (const { gameId, item } of entries) {
+  for (const { gameId, item, isExtraCopy = false } of entries) {
     const key = slot(gameId, item.platform_id);
-    if (taken.has(key)) continue;
+    if (taken.has(key) && !isExtraCopy) continue;
     taken.add(key);
     items.push(createItem(gameId, item, destination));
   }
@@ -195,9 +197,9 @@ export async function importEntries(
   onprogress: OnProgress = () => undefined,
 ): Promise<ImportSummary> {
   const ids = await saveExternalGames(entries.map(({ game }) => game), onprogress);
-  return addItems(entries.flatMap(({ item }, index) => {
+  return addItems(entries.flatMap(({ item, isExtraCopy = false }, index) => {
     const gameId = ids[index];
-    return gameId ? [{ gameId, item }] : [];
+    return gameId ? [{ gameId, item, isExtraCopy }] : [];
   }), destination);
 }
 
@@ -284,8 +286,11 @@ function completeGame(game: ExternalGame, details: ExternalGame | undefined): Ex
   };
 }
 
+type UnknownGame = Pick<ImportedRow, 'kind' | 'title'> &
+  Partial<Pick<ImportedRow, 'min_players' | 'max_players' | 'duration_min' | 'weight'>>;
+
 /** Rows without a known id reuse a game with the same name, or become a game of my own. */
-async function saveUnknownGames(rows: readonly ImportedRow[]): Promise<string[]> {
+async function saveUnknownGames(rows: readonly UnknownGame[]): Promise<string[]> {
   return db.transaction('rw', db.games, db.sync_outbox, async () => {
     const byName = new Map<string, string>();
     await db.games.each((game) => {
@@ -296,7 +301,7 @@ async function saveUnknownGames(rows: readonly ImportedRow[]): Promise<string[]>
       const name = `${row.kind} ${normalizeTitle(row.title)}`;
       const known = byName.get(name);
       if (known) return known;
-      const { min_players, max_players, duration_min, weight } = row;
+      const { min_players = null, max_players = null, duration_min = null, weight = null } = row;
       const game = { ...createCustomGame(row.kind, row.title), min_players, max_players, duration_min, weight };
       created.push(game);
       byName.set(name, game.id);
@@ -329,4 +334,25 @@ export async function importRows(
       : [];
   }), destination);
   return { ...summary, isIncomplete: details.isIncomplete };
+}
+
+export type ShelfEntry = Omit<NewEntry, 'game'> &
+  ({ game: ExternalGame } | { game: null; kind: GameKind; title: string });
+
+/** Boxes of a photo: some found in a catalog, the rest just with the name that was read. */
+export async function importShelf(
+  entries: readonly ShelfEntry[],
+  destination: Destination,
+  onprogress: OnProgress,
+): Promise<ImportSummary> {
+  const known = entries.flatMap((entry) => (entry.game ? [entry] : []));
+  const unknown = entries.flatMap((entry) => (entry.game ? [] : [entry]));
+  const ids = [
+    ...(known.length > 0 ? await saveExternalGames(known.map(({ game }) => game), onprogress) : []),
+    ...(await saveUnknownGames(unknown)),
+  ];
+  return addItems([...known, ...unknown].flatMap(({ item, isExtraCopy = false }, index) => {
+    const gameId = ids[index];
+    return gameId ? [{ gameId, item, isExtraCopy }] : [];
+  }), destination);
 }

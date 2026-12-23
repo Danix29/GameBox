@@ -1,4 +1,4 @@
-import type { ProxyErrorCode } from '@gamebox/core';
+import type { ProxyErrorCode, ProxyFailure } from '@gamebox/core';
 
 /** An expected failure that the caller may see. Never carries upstream details. */
 export class ProxyError extends Error {
@@ -6,11 +6,16 @@ export class ProxyError extends Error {
   readonly code: ProxyErrorCode;
   readonly provider: string | undefined;
   readonly headers: Record<string, string>;
+  readonly details: Pick<ProxyFailure, 'canBypass' | 'used' | 'limit'>;
 
   constructor(
     status: number,
     code: ProxyErrorCode,
-    options: { provider?: string; headers?: Record<string, string> } = {},
+    options: {
+      provider?: string;
+      headers?: Record<string, string>;
+      details?: Pick<ProxyFailure, 'canBypass' | 'used' | 'limit'>;
+    } = {},
   ) {
     super(code);
     this.name = 'ProxyError';
@@ -18,11 +23,12 @@ export class ProxyError extends Error {
     this.code = code;
     this.provider = options.provider;
     this.headers = options.headers ?? {};
+    this.details = options.details ?? {};
   }
 
   toResponse(): Response {
     return Response.json(
-      { code: this.code, ...(this.provider && { provider: this.provider }) },
+      { code: this.code, ...(this.provider && { provider: this.provider }), ...this.details },
       { status: this.status, headers: { 'Cache-Control': 'no-store', ...this.headers } },
     );
   }

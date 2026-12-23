@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { enterDialog, leaveDialog } from '../music/dock.ts';
   import Icon from './Icon.svelte';
 
   const { title, onclose, children }: { title: string; onclose: () => void; children: Snippet } =
@@ -7,12 +8,22 @@
 
   const id = $props.id();
   let dialog: HTMLDialogElement;
-  $effect(() => dialog.showModal());
+  $effect(() => {
+    dialog.showModal();
+    enterDialog(dialog);
+  });
+
+  /** Not an animation: it runs just before the dialog leaves the page. */
+  function leave(node: HTMLElement) {
+    leaveDialog(node);
+    return { duration: 0 };
+  }
 </script>
 
 <dialog
   bind:this={dialog}
   {onclose}
+  out:leave|global
   aria-labelledby="{id}-title"
   class="modal"
 >
@@ -31,7 +42,8 @@
     width: 100%;
     max-height: calc(100dvh - 1.5rem - env(safe-area-inset-top));
     margin: auto 0 0;
-    padding: 1.25rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom));
+    padding: 1.25rem 1.25rem calc(1.25rem + var(--dock, 0px) + env(safe-area-inset-bottom));
+    scroll-padding-bottom: var(--dock, 0px);
     overflow-y: auto;
     overscroll-behavior: contain;
     border-top: 1px solid var(--line);
@@ -55,7 +67,7 @@
       width: min(48rem, calc(100vw - 3rem));
       max-height: calc(100dvh - 3rem);
       margin: auto;
-      padding: 1.75rem;
+      padding: 1.75rem 1.75rem calc(1.75rem + var(--dock, 0px));
       border: 1px solid var(--line);
       border-radius: var(--radius);
     }

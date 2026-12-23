@@ -1,4 +1,5 @@
 import {
+  bggSearchResultSchema,
   bggUsernameSchema,
   coverUrlSchema,
   createExternalGame,
@@ -6,10 +7,12 @@ import {
   inferMotivationsFromTags,
   intInRange,
   TRANSLATE_TEXT_MAX,
+  type BggSearchResult,
   type ExternalGame,
   type ExternalGames,
   type ExternalSyncResult,
 } from '@gamebox/core';
+import { rankMatches } from '@gamebox/core/shelf-scan';
 import { XMLParser } from 'fast-xml-parser';
 import { z } from 'zod';
 import type { Deps } from '../env.ts';
@@ -26,6 +29,7 @@ const MAX_WAIT_MS = 20_000;
 const RETRY_DELAYS_MS = [5000, 10_000];
 const CACHE_TTL_MS = 10 * 60_000;
 const FILLER_MAX_MINUTES = 20;
+const SEARCH_MAX = 20;
 
 export const collectionQuerySchema = z.strictObject({ username: bggUsernameSchema.min(2) });
 export const thingQuerySchema = z.strictObject({
@@ -101,6 +105,13 @@ const thingSchema = z.object({
     .object({ ratings: z.object({ averageweight: optionalValue }) })
     .optional()
     .catch(undefined),
+});
+
+const foundSchema = z.object({
+  type: z.string(),
+  id: z.string(),
+  name: z.array(z.object({ value: z.string() })).min(1),
+  yearpublished: optionalValue,
 });
 
 const documentSchema = z.object({
@@ -241,6 +252,28 @@ export function createBgg(deps: Deps) {
         };
       });
       return { provider: 'bgg', entries };
+    },
+
+    /** Names in any language, best first. BGG lists an expansion twice, once as a plain game. */
+    async search(text: string, token: string): Promise<BggSearchResult> {
+      const query = new URLSearchParams({ query: text, type: 'boardgame,boardgameexpansion' });
+      const seen = new Set<string>();
+      const found = valid(foundSchema, await load(`/search?${query.toString()}`, token));
+      const expansions = new Set(found.flatMap(({ type, id }) => (type === 'boardgameexpansion' ? [id] : [])));
+      const results = found.flatMap(({ id, name, yearpublished }) => {
+        if (seen.has(id)) return [];
+        seen.add(id);
+        return {
+          bggId: id,
+          title: decodeText(name[0]?.value ?? '').slice(0, 200),
+          year: intInRange(yearpublished, -10_000, 3000),
+          isExpansion: expansions.has(id),
+        };
+      });
+      return {
+        provider: 'bgg',
+        results: rankMatches(text, valid(bggSearchResultSchema.shape.results.element, results)).slice(0, SEARCH_MAX),
+      };
     },
 
     async things(ids: readonly string[], token: string): Promise<ExternalGames> {

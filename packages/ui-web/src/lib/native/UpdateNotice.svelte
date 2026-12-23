@@ -24,7 +24,7 @@
     position: fixed;
     right: 1rem;
     /* Above the tab bar of the phone. */
-    bottom: calc(6.5rem + env(safe-area-inset-bottom));
+    bottom: calc(6.5rem + var(--dock, 0px) + env(safe-area-inset-bottom));
     left: 1rem;
     z-index: 12;
     display: grid;
@@ -35,7 +35,7 @@
 
   @media (min-width: 768px) {
     .notice {
-      bottom: 1.5rem;
+      bottom: calc(1.5rem + var(--dock, 0px));
       left: auto;
     }
   }

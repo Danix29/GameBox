@@ -15,7 +15,7 @@ Reúne toda tu estantería física y digital en un solo sitio, funciona sin cone
 ![Supabase RLS](https://img.shields.io/badge/Supabase-Postgres_%2B_RLS-3ECF8E?logo=supabase&logoColor=white)
 ![Cloudflare Workers](https://img.shields.io/badge/Cloudflare_Workers-Proxy-F38020?logo=cloudflare&logoColor=white)
 ![Local-first](https://img.shields.io/badge/Local--first-Dexie.js-6424E0)
-![Bundle](https://img.shields.io/badge/JS_inicial-~30_KB_gzip-187C43)
+![Bundle](https://img.shields.io/badge/JS_inicial-~33_KB_gzip-187C43)
 ![Coste](https://img.shields.io/badge/Coste-0_EUR-FFC22E?labelColor=1B1F4B)
 
 [Por qué nace](#-por-qué-nace-gamebox) · [Demo visual](#-galería-de-la-demo) · [Funcionalidades](#-funcionalidades-actuales) · [Arquitectura](#%EF%B8%8F-arquitectura-del-monorepo) · [Instalación y uso](#-instalación-e-instrucciones-de-uso) · [Hoja de ruta](#%EF%B8%8F-hoja-de-ruta) · [Créditos](#-datos-de-juegos-de-mesa-y-créditos)
@@ -42,7 +42,7 @@ Elegir a qué jugar en grupo suele terminar igual: **veinte minutos mirando caja
 | **Local-first real** | La biblioteca, los filtros, el recomendador y la ruleta abren y funcionan **sin conexión** gracias a IndexedDB (Dexie.js) y cola de sincronización *last-write-wins*. |
 | **Recomendador explicable (< 5 ms)** | Ninguna caja negra: cada juego recibe una nota `0–100` con los motivos y avisos exactos en castellano, en menos de 5 ms para 2.000 juegos y 6 personas. |
 | **Privacidad por diseño** | Postgres + RLS estricto, privilegios por columna, perfiles `friends / group / private`, cero `service_role` en el cliente y exportación/borrado real de cuenta. |
-| **Rendimiento 120 Hz y OLED `#000000`** | Bundle inicial de **~30 KB gzip** (presupuesto `<= 60 KB`), animaciones solo con `transform`/`opacity`, `prefers-reduced-motion` y tema OLED aplicado antes del primer paint. |
+| **Rendimiento 120 Hz y OLED `#000000`** | Bundle inicial de **~33 KB gzip** (presupuesto `<= 60 KB`), animaciones solo con `transform`/`opacity`, `prefers-reduced-motion` y tema OLED aplicado antes del primer paint. |
 
 ---
 
@@ -110,7 +110,7 @@ Elegir a qué jugar en grupo suele terminar igual: **veinte minutos mirando caja
 
 ## ✨ Funcionalidades actuales
 
-- **Cuentas y capa social (Fase 0):** registro/login con PKCE, perfiles con privacidad granular (`friends`, `group`, `private`), amistades y bloqueos bilaterales, grupos con estantería compartida, perfiles fantasma reclamables, exportación JSON (`schema_version: 5`) y borrado real de cuenta en cascada.
+- **Cuentas y capa social (Fase 0):** registro/login con PKCE, perfiles con privacidad granular (`friends`, `group`, `private`), amistades y bloqueos bilaterales, grupos con estantería compartida, perfiles fantasma reclamables, exportación JSON (`schema_version: 6`) y borrado real de cuenta en cascada.
 - **Catálogo, bibliotecas y sincronización (Fase 1):** 16 plataformas oficiales (físico, PC, consolas, móvil, emuladores), 12 estados de copia, matriz de cross-play, importación desde **BoardGameGeek**, **Steam**, **IGDB** y archivos **CSV/JSON/Playnite** (con enriquecimiento BGG en lotes de 20 y defensa contra CSV injection), portadas manuales comprimidas a WebP `<= 60 KB` en Storage privado y sincronización delta *offline-first*.
 - **Motor recomendador explicable y desempate (Fase 2):** evaluación pura y determinista (`O(n)` + ordenación final), metadatos por tramos de edad (`age_tier`, jamás expone `birth_year`), filtro parental automático con menores, detección de copias compatibles en `online_each_copy`, medias comunitarias (`sample_count >= 2`), ruleta y descarte por turnos.
 - **Salas Tinder (Fase 3):** votar juegos deslizando cartas, **en vivo**, **durante varios días** o **pasando un solo móvil** sin conexión. Se eligen las bibliotecas que entran, el voto es secreto hasta el final, hay vetos limitados y los filtros se cambian por mayoría. Si no hay *match*: los tres más votados, relajar filtros o ruleta. Sonido opcional, apagado de serie.
@@ -118,6 +118,8 @@ Elegir a qué jugar en grupo suele terminar igual: **veinte minutos mirando caja
 - **Apps para Android y Windows (Fase 5):** encuentran los juegos instalados (en PC: **Steam**, **Epic**, **Hydra**, **Playnite** y carpetas de **ROMs**), te enseñan la diferencia con tu biblioteca y guardan solo lo que marques. Se actualizan desde GitHub Releases comprobando el SHA-256.
 - **Utilitarios de mesa (Fase 6):** dados de 4 a 100 caras, marcador con plantillas, vidas y recursos, reloj de turnos, reparto de equipos, notas de deducción y selector de quién empieza (un dedo cada uno). Dados, marcador, vidas y reloj se comparten en directo con un código.
 - **Party games (Fase 6):** **Impostor**, **Tabú**, **Pictionary**, **Mímica**, **Quién soy**, **Espía**, **Hombres Lobo** y **Codenames**. En un solo móvil sin conexión, o cada persona con el suyo. Packs de palabras por edades y editor propio con importación y exportación. También aparecen en el recomendador y en Tinder.
+- **Escáner por foto (Fase 7):** una foto a la estantería y GameBox reconoce las cajas, busca cada juego y te deja confirmar antes de guardar. La foto no se conserva.
+- **Música para cada juego (Fase 7):** listas propias, de grupo o encontradas en YouTube, con mini-reproductor que sigue sonando mientras usas la app, y enlaces a Spotify, YouTube Music y Melodice.
 - **Quedadas (Fase 6):** gastos con los pagos justos para quedar en paz, torneos y ligas, votaciones, listas de qué llevar y sorteos. Con un grupo, cada persona lo ve en su móvil.
 
 <details>
@@ -191,7 +193,7 @@ flowchart LR
 | `apps/android` | La PWA como app de Android, con el escáner y el actualizador en Kotlin. |
 | `apps/desktop-agent` | La PWA como app de escritorio, con los escáneres en Rust. |
 | `services/worker-proxy` | Proxy autenticado en Cloudflare Workers con CORS estricto, *rate limiting* y secretos aislados del cliente. |
-| `supabase/` | Migraciones `0001..0010`, la Edge Function `push-dispatch` y 8 suites de verificación RLS ejecutables sobre PGlite y Postgres real con `ROLLBACK`. |
+| `supabase/` | Migraciones `0001..0012`, la Edge Function `push-dispatch` y 10 suites de verificación RLS ejecutables sobre PGlite y Postgres real con `ROLLBACK`. |
 | `docs/` | [`CONTRACT.md`](docs/CONTRACT.md) · [`SCHEMA.md`](docs/SCHEMA.md) · [`AUDIT_CHECKLIST.md`](docs/AUDIT_CHECKLIST.md) · [`PHASE_STATUS.md`](docs/PHASE_STATUS.md) · [`NATIVE_RELEASES.md`](docs/NATIVE_RELEASES.md) |
 
 ---
@@ -216,14 +218,14 @@ cp packages/ui-web/.env.example packages/ui-web/.env.local
 # Edita VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY
 
 # Aplica en tu proyecto Supabase las migraciones en orden:
-# supabase/migrations/0001_*.sql ... 0010_*.sql
+# supabase/migrations/0001_*.sql ... 0012_*.sql
 
 # Arranca la PWA en http://localhost:3000
 pnpm dev
 ```
 
 <details>
-<summary><b>⚙️ Configurar el proxy opcional (BGG, Steam, IGDB y DeepL)</b></summary>
+<summary><b>⚙️ Configurar el proxy opcional (BGG, Steam, IGDB, DeepL, Gemini, YouTube y Spotify)</b></summary>
 <br />
 
 ```sh
@@ -238,6 +240,10 @@ wrangler secret put STEAM_API_KEY
 wrangler secret put IGDB_CLIENT_ID
 wrangler secret put IGDB_CLIENT_SECRET
 wrangler secret put DEEPL_API_KEY
+wrangler secret put GEMINI_API_KEY
+wrangler secret put YOUTUBE_API_KEY
+wrangler secret put SPOTIFY_CLIENT_ID
+wrangler secret put SPOTIFY_CLIENT_SECRET
 ```
 
 Añade la URL del Worker en `packages/ui-web/.env.local` como `VITE_PROXY_URL` y el origen de tu PWA (por ejemplo `https://usuario.github.io`, sin carpeta) en `ALLOWED_ORIGINS` dentro de `services/worker-proxy/wrangler.toml`. Cada proveedor sin clave responde `503 PROVIDER_NOT_CONFIGURED` y la app lo explica claramente.
@@ -313,6 +319,7 @@ Cada persona lo activa después en **Perfil → Notificaciones Push**. En iPhone
 - [x] **Fase 4 — Historial, Elo y logros:** partidas sin conexión e idempotentes, historial real en el recomendador y Tinder, Elo, préstamos, logros declarativos y avisos con Web Push.
 - [x] **Fase 5 — Apps nativas:** Android (Capacitor 7 + Kotlin) y escritorio (Tauri v2 + Rust) que encuentran tus juegos instalados, con actualizaciones verificadas desde GitHub Releases.
 - [x] **Fase 6 — Utilitarios, party games y quedadas:** siete herramientas de mesa, ocho juegos de fiesta en un móvil o en varios, y gastos, torneos, votaciones, listas y sorteos. Cada pieza se descarga solo al abrirla.
+- [x] **Fase 7 — Escáner y música:** alta de juegos con una foto a la estantería, y banda sonora de cada juego con mini-reproductor.
 
 ---
 

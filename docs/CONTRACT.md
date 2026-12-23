@@ -4,7 +4,7 @@ Fuente de verdad del producto y la arquitectura. Si el código y este documento 
 
 ## Producto
 
-Organizador multiplataforma, **0 EUR** y **local-first**, de juegos de mesa, videojuegos y utilitarios. Incluye recomendador ponderado, salas Tinder en tiempo real, historial/Elo/logros y una suite modular *lazy-loaded* de utilitarios y party games.
+Organizador multiplataforma, **0 EUR** y **local-first**, de juegos de mesa, videojuegos y utilitarios. Incluye escáner de estanterías por foto, música para cada juego, recomendador ponderado, salas Tinder en tiempo real, historial/Elo/logros y una suite modular *lazy-loaded* de utilitarios y party games.
 
 | Cliente | Tecnología | Fase |
 |---|---|---|
@@ -32,6 +32,8 @@ flowchart LR
   UI -->|Fase 1+| W[services/worker-proxy]
   W -->|Bearer secreto| BGG[BGG XML API2]
   W -->|claves secretas| EXT[Steam, IGDB y DeepL]
+  W -->|Fase 7, claves secretas| AI[Gemini, YouTube Data API y Spotify]
+  UI -->|iframe| EMB[youtube-nocookie.com y open.spotify.com]
   UI -->|Fase 4, JWT| P[supabase/functions/push-dispatch]
   AND[apps/android] -->|empaqueta dist| UI
   PC[apps/desktop-agent] -->|empaqueta dist| UI
@@ -57,13 +59,14 @@ flowchart LR
 5. Privacidad granular `friends | group | private`. **`private` invalida cualquier acceso** de amigos y grupos.
 6. El usuario puede exportar todos sus datos en JSON y borrar su cuenta en cascada.
 7. Todo dato externo (RPC, `localStorage`, Dexie) se valida con Zod antes de usarse.
-8. El build inyecta una CSP con `script-src 'self'`.
+8. El build inyecta una CSP con `script-src 'self'` y `frame-src` limitado a `https://www.youtube-nocookie.com` y `https://open.spotify.com`. La app de escritorio usa el mismo `frame-src`.
 9. Las apps nativas solo se actualizan desde las releases de `Danix29/GameBox`. La dirección tiene que ser de esa misma versión y el SHA-256 coincidir. Sin eso no se instala nada.
 10. La clave de firma de Android vive solo en GitHub Secrets y en la copia de quien dirige el proyecto.
 
 ## Permisos de las apps nativas
 
 - **Android:** `INTERNET`, `QUERY_ALL_PACKAGES`, `REQUEST_INSTALL_PACKAGES` y `ACCESS_NETWORK_STATE`. El último es un permiso normal: lo exige WorkManager, con el que `@capgo/capacitor-updater` descarga. CI falla si una librería añade otro.
+- **Cámara:** sin permiso nuevo. La foto la hace la app de cámara del sistema y la deja en la carpeta privada de GameBox, que se vacía al arrancar.
 - **Lista de apps:** se queda en el móvil hasta que la persona guarda. Una app que quizá no sea un juego sale desmarcada, y su identificador nunca llega al catálogo compartido.
 - **Escritorio:** los escáneres solo leen. JavaScript no puede dar rutas: elige una carpeta el diálogo del sistema, y Rust rechaza cualquier otra. La ventana no navega fuera de GameBox; los enlaces abren el navegador.
 - **`@capgo/capacitor-updater`** funciona en modo manual, sin llamar a los servidores de Capgo.
@@ -86,6 +89,23 @@ flowchart LR
 - **Los textos de otras personas** (palabras, encuestas, torneos y nombres) se pintan siempre como texto.
 - **Packs `adult`:** ocultos con el filtro parental o si hay un menor en la mesa.
 - **Dinero en céntimos enteros.** Los gastos no mueven dinero: solo llevan la cuenta.
+
+## Escáner de estanterías
+
+- **La foto no se guarda.** Se reduce en el dispositivo, pasa por el Worker hacia Gemini (`store: false`) y se descarta. Ni Supabase ni el Worker la conservan.
+- **Nada entra en la biblioteca sin confirmar.** Solo vienen marcadas las cajas de confianza alta, y lo que ya se tiene se omite.
+- **Lo que lee la IA es texto ajeno.** Se valida con Zod y se pinta como texto. Los datos del juego salen de BGG o IGDB, no de la IA.
+- **Solo mayores de 18 años,** por las condiciones de Gemini. Lo comprueba la base.
+- **El modelo está en `GEMINI_MODEL`** (`wrangler.toml`).
+- **Las condiciones de Gemini exigen el nivel de pago** si la app se ofrece a otras personas en el Espacio Económico Europeo.
+
+## Música
+
+- **El reproductor de YouTube siempre se ve,** con 200×200 px como mínimo y sin nada encima. No hay reproducción oculta ni solo de audio.
+- **No se carga ningún script de terceros.** YouTube se maneja con `postMessage`, comprobando el origen y la forma de cada mensaje.
+- **Los datos de YouTube compartidos caducan a los 25 días.** El máximo permitido es 30.
+- **Spotify suena en su propio reproductor.** Sin sesión de Spotify solo da 30 segundos por canción. GameBox no pide acceso a la cuenta de nadie.
+- **Melodice solo se enlaza.** No se copian sus datos.
 
 ## Rendimiento
 
@@ -120,5 +140,6 @@ flowchart LR
 | 4 | Historial sin conexión, Elo, préstamos, logros y avisos (en la app y Web Push) |
 | 5 | Android y PC Agent |
 | 6 | Utilitarios de mesa, party games (un móvil o varios) y quedadas: gastos, torneos, votaciones, listas y sorteos |
+| 7 | Escáner de estanterías por foto y música de cada juego, con mini-reproductor |
 
 Cada fase se cierra con un `PASS` de `docs/AUDIT_CHECKLIST.md` antes de mergear a `main`.

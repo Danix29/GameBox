@@ -9,7 +9,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadBuiltinPack } from '../src/modules/party/builtin.ts';
 import {
   fitTeams,
-  isUnderAge,
   listPacksFor,
   maxTeams,
   problemOf,
@@ -21,6 +20,7 @@ import { CARDS, SECRET, toVillage } from '../src/modules/party/logic.ts';
 import { dealMatch, matchSchema } from '../src/modules/party/match.svelte.ts';
 import { readText, toText } from '../src/modules/party/pack-text.ts';
 import type { PackRow } from '../src/lib/db.ts';
+import { isUnderAge } from '../src/lib/players.ts';
 import { uuid } from './fixtures.ts';
 
 const seats = createSeats(['Ana', 'Luis', 'Eva', 'Juan', 'Sara', 'Leo']);

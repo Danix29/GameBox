@@ -13,12 +13,13 @@ export async function callProvider(
   provider: string,
   url: string,
   init: RequestInit = {},
+  timeoutMs = TIMEOUT_MS,
 ): Promise<Response> {
   try {
     return await deps.fetch(url, {
       ...init,
       redirect: 'manual',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
     logEvent('provider_unreachable', {
@@ -34,25 +35,52 @@ export function providerFailure(provider: string, response: Response): ProxyErro
   return new ProxyError(502, 'PROVIDER_ERROR', { provider });
 }
 
-/** Reads a body in pieces and stops at the limit, whatever Content-Length says. */
+/** Reads a body in pieces and stops when one no longer fits, whatever Content-Length says. */
+async function readPieces(
+  message: Request | Response,
+  fits: (piece: Uint8Array) => boolean,
+  onTooLarge: () => ProxyError,
+): Promise<void> {
+  if (!message.body) return;
+  const reader = message.body.getReader();
+  for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+    if (fits(chunk.value)) continue;
+    // Not awaited: some sources only settle when their other reader ends too.
+    reader.cancel().catch(() => undefined);
+    throw onTooLarge();
+  }
+}
+
 export async function readLimited(
   message: Request | Response,
   maxChars: number,
   onTooLarge: () => ProxyError,
 ): Promise<string> {
-  if (!message.body) return '';
-  const reader = message.body.getReader();
   const decoder = new TextDecoder();
   let text = '';
-  for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
-    text += decoder.decode(chunk.value, { stream: true });
-    if (text.length > maxChars) {
-      // Not awaited: some sources only settle when their other reader ends too.
-      reader.cancel().catch(() => undefined);
-      throw onTooLarge();
-    }
-  }
+  const keep = (piece: Uint8Array) => {
+    text += decoder.decode(piece, { stream: true });
+    return text.length <= maxChars;
+  };
+  await readPieces(message, keep, onTooLarge);
   return text + decoder.decode();
+}
+
+export async function readLimitedBytes(
+  message: Request,
+  maxBytes: number,
+  onTooLarge: () => ProxyError,
+): Promise<Uint8Array> {
+  const bytes = new Uint8Array(maxBytes);
+  let size = 0;
+  const keep = (piece: Uint8Array) => {
+    if (size + piece.byteLength > maxBytes) return false;
+    bytes.set(piece, size);
+    size += piece.byteLength;
+    return true;
+  };
+  await readPieces(message, keep, onTooLarge);
+  return bytes.subarray(0, size);
 }
 
 export const readProviderText = (provider: string, response: Response): Promise<string> =>
