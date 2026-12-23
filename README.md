@@ -15,7 +15,7 @@ Reúne toda tu estantería física y digital en un solo sitio, funciona sin cone
 ![Supabase RLS](https://img.shields.io/badge/Supabase-Postgres_%2B_RLS-3ECF8E?logo=supabase&logoColor=white)
 ![Cloudflare Workers](https://img.shields.io/badge/Cloudflare_Workers-Proxy-F38020?logo=cloudflare&logoColor=white)
 ![Local-first](https://img.shields.io/badge/Local--first-Dexie.js-6424E0)
-![Bundle](https://img.shields.io/badge/JS_inicial-~30_KB_gzip-187C43)
+![Bundle](https://img.shields.io/badge/JS_inicial-~33_KB_gzip-187C43)
 ![Coste](https://img.shields.io/badge/Coste-0_EUR-FFC22E?labelColor=1B1F4B)
 
 [Por qué nace](#-por-qué-nace-gamebox) · [Demo visual](#-galería-de-la-demo) · [Funcionalidades](#-funcionalidades-actuales) · [Arquitectura](#%EF%B8%8F-arquitectura-del-monorepo) · [Instalación y uso](#-instalación-e-instrucciones-de-uso) · [Hoja de ruta](#%EF%B8%8F-hoja-de-ruta) · [Créditos](#-datos-de-juegos-de-mesa-y-créditos)
