@@ -226,6 +226,19 @@ export const externalGamesSchema = z.object({
   games: z.array(externalGameSchema),
 });
 
+/** Names only: covers and details need a second read. */
+export const bggSearchResultSchema = z.object({
+  provider: z.literal('bgg'),
+  results: z.array(
+    z.object({
+      bggId: numericIdSchema,
+      title: descriptiveFields.title,
+      year: intBetween(-10_000, 3000).nullable(),
+      isExpansion: z.boolean(),
+    }),
+  ),
+});
+
 export const translateRequestSchema = z.strictObject({
   text: z.string().trim().min(1).max(TRANSLATE_TEXT_MAX),
 });
@@ -247,10 +260,18 @@ export const PROXY_ERROR_CODES = [
   'ACCOUNT_NOT_FOUND',
   'ACCOUNT_PRIVATE',
   'INTERNAL_ERROR',
+  'PAYLOAD_TOO_LARGE',
+  'SOFT_LIMIT_REACHED',
+  'HARD_LIMIT_REACHED',
+  'ADULTS_ONLY',
 ] as const;
 export const proxyErrorSchema = z.object({
   code: z.enum(PROXY_ERROR_CODES),
   provider: z.string().optional(),
+  /** Only in the two limits of photo scans. */
+  canBypass: z.boolean().optional(),
+  used: z.number().int().optional(),
+  limit: z.number().int().optional(),
 });
 
 export type Platform = z.infer<typeof platformSchema>;
@@ -267,4 +288,6 @@ export type ExternalGame = z.infer<typeof externalGameSchema>;
 export type ExternalProvider = z.infer<typeof externalProviderSchema>;
 export type ExternalSyncResult = z.infer<typeof externalSyncResultSchema>;
 export type ExternalGames = z.infer<typeof externalGamesSchema>;
+export type BggSearchResult = z.infer<typeof bggSearchResultSchema>;
+export type ProxyFailure = z.infer<typeof proxyErrorSchema>;
 export type ProxyErrorCode = (typeof PROXY_ERROR_CODES)[number];

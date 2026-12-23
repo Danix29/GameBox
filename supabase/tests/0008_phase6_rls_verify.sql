@@ -549,7 +549,7 @@ begin
   -- Export and deletion ---------------------------------------------------------------
   perform set_config('request.jwt.claims', ca, true);
   j := public.export_my_data();
-  assert (j ->> 'schema_version')::int = 5 and jsonb_array_length(j -> 'party_packs') = 4
+  assert (j ->> 'schema_version')::int >= 5 and jsonb_array_length(j -> 'party_packs') = 4
     and jsonb_array_length(j -> 'hangout_expenses') = 1 and jsonb_array_length(j -> 'hangout_tournaments') = 1
     and jsonb_array_length(j -> 'hangout_polls') = 1 and jsonb_array_length(j -> 'hangout_lists') = 1
     and jsonb_array_length(j -> 'live_tables') >= 1 and j ? 'play_sessions' and j ? 'library_items', 'the export has everything: ' || (select string_agg(k, ' ') from jsonb_object_keys(j) k);

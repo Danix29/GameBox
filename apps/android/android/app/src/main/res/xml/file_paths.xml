@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The only folder the installer can read. -->
 <paths>
+    <!-- The only folder the installer can read. -->
     <cache-path name="updates" path="updates/" />
+    <!-- Where the camera app leaves the photo of a shelf. -->
+    <external-files-path name="photos" path="Pictures/" />
 </paths>

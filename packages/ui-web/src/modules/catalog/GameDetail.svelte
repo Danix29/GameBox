@@ -236,6 +236,10 @@
         {/each}
       </ul>
 
+      {#await import('../../lib/music/Soundtrack.svelte') then { default: Soundtrack }}
+        <Soundtrack {game} />
+      {:catch}<!-- The rest of the sheet does not need it. -->{/await}
+
       {#if expansions.length > 0}
         <section>
           <h3>Expansiones</h3>

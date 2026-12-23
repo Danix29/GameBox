@@ -75,5 +75,17 @@ if (early.length > 0 || isShared || packs.length !== PACKS) {
   console.error(`The toolbox is not split: ${early.join(', ') || `${packs.length} dictionaries, shared: ${isShared}`}`);
   process.exit(1);
 }
+// The photo scanner and the music: nobody pays for them until they are opened.
+const EXTRAS = [
+  'src/modules/catalog/ShelfScanner.svelte',
+  'src/lib/music/MiniPlayer.svelte',
+  'src/lib/music/Soundtrack.svelte',
+  'src/lib/music/PlaylistEditor.svelte',
+];
+const notSplit = EXTRAS.filter((key) => !manifest[key]?.isDynamicEntry || files.has(manifest[key].file));
+if (notSplit.length > 0) {
+  console.error(`These must load on demand: ${notSplit.join(', ')}`);
+  process.exit(1);
+}
 console.log('\nOn demand, each with import():');
-for (const key of [MENU, ...lazy]) console.log(`${toKb(sizeOf(manifest[key].file))}  ${key.replace(/^.*src\//, '')}`);
+for (const key of [MENU, ...EXTRAS, ...lazy]) console.log(`${toKb(sizeOf(manifest[key].file))}  ${key.replace(/^.*src\//, '')}`);

@@ -12,6 +12,8 @@ export const baseEnv: Env = {
   ALLOWED_ORIGINS: `${APP}, http://localhost:3000`,
   API_LIMITER: allow,
   TRANSLATE_LIMITER: allow,
+  MUSIC_LIMITER: allow,
+  SCAN_LIMITER: allow,
   SUPABASE_URL: SUPABASE,
   SUPABASE_ANON_KEY: 'anon-key',
   BGG_BEARER_TOKEN: 'bgg-secret',
@@ -19,6 +21,8 @@ export const baseEnv: Env = {
   IGDB_CLIENT_ID: 'igdb-id',
   IGDB_CLIENT_SECRET: 'igdb-secret',
   DEEPL_API_KEY: 'deepl-secret',
+  GEMINI_API_KEY: 'gemini-secret',
+  YOUTUBE_API_KEY: 'youtube-secret',
 };
 
 export function makeToken(changes: Record<string, unknown> = {}): string {
@@ -45,10 +49,11 @@ export interface Call {
 type Answer = Response | Error;
 
 /** An app with a fake clock and scripted provider answers. The last answer repeats. */
-export function setup(answers: Answer[] = [], changes: Partial<Env> = {}, auth: () => Answer = () => Response.json({ id: USER })) {
+export function setup(answers: Answer[] = [], changes: Partial<Env> = {}, auth: () => Answer = () => Response.json({ id: USER }), quota: () => Answer = () => Response.json({ allowed: true, used: 1, limit: 15, can_bypass: false })) {
   const env: Env = { ...baseEnv, ...changes };
   const calls: Call[] = [];
   const authCalls: Call[] = [];
+  const quotaCalls: Call[] = [];
   const sleeps: number[] = [];
   let now = START;
   let isFrozen = false;
@@ -59,9 +64,10 @@ export function setup(answers: Answer[] = [], changes: Partial<Env> = {}, auth: 
   };
   const app = createApp({
     fetch: (url, init) => {
-      const isAuth = url.startsWith(SUPABASE);
-      (isAuth ? authCalls : calls).push({ url, init });
-      const answer = isAuth ? auth() : nextAnswer();
+      const isAuth = url.startsWith(`${SUPABASE}/auth/`);
+      const isQuota = url.startsWith(`${SUPABASE}/rest/`);
+      (isAuth ? authCalls : isQuota ? quotaCalls : calls).push({ url, init });
+      const answer = isAuth ? auth() : isQuota ? quota() : nextAnswer();
       if (!answer) throw new Error('unexpected call');
       return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
     },
@@ -75,6 +81,7 @@ export function setup(answers: Answer[] = [], changes: Partial<Env> = {}, auth: 
   return {
     calls,
     authCalls,
+    quotaCalls,
     sleeps,
     advance: (ms: number) => { now += ms; },
     freeze: () => { isFrozen = true; },

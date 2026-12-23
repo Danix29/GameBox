@@ -10,6 +10,7 @@
   import ConfirmDialog from '../../lib/components/ConfirmDialog.svelte';
   import { downloadJson } from '../../lib/download.ts';
   import { runtime } from '../../lib/native/runtime.ts';
+  import { isUnderAge } from '../../lib/players.ts';
   import { session } from '../../lib/session.svelte.ts';
   import PreferencesPanel from './PreferencesPanel.svelte';
   import PushPanel from './PushPanel.svelte';
@@ -21,12 +22,16 @@
   ];
 
   const profile = $derived(session.profile);
+  /** The database refuses the change too. */
+  const isBirthYearLocked = $derived(isUnderAge(profile) && !profile?.is_admin);
   const hasProvisionalName = $derived(/^user_[0-9a-f]{12}$/.test(profile?.username ?? ''));
 
   const initial = session.profile;
   let displayName = $state(initial?.display_name ?? '');
   let username = $state(initial?.username ?? '');
-  let birthYear = $state<number | null>(initial?.birth_year ?? null);
+  /** Follows the server: saving an old copy from this device could lock an adult out. */
+  const savedBirthYear = $derived(profile?.birth_year ?? null);
+  let birthYear = $derived(savedBirthYear);
   let experience = $state(initial?.experience_level ?? 3);
   let privacy = $state<Visibility>(initial?.privacy_default ?? 'friends');
 
@@ -43,7 +48,7 @@
       await session.saveProfile({
         display_name: api.checkDisplayName(displayName),
         username: api.checkUsername(username),
-        birth_year: birthYear,
+        ...(isBirthYearLocked ? {} : { birth_year: birthYear }),
         experience_level: experience,
         privacy_default: privacy,
       });
@@ -93,13 +98,18 @@
       <label class="field">
         Año de nacimiento
         <input
-          class="input"
+          class="input disabled:cursor-not-allowed disabled:opacity-60"
           type="number"
           bind:value={birthYear}
           min={BIRTH_YEAR_MIN}
           max={BIRTH_YEAR_MAX}
+          disabled={isBirthYearLocked}
         />
-        <span class="hint">Es opcional y nadie más lo ve.</span>
+        <span class="hint">
+          {isBirthYearLocked
+            ? 'Para proteger a los menores, solo un administrador puede corregirlo.'
+            : 'Es opcional y nadie más lo ve.'}
+        </span>
       </label>
       <label class="field">
         Experiencia con juegos: {experience} de 5

@@ -1,8 +1,23 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import MusicButton from '../music/MusicButton.svelte';
+  import { player, type MusicGame } from '../music/player.svelte.ts';
   import { toolboxHash, type Area } from '../toolbox-view.ts';
 
-  const { title, area, children }: { title: string; area: Area; children?: Snippet } = $props();
+  const {
+    title,
+    area,
+    game = null,
+    children,
+  }: {
+    title: string;
+    area: Area;
+    /** The one of this page. The table tools serve whichever was chosen last. */
+    game?: MusicGame | null;
+    children?: Snippet;
+  } = $props();
+
+  const musicGame = $derived(game ?? (area === 'mesa' ? player.table : null));
 </script>
 
 <header class="mb-5 flex flex-wrap items-center gap-3">
@@ -13,4 +28,5 @@
   </a>
   <h1 class="min-w-0 flex-1 basis-36 text-[2rem] break-words">{title}</h1>
   {@render children?.()}
+  {#if musicGame}<MusicButton game={musicGame} isShort />{/if}
 </header>

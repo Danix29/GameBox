@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.view.View
 import android.webkit.WebView
 import androidx.activity.SystemBarStyle
@@ -19,6 +20,7 @@ import com.getcapacitor.Logger
 import com.getcapacitor.PluginManager
 import io.github.danix29.gamebox.scanner.AppScannerPlugin
 import io.github.danix29.gamebox.updater.AppUpdaterPlugin
+import kotlin.concurrent.thread
 
 /** First WebView that tells the page about the system bars with env(safe-area-inset-*). */
 private const val WEBVIEW_WITH_INSETS = 140
@@ -38,6 +40,7 @@ class MainActivity : BridgeActivity() {
         }
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         useFastestRefreshRate()
+        if (savedInstanceState == null) deleteCameraPhotos()
         // Without a WebView there is no bridge, only Capacitor's own explanation.
         bridge?.let { placeContent(it.webView.parent as View) }
     }
@@ -61,6 +64,12 @@ class MainActivity : BridgeActivity() {
         bridge.webView?.setBackgroundColor(getColor(R.color.ground))
         keepRunning = bridge.shouldKeepRunning()
         onNewIntent(intent)
+    }
+
+    /** The camera leaves here the photos of shelves. Once read, nobody needs them. */
+    private fun deleteCameraPhotos() {
+        val folder = getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: return
+        thread { folder.listFiles()?.forEach { it.delete() } }
     }
 
     private fun isNight(): Boolean =

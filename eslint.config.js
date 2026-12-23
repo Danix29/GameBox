@@ -40,6 +40,11 @@ export default tseslint.config(
               allowTypeImports: true,
               message: 'Load native code with import().',
             },
+            {
+              // Most people never open them: they must not weigh on whoever does not.
+              group: ['**/music/MiniPlayer.svelte', '**/music/Soundtrack.svelte', '**/music/PlaylistEditor.svelte', '**/ShelfScanner.svelte'],
+              message: 'Load the player and the photo scanner with import().',
+            },
           ],
         },
       ],

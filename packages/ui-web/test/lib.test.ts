@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { coverUrlSchema } from '@gamebox/core';
 import { describe, expect, it } from 'vitest';
-import { buildCsp } from '../build/csp.ts';
+import { buildCsp, FRAME_ORIGINS } from '../build/csp.ts';
 import { AUTH_STORAGE_KEY, mayHaveSession } from '../src/lib/auth-storage.ts';
 import { isNetworkError, toUserMessage, UserError } from '../src/lib/errors.ts';
 import { ACCOUNT, HOME, matchRoute, SECTIONS } from '../src/lib/routes.ts';
@@ -26,6 +27,7 @@ describe('toUserMessage', () => {
     const message = toUserMessage({ message: 'invalid_invite_code', code: 'P0001' });
     expect(message).toContain('Ningún grupo usa ese código');
     expect(toUserMessage({ message: 'not_authenticated', code: '42501' })).toContain('caducado');
+    expect(toUserMessage({ message: 'birth_year_locked', code: '42501' })).toContain('administrador');
   });
   it('maps codes, network failures and user errors', () => {
     expect(toUserMessage({ message: 'duplicate key', code: '23505' })).toContain('ocupado');
@@ -72,6 +74,14 @@ describe('buildCsp', () => {
     const hosts = sources?.split(' ').filter((source) => source.startsWith('https://')) ?? [];
     expect(hosts).toHaveLength(7);
     for (const host of hosts) expect(coverUrlSchema.safeParse(`${host}/a.jpg`).success, host).toBe(true);
+  });
+  it('lets in the two players and no other page', () => {
+    const csp = buildCsp({ supabaseUrl: undefined, proxyUrl: undefined });
+    expect(csp).toContain('frame-src https://www.youtube-nocookie.com https://open.spotify.com;');
+    expect(csp).toContain("script-src 'self';");
+    const desktop = readFileSync(new URL('../../../apps/desktop-agent/src-tauri/tauri.conf.json', import.meta.url), 'utf8');
+    expect(desktop).toContain(`"frame-src": "${FRAME_ORIGINS.join(' ')}"`);
+    expect(desktop).toContain(`"script-src": "'self'"`);
   });
   it('stays closed without configuration', () => {
     const csp = buildCsp({ supabaseUrl: undefined, proxyUrl: '' });

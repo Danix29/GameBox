@@ -32,6 +32,7 @@
 
   const SOURCES = [
     { id: 'manual', label: 'Escribirlo yo' },
+    { id: 'photo', label: 'Escanear con foto' },
     { id: 'search', label: 'Buscar videojuego' },
     { id: 'steam', label: 'Steam' },
     { id: 'bgg', label: 'BoardGameGeek' },
@@ -195,6 +196,14 @@
           }}
         />
       {/key}
+    {:else if source === 'photo'}
+      {#await import('./ShelfScanner.svelte')}
+        <p class="text-muted" role="status">Preparando la cámara…</p>
+      {:then { default: ShelfScanner }}
+        <ShelfScanner {destination} />
+      {:catch}
+        <p role="alert">No se ha podido abrir. Comprueba la conexión y vuelve a intentarlo.</p>
+      {/await}
     {:else if source === 'steam'}
       <form class="grid grid-cols-1 gap-3" onsubmit={importSteam}>
         <label class="field">

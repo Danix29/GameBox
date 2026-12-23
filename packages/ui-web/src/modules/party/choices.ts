@@ -1,5 +1,4 @@
 import type { BuiltinSlug } from '@gamebox/core/constants';
-import { ageTierFromBirthYear, type Profile } from '@gamebox/core';
 import { hasEnoughCards, isTierAllowed } from '@gamebox/core/party/packs';
 import { PACK_TIERS, PARTY_RULES, type PackCard, type PackTier } from '@gamebox/core/party/types';
 import { SEATS_MAX, type Seat } from '@gamebox/core/table/seats';
@@ -34,10 +33,6 @@ const DEFAULT: Choices = {
 const keyOf = (game: BuiltinSlug) => `party-choices:${game}`;
 export const readChoices = async (game: BuiltinSlug): Promise<Choices> => (await readTool(keyOf(game), choicesSchema)) ?? DEFAULT;
 export const saveChoices = (game: BuiltinSlug, choices: Choices) => writeTool(keyOf(game), choices);
-
-/** Known to be under 18. Without a birth year there is only the parental filter. */
-export const isUnderAge = (profile: Profile | null, now = new Date()): boolean =>
-  !['adult_18_plus', 'unknown'].includes(ageTierFromBirthYear(profile?.birth_year ?? null, now));
 
 export interface Company {
   parentalFilter: boolean;

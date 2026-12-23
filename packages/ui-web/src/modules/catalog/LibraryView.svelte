@@ -31,7 +31,8 @@
   });
   let limit = $state(PAGE);
   let openItemId = $state('');
-  let showFilters = $state(preferences.uiMode === 'advanced');
+  /** On a phone they would push the shelf off the screen. */
+  let showFilters = $state(preferences.uiMode === 'advanced' && matchMedia('(min-width: 768px)').matches);
 
   const entries = $derived(
     buildLibraryEntries(items, catalog.games, { ...filters, hideMature: preferences.parentalFilter }),
@@ -90,7 +91,11 @@
     </label>
     <details bind:open={showFilters}>
       <summary class="w-fit cursor-pointer py-2 font-semibold">
-        Filtros{activeFilters > 0 ? ` (${activeFilters})` : ''}
+        Filtros
+        {#if activeFilters > 0}
+          <span class="count data" aria-hidden="true">{activeFilters}</span>
+          <span class="sr-only">{activeFilters === 1 ? '1 activo' : `${activeFilters} activos`}</span>
+        {/if}
       </summary>
       <div class="grid grid-cols-2 gap-3 pt-1 lg:grid-cols-4">
         {@render select('Tipo', filters.kind, options(KINDS), (kind) => (filters.kind = kind))}
@@ -158,6 +163,16 @@
 {/if}
 
 <style>
+  .count {
+    display: inline-block;
+    min-width: 1.5rem;
+    padding-inline: 0.375rem;
+    border-radius: var(--radius);
+    background: var(--accent);
+    color: var(--on-accent);
+    text-align: center;
+  }
+
   .grid-games {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -8,6 +8,8 @@ export interface CspSources {
   isDesktop?: boolean;
 }
 
+/** The two players. Nothing else may show a page inside of ours. */
+export const FRAME_ORIGINS = ['https://www.youtube-nocookie.com', 'https://open.spotify.com'];
 const TAURI_IPC = ['ipc:', 'http://ipc.localhost', 'https://ipc.localhost'];
 
 export function buildCsp({ supabaseUrl, proxyUrl, isDesktop = false }: CspSources): string {
@@ -25,6 +27,7 @@ export function buildCsp({ supabaseUrl, proxyUrl, isDesktop = false }: CspSource
     `img-src 'self' data: blob: ${COVER_ORIGINS.join(' ')}`,
     "font-src 'self'",
     `connect-src ${connect.join(' ')}`,
+    `frame-src ${FRAME_ORIGINS.join(' ')}`,
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",

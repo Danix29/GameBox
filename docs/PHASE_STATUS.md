@@ -1,10 +1,10 @@
 # PHASE STATUS
 
-- **Estado:** Fases 0 a 6 `COMPLETED` (2026-12-22). Migraciones 0001 a 0010 aplicadas en la base viva.
+- **Estado:** Fase 7 `READY_FOR_AUDIT` (2026-12-23), junto con el rediseño de la PR 12. Fases 0 a 6 `COMPLETED`. Migraciones 0001 a 0012 aplicadas en la base viva.
 - **Versión:** `1.0.0` (`versionCode` 10000).
 - **RELEASE_STATUS:** `NOT_PUBLISHED`. Faltan los secretos de firma de Android y la etiqueta `v1.0.0`: ver `NATIVE_RELEASES.md`.
-- **PWA_STATUS:** `DEPLOYED` en https://danix29.github.io/GameBox/ (2026-12-22). Falta que se pueda registrar gente de fuera: pasos 4 y 5 de «Publicar la PWA».
-- **BGG_TOKEN_STATUS:** `BGG_TOKEN_LOADED` (2026-12-22). Falta comprobar con una sesión real que BGG lo acepta.
+- **PWA_STATUS:** `DEPLOYED` en https://danix29.github.io/GameBox/ (2026-12-22).
+- **BGG_TOKEN_STATUS:** `BGG_TOKEN_LOADED` (2026-12-22). Probado con una sesión real: 92 copias importadas con sus datos de BGG.
 - **WEB_PUSH_STATUS:** `NOT_DEPLOYED`. Hasta entonces los avisos llegan dentro de la app.
 
 | Fase | Contenido | Estado | PR |
@@ -16,6 +16,39 @@
 | 4 | Historial, Elo y logros | `COMPLETED` | 7 |
 | 5 | Apps de Android y Windows | `COMPLETED` | 8 (`aa0b2a9`) |
 | 6 | Utilitarios, party games y quedadas | `COMPLETED`, con `PASS` de la auditoría | 9 (`ae92e7c`) |
+| Rediseño | «La caja G», morado y tres temas | Mergeado, pendiente de auditoría | 12 (`611794c`) |
+| 7 | Escáner por foto y música de cada juego | `READY_FOR_AUDIT` | 13 |
+
+## Fase 7
+
+**Escáner de estanterías** (Biblioteca > Añadir juegos > Escanear con foto)
+- De una a varias fotos, de la cámara o la galería. Se reducen en el dispositivo a WebP antes de salir.
+- Gemini lee los títulos, `packages/core` los cruza con BGG o IGDB, y cada caja sale en una tarjeta para confirmar, corregir o descartar.
+- Solo vienen marcadas las de confianza alta. Lo que ya se tiene se omite.
+
+**Banda sonora de cada juego**
+- Listas propias, de grupo y una compartida que se busca una vez en YouTube y sirve a todos.
+- Mini-reproductor que sigue sonando al cambiar de pantalla. Se abre desde la ficha, los utilitarios, los party games y ¡Match!
+- Enlaces a Spotify, YouTube Music y Melodice, y editor con orden, búsqueda y enlaces pegados.
+
+**Biblioteca en el móvil:** cabecera, filtros y tarjetas ajustados para 375 px con la letra al 115 %.
+
+### Decisiones que conviene auditar
+
+- **YouTube sin su script.** La API oficial de iframe obligaría a abrir `script-src` a un tercero. Se usa `postMessage` directamente, con el mismo protocolo que ese script. No está documentado: si YouTube lo cambia, el vídeo se seguirá viendo con sus propios mandos, pero no los de GameBox ni el paso automático a la siguiente.
+- **El reproductor cambia de sitio dentro del DOM.** Un diálogo modal deja inerte todo lo demás, así que tapaba el vídeo. `dock.ts` lo mueve al diálogo con `moveBefore`, que no recarga el iframe. En navegadores sin `moveBefore` se queda detrás hasta cerrar el diálogo.
+- **La cuota se apunta antes de llamar a Gemini.** Si la llamada falla, el escaneo cuenta. Al revés, varias peticiones a la vez se saltarían el límite.
+- **`keepalive` ahora borra.** Es `SECURITY DEFINER`, la ejecuta `anon` y solo elimina listas compartidas ya caducadas. No admite argumentos y responde siempre `ok`.
+- **La primera lista compartida se queda.** Evita que alguien pise la de otra persona, pero también conserva una mala hasta que caduca o la borra un admin.
+- **Mayores de 18.** Se aplica en la base con el año de nacimiento. Sin ese dato no se trata a nadie como menor, igual que en los packs de adultos. Una cuenta de menor no puede cambiar ese año (`0012`).
+
+### Condiciones de los proveedores
+
+| Proveedor | Qué exige | Efecto |
+|---|---|---|
+| Gemini | Nivel de pago si la app se ofrece a otras personas en el Espacio Económico Europeo, y 18 años o más | **Decisión pendiente** de quien dirige el proyecto antes de abrir el escáner a más gente con una clave gratuita |
+| YouTube Data API | 100 búsquedas al día por proyecto. Datos guardados 30 días como máximo. Reproductor visible | Caché compartida de 25 días y límite de 10 búsquedas por minuto |
+| Spotify | Sin sesión, 30 segundos por canción | El reproductor incrustado depende de la sesión del navegador; «Abrir en Spotify» usa la app |
 
 ## Preparación de la 1.0.0
 
@@ -32,8 +65,8 @@ PR 10 (`0ed7d16`) y rama `fix/large-text-navigation`. No añade funciones ni toc
 1. **Hecho.** En GitHub, **Settings > Pages > Source: GitHub Actions**.
 2. **Hecho.** Secreto `PROXY_URL` en GitHub con la dirección del Worker. Es el mismo que usa `release.yml`. Sin él, la web funciona sin importaciones ni traducción.
 3. **Hecho.** Volver a desplegar `gamebox-proxy` para que acepte el origen nuevo.
-4. **Pendiente.** En Supabase, **Authentication > URL Configuration**: Site URL `https://danix29.github.io/GameBox/`.
-5. **Pendiente.** En Supabase, un SMTP propio o desactivar «Confirm email»: el de serie solo escribe a la organización, y nadie más podría crear su cuenta.
+4. **Hecho.** En Supabase, **Authentication > URL Configuration**: Site URL `https://danix29.github.io/GameBox/`.
+5. **Hecho.** «Confirm email» desactivado en Supabase: el correo de serie solo escribe a la organización, y nadie más podría crear su cuenta.
 
 Comprobado en la web publicada con Chromium: abre siete pantallas sin conexión, no da errores y llega al Worker. Sin probar en Safari de iPhone y Mac, ni con una sesión iniciada.
 
@@ -53,7 +86,7 @@ Probado también en un Galaxy S23 Ultra con Android 17, con un APK de pruebas: s
 | L3: la clave de WebView2 quedaba puesta tras la prueba de Windows | `release.yml` la quita al terminar | Revisión del workflow |
 | M1: el plugin de actualización aceptaba cualquier dirección | `GuardedUpdaterPlugin` solo descarga de las releases de `Danix29/GameBox` | `ReleaseSourceTest.kt` |
 
-## Decisiones que conviene auditar
+## Decisiones de la Fase 6
 
 - **El servidor reparte.** En una mesa con varios móviles, `deal_table_round` elige palabra y roles. Ni el anfitrión puede verlos, y nunca viajan por el canal.
 - **El canal cambia cuando alguien sale.** Realtime solo comprueba el permiso al entrar. `channel_epoch` muda a los demás a un canal nuevo.
@@ -114,25 +147,28 @@ Desde la Fase 4 estas reglas usan el historial real: el recomendador lo lee del 
 
 | Elemento | Estado |
 |---|---|
-| Migraciones 0001 a 0010 en Postgres embebido (PGlite) | `RLS_VERIFY_OK` en los ocho ficheros de verificación |
-| Migraciones en la BD viva | 0001 a 0010 |
-| Test RLS en la BD viva | `0008` con `RLS_VERIFY_OK` tras la 0010, con `rollback` y 0 filas después. `0001` a `0007` no se han repetido en vivo tras la 0010; pasan en PGlite |
-| Paridad con el repo | Mismo hash en 168 funciones (código y permisos), 41 políticas, 311 columnas con sus permisos, 244 restricciones, 115 índices, 39 triggers, 16 plataformas y el bucket. Las 3 políticas nuevas de `realtime.messages` no entran en ese hash: están en vivo y las comprueba el test `0008` |
+| Migraciones 0001 a 0012 en Postgres embebido (PGlite) | `RLS_VERIFY_OK` en los diez ficheros de verificación |
+| Migraciones en la BD viva | 0001 a 0012. La 0011 y la 0012 se aplicaron enteras el 2026-12-23 |
+| Test RLS en la BD viva | `0009` con `RLS_VERIFY_OK` tras la 0011, con `rollback` y 0 filas después. `0010` con `RLS_VERIFY_OK` tras la 0012, igual. Los demás no se han repetido en vivo desde entonces; pasan en PGlite |
+| Paridad con el repo | Mismo hash en 183 funciones (código y permisos), 43 políticas, 340 columnas con sus permisos, 273 restricciones, 126 índices, 41 triggers, 16 plataformas y el bucket. Las 3 políticas de `realtime.messages` no entran en ese hash; las comprueba el test `0008` |
 
 **Ajuste hecho al probar en vivo:** `realtime.send` de Supabase añade un `id` aleatorio a cada mensaje. El test exigía un mensaje vacío y ahora exige que no lleve nada más que ese `id`.
 
-### Advisors en vivo (2026-12-22, tras la 0010)
+### Advisors en vivo (2026-12-23, tras la 0012, que no añade ninguno)
 
 | `name` | `level` | Entidades |
 |---|---|---|
-| `rls_enabled_no_policy` | INFO | 1: `private.ghost_claim_codes` |
-| `authenticated_security_definer_function_executable` | WARN | 79: las RPC de `SCHEMA.md` (63 antes; las 16 nuevas son de esta fase) |
+| `rls_enabled_no_policy` | INFO | 3, en `private`: `ghost_claim_codes`, `daily_limits` y `daily_usage` |
+| `anon_security_definer_function_executable` | WARN | 1: `public.keepalive`. Nuevo |
+| `authenticated_security_definer_function_executable` | WARN | 86: las 79 de antes, 6 RPC de esta fase y `keepalive` |
 | `auth_leaked_password_protection` | WARN | 1: Auth |
-| `unused_index` | INFO (rendimiento) | 22: los 4 de antes y 18 de las tablas nuevas |
+| `unindexed_foreign_keys` | INFO (rendimiento) | 1: `daily_usage.kind`. Nuevo |
+| `unused_index` | INFO (rendimiento) | 4, todos de la Fase 1 |
 
-- **WARN de funciones, aceptados:** cada una fija `search_path` y comprueba la identidad. Ninguna la puede ejecutar `anon`.
+- **WARN de `keepalive`, aceptado:** `anon` ya la ejecutaba. Ahora necesita `SECURITY DEFINER` para borrar las listas caducadas; no recibe argumentos ni devuelve datos.
+- **WARN del resto de funciones, aceptados:** cada una fija `search_path` y comprueba la identidad. Ninguna la puede ejecutar `anon`.
 - **WARN de contraseñas:** ajuste de Auth que Supabase solo ofrece en planes de pago.
-- **INFO, aceptados:** ningún rol de la API accede a esa tabla, y los índices no se usan porque las tablas están vacías. Cubren claves foráneas.
+- **INFO, aceptados:** ningún rol de la API accede a esas tablas. `daily_limits` tiene dos filas que no se borran, así que un índice para esa clave foránea no aportaría nada.
 
 ## Web Push: qué falta para activarlo
 
@@ -148,33 +184,42 @@ Sin las claves, la función responde `VAPID_NOT_CONFIGURED` y el panel de Perfil
 
 ## Secretos del Worker
 
-`gamebox-proxy` está desplegado en Cloudflare desde el 2026-12-21, con los secretos de Supabase y, desde el 2026-12-22, el token de BGG. Probado en vivo: `/health`, 200; origen ajeno, 403; `/api/*` sin token o con uno mal formado, caducado o con firma falsa, 401. Falta probarlo con una sesión real. Wrangler se autorizó solo con `account:read`, `user:read` y `workers_scripts:write`.
+`gamebox-proxy` está desplegado en Cloudflare desde el 2026-12-21. Wrangler se autorizó solo con `account:read`, `user:read` y `workers_scripts:write`.
 
 Cada proveedor sin clave responde `503 PROVIDER_NOT_CONFIGURED` y la app lo explica.
 
-| Secreto | Estado |
-|---|---|
-| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | Cargados y aceptados por Supabase (2026-12-21) |
-| `STEAM_API_KEY` | Pendiente |
-| `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | Pendientes |
-| `DEEPL_API_KEY` | Pendiente |
-| `BGG_BEARER_TOKEN` | Cargado (2026-12-22), sin probar contra BGG |
+| Secreto | Para qué | Estado |
+|---|---|---|
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | Comprobar la sesión | Cargados |
+| `BGG_BEARER_TOKEN` | Juegos de mesa | Cargado y probado |
+| `GEMINI_API_KEY` | Escáner por foto | Pendiente |
+| `YOUTUBE_API_KEY` | Buscar música | Pendiente |
+| `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | Videojuegos, también en el escáner | Pendientes |
+| `STEAM_API_KEY` | Importar de Steam | Pendiente |
+| `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | Sugerencias de Spotify | Pendientes, opcionales |
+| `DEEPL_API_KEY` | Traducir descripciones | Pendiente |
 
-**Redesplegado el 2026-12-22** (versión `294ee8f2-8451-43fb-b20d-ab49dbb7acd7`), sin leer ni tocar sus secretos. Comprobado en vivo: acepta `https://danix29.github.io`, `https://localhost`, `https://tauri.localhost` y `http://localhost:3000`; tres orígenes ajenos reciben `403`; `/api/*` sin sesión, `401`.
+**Redesplegado el 2026-12-23** (versión `af78fb6e-e4b7-4827-8cd0-0d072bc8f647`), sin leer ni tocar sus secretos. Comprobado en vivo: las cuatro rutas nuevas responden `401` sin sesión o con una falsa, y un origen ajeno recibe `403`, también en el *preflight*. El `503` de un proveedor sin clave se ha visto en vivo con YouTube.
 
 En local, `VITE_PROXY_URL` está en `.env.local`.
 
-## Comandos verificados (2026-12-22, Windows 11)
+## Comandos verificados (2026-12-23, Windows 11)
 
 | Comando | Resultado |
 |---|---|
 | `pnpm typecheck` | OK, 0 errores y 0 avisos |
 | `pnpm lint` | OK, 0 avisos |
-| `pnpm test` | OK, **1.179 tests**: core 653 (cobertura 100 %) y 2 de velocidad, worker-proxy 105, ui-web 339, base de datos, paridad y `push-dispatch` 80 |
+| `pnpm test` | OK, **1.398 tests**: core 727 (cobertura 100 %) y 2 de velocidad, worker-proxy 188, ui-web 399, base de datos, paridad y `push-dispatch` 82 |
 | `pnpm build` | OK, incluido `wrangler deploy --dry-run` |
-| `pnpm check:bundle` | OK, **30,07 KB gzip** de JS inicial (entrada 29,67 KB; límite 60 KB) |
+| `pnpm check:bundle` | OK, **33,53 KB gzip** de JS inicial (entrada 33,08 KB; límite 60 KB) |
 
-Con los 28 de Kotlin y los 54 de Rust, **1.261 tests**.
+Se ejecutó cada paquete por separado, con los mismos comandos que lanza `pnpm`. Con los 28 de Kotlin y los 54 de Rust, **1.480 tests**.
+
+**Velocidad del recomendador:** en la última pasada las 2 pruebas no cumplieron el límite en el portátil (5,2 y 11 ms, con límites de 5 y 10), que en ese momento iba lento con cualquier programa. `packages/core` no ha cambiado desde que daban 2,44 y 4,27 ms allí mismo. Valen las del CI.
+
+### Chunks de la Fase 7 (KB gzip)
+
+`ShelfScanner` 5,95 · `PlaylistEditor` 4,13 · `Soundtrack` 3,40 · `MiniPlayer` 2,79. `check:bundle` falla si alguno acaba en el arranque.
 
 ### Chunks de la Fase 6 (KB gzip)
 
@@ -188,7 +233,38 @@ Cada uno se descarga al abrir su pantalla. `check:bundle` falla si alguno acaba 
 | Diccionarios | `tabu` 2,38 · `impostor` 2,03 · `espia` 1,78 · `quien_soy` 1,27 · `mimica` 1,11 · `hombres_lobo` 1,00 · `pictionary` 0,86 · `codenames` 0,82 |
 | Quedadas | `Tournaments` 4,39 · `Expenses` 4,21 · `Hangout` 3,20 · `Polls` 2,87 · `BringLists` 2,09 · `Raffle` 1,27 |
 
-## Prueba en navegador
+## Correcciones tras la auditoría (2026-12-23)
+
+| Hallazgo | Causa | Corrección |
+|---|---|---|
+| H1 | `authenticated` tiene `UPDATE` sobre `birth_year` y ningún trigger miraba el valor anterior, así que un menor podía escribir otro año y saltarse los límites por edad | Trigger `profiles_guard_birth_year` (`0012`). Perfil desactiva el campo y lo explica |
+| L1 | El `README.md` conservaba cifras de fases anteriores | ~33 KB gzip, `schema_version: 6` y número de migraciones y suites |
+| L2 | `youtube.video()` llamaba a `videos.list` cada vez | Caché de 1 hora por `videoId`, hasta 300. Los fallos no se guardan |
+
+Sin el trigger, `0010` falla en su primer intento de cambiar el año. Al probar Perfil salió otro fallo, anterior a esta fase: al abrir la app en esa pantalla, el formulario se quedaba con la copia del dispositivo, y guardar podía devolver un año ya corregido. El campo sigue ahora al servidor. Comprobado en Chromium con respuestas simuladas: menor, adulto, sin año, admin y rechazo del servidor.
+
+## Prueba en navegador de la Fase 7
+
+Chrome a 375 px con la letra al 115 % y en escritorio, en Claro y en Oscuro OLED. Base real en PGlite, Gemini, BGG y Spotify simulados y vídeos reales de YouTube.
+
+- **Escáner:** cuota suave y «Continuar igualmente», marcado solo lo de confianza alta, «Ya lo tienes», cambio de candidato, título hostil pintado como texto y guardado con su estado, plataforma y visibilidad.
+- **Reproductor:** visible y tocable dentro y fuera de la ficha, sin recargar al pasar por seis pantallas. Pausa, siguiente, paso automático, lista, recoger y quitar.
+- **Editor y Spotify:** en móvil y escritorio, con fondo `rgb(0, 0, 0)`.
+- **Consola:** 0 errores de la app y 0 avisos de CSP. Quedan mensajes de red esperados (`429` y `503`) y avisos de los propios reproductores.
+
+### En un móvil real
+
+Galaxy S23 Ultra con la letra al 115 %, 2026-12-23. El APK es el de CI de esta rama con la web de producción dentro y firma de pruebas, instalado encima del anterior.
+
+- La sesión y la biblioteca siguen ahí: 118 juegos y 3 expansiones.
+- Cinco pantallas sin desplazamiento lateral ni nombres cortados en el menú, con fondo `rgb(0, 0, 0)`.
+- El vídeo de YouTube se reproduce a 200×200 px, visible y tocable, en la ficha, en la Biblioteca y en Dados. Pausa, siguiente y quitar funcionan. La lista de prueba solo existía en la respuesta de red: no se guardó nada en la base.
+- Sin clave de YouTube, el Worker responde `503` a una sesión real y la app dice que esa conexión todavía no está activada.
+- «Hacer foto» abre la cámara del sistema y al volver no hay errores. No se hizo ninguna foto.
+
+**No probado:** claves reales de Gemini, YouTube, IGDB y Spotify; una foto real de principio a fin; el reproductor de Spotify dentro de la app de Android; Safari y Firefox.
+
+## Prueba en navegador de la Fase 6
 
 Chromium a 375×667 y 1280×800, con la base real en PGlite y un Realtime simulado que aplica las mismas políticas. Todas las comprobaciones finales, correctas:
 
@@ -208,6 +284,12 @@ Chromium a 375×667 y 1280×800, con la base real en PGlite y un Realtime simula
 
 ## Limitaciones conocidas
 
+- **Búsquedas de YouTube.** 100 al día entre todas las personas. Agotadas, la app lo explica y siguen valiendo las listas guardadas, los enlaces pegados y Melodice.
+- **Año de nacimiento.** Es opcional y lo dice cada persona: el bloqueo impide cambiarlo, no detecta a quien no lo pone o abre otra cuenta. Quien se equivoque y ponga un año de menor necesita que lo corrijan desde el SQL Editor; ahora mismo ninguna cuenta tiene `is_admin`.
+- **Títulos de YouTube en listas propias.** La caché caduca a los 25 días, pero una lista guardada a mano conserva sus títulos.
+- **Escaneo lento con muchas cajas.** El Worker espera 5 segundos entre peticiones a BGG.
+- **Spotify en la app de Android.** Su reproductor no comparte la sesión de la app de Spotify: suenan 30 segundos por canción. «Abrir en Spotify» la reproduce entera.
+- **Bloquear el móvil para la música.** YouTube no permite seguir con la pantalla apagada desde un reproductor incrustado.
 - **Instalador de Windows sin firmar.** SmartScreen avisa la primera vez. Una firma de confianza es de pago.
 - **Perder la clave de Android.** Obligaría a desinstalar la app para actualizarla.
 - **Exportar los datos en Android.** El WebView no descarga archivos generados en la página; la app pide hacerlo desde un navegador.
@@ -234,8 +316,7 @@ Chromium a 375×667 y 1280×800, con la base real en PGlite y un Realtime simula
 - **Filtro parental.** Oculta PEGI 16 o más y edad mínima de 16 o más. Los juegos sin clasificar se muestran, y la interfaz lo dice.
 - **Datos de BGG.** El logo oficial está en la ficha y en la importación. Sus condiciones prohíben modificar los datos: falta aclarar con BGG si traducir las descripciones cuenta como modificarlas.
 - **Portadas de BGG.** Su CDN no envía CORS, así que usan una caché aparte de 60 imágenes. Las de Steam e IGDB, 800.
-- **Correos de confirmación.** El SMTP de serie de Supabase solo escribe a la organización. Hay que configurar otro o desactivar "Confirm email".
-- **Site URL.** Sigue en `http://localhost:3000`; hay que cambiarla al publicar la PWA.
+- **Correos.** «Confirm email» está desactivado, así que nadie comprueba que el correo sea de quien se registra. El SMTP de serie de Supabase solo escribe a la organización: recuperar la contraseña exige configurar otro.
 - **Código de invitación.** No cambia cuando alguien sale por voluntad propia.
 - **`frame-ancestors`.** Debe enviarla el hosting como cabecera.
 - **GitHub** desactiva los workflows programados tras 60 días sin commits.
@@ -248,6 +329,12 @@ Ninguna.
 
 | Ruta | Contenido |
 |---|---|
+| `packages/core/src/shelf-scan`, `packages/core/src/music` | Cruce de lo que lee la IA con el catálogo, y reglas de listas y enlaces |
+| `services/worker-proxy/src/providers/{gemini,youtube,spotify}.ts` | Proveedores nuevos |
+| `packages/ui-web/src/lib/music` | Reproductor, banda sonora y editor, cada uno en su chunk |
+| `packages/ui-web/src/modules/catalog/{ShelfScanner,ScanCard}.svelte` | Escáner y sus tarjetas |
+| `supabase/migrations/0011_phase7_playlists_and_scan_quota.sql`, `supabase/tests/0009_phase7_rls_verify.sql` | Tablas, RPC, políticas y su verificación |
+| `supabase/migrations/0012_lock_minor_birth_year.sql`, `supabase/tests/0010_minor_birth_year_verify.sql` | Bloqueo del año de nacimiento de los menores y su verificación |
 | `packages/core/src/table` | Dados, marcador, reloj, equipos, asientos y notas de deducción |
 | `packages/core/src/party` | Reglas de los ocho juegos, packs y formato de los trazos |
 | `packages/core/src/hangouts` | Gastos, torneos, votaciones, listas y sorteos |
