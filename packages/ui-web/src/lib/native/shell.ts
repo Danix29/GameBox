@@ -3,6 +3,7 @@ import { THEME_COLORS } from '../preferences-storage.ts';
 import { matchRoute } from '../routes.ts';
 import { removeServiceWorkers } from '../service-worker.ts';
 import { confirmHealthyStart, setSystemBars } from './android.ts';
+import { listenToBackButton } from './back.ts';
 import type { Runtime } from './runtime.ts';
 import { updates } from './updates.svelte.ts';
 import UpdateNotice from './UpdateNotice.svelte';
@@ -34,6 +35,7 @@ async function offerUpdate(): Promise<void> {
 export async function startNativeShell(runtime: Runtime): Promise<void> {
   if (runtime === 'android') {
     followTheme();
+    listenToBackButton();
     // An update that cannot open its first screen must not be confirmed.
     await matchRoute(location.hash).load();
     await confirmHealthyStart();

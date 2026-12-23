@@ -8,6 +8,7 @@ import android.os.Environment
 import android.view.View
 import android.webkit.WebView
 import androidx.activity.SystemBarStyle
+import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.core.graphics.Insets
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -25,6 +26,9 @@ import kotlin.concurrent.thread
 /** First WebView that tells the page about the system bars with env(safe-area-inset-*). */
 private const val WEBVIEW_WITH_INSETS = 140
 
+/** True when the page had something open and has closed it. See lib/native/back.ts. */
+private const val CLOSE_IN_PAGE = "!window.dispatchEvent(new Event('gamebox:back', { cancelable: true }))"
+
 class MainActivity : BridgeActivity() {
     private var instanceState: Bundle? = null
 
@@ -40,6 +44,7 @@ class MainActivity : BridgeActivity() {
         }
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         useFastestRefreshRate()
+        goBackInsidePage()
         if (savedInstanceState == null) deleteCameraPhotos()
         // Without a WebView there is no bridge, only Capacitor's own explanation.
         bridge?.let { placeContent(it.webView.parent as View) }
@@ -70,6 +75,20 @@ class MainActivity : BridgeActivity() {
     private fun deleteCameraPhotos() {
         val folder = getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: return
         thread { folder.listFiles()?.forEach { it.delete() } }
+    }
+
+    /** Left alone, Android would close the app from any screen. */
+    private fun goBackInsidePage() {
+        onBackPressedDispatcher.addCallback(this) {
+            val page = bridge?.webView ?: return@addCallback finish()
+            page.evaluateJavascript(CLOSE_IN_PAGE) { isClosed ->
+                when {
+                    isClosed == "true" -> Unit
+                    page.canGoBack() -> page.goBack()
+                    else -> moveTaskToBack(true)
+                }
+            }
+        }
     }
 
     private fun isNight(): Boolean =
