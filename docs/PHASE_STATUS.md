@@ -1,8 +1,8 @@
 # PHASE STATUS
 
-- **Estado:** Fase 7 `READY_FOR_AUDIT` (2026-12-23), junto con el rediseño de la PR 12. Fases 0 a 6 `COMPLETED`. Migraciones 0001 a 0012 aplicadas en la base viva.
-- **Versión:** `1.0.0` (`versionCode` 10000).
-- **RELEASE_STATUS:** `NOT_PUBLISHED`. Faltan los secretos de firma de Android y la etiqueta `v1.0.0`: ver `NATIVE_RELEASES.md`.
+- **Estado:** Fases 0 a 7 `COMPLETED` (2026-12-23). Migraciones 0001 a 0012 aplicadas en la base viva.
+- **Versión:** `1.0.1` (`versionCode` 10001).
+- **RELEASE_STATUS:** `v1.0.0` publicada el 2026-12-23 con sus cinco archivos. La `1.0.1`, `NOT_PUBLISHED`: falta su etiqueta.
 - **PWA_STATUS:** `DEPLOYED` en https://danix29.github.io/GameBox/ (2026-12-22).
 - **BGG_TOKEN_STATUS:** `BGG_TOKEN_LOADED` (2026-12-22). Probado con una sesión real: 92 copias importadas con sus datos de BGG.
 - **WEB_PUSH_STATUS:** `NOT_DEPLOYED`. Hasta entonces los avisos llegan dentro de la app.
@@ -17,7 +17,7 @@
 | 5 | Apps de Android y Windows | `COMPLETED` | 8 (`aa0b2a9`) |
 | 6 | Utilitarios, party games y quedadas | `COMPLETED`, con `PASS` de la auditoría | 9 (`ae92e7c`) |
 | Rediseño | «La caja G», morado y tres temas | Mergeado, pendiente de auditoría | 12 (`611794c`) |
-| 7 | Escáner por foto y música de cada juego | `READY_FOR_AUDIT` | 13 |
+| 7 | Escáner por foto y música de cada juego | `COMPLETED`, con `PASS` de la auditoría | 13 (`6ac0318`) |
 
 ## Fase 7
 
@@ -49,6 +49,12 @@
 | Gemini | Nivel de pago si la app se ofrece a otras personas en el Espacio Económico Europeo, y 18 años o más | **Decisión pendiente** de quien dirige el proyecto antes de abrir el escáner a más gente con una clave gratuita |
 | YouTube Data API | 100 búsquedas al día por proyecto. Datos guardados 30 días como máximo. Reproductor visible | Caché compartida de 25 días y límite de 10 búsquedas por minuto |
 | Spotify | Sin sesión, 30 segundos por canción | El reproductor incrustado depende de la sesión del navegador; «Abrir en Spotify» usa la app |
+
+## Versión 1.0.1
+
+- **La web ya no se queda a medias al actualizarse.** Una versión nueva borra los archivos de la anterior, y una página abierta los seguía pidiendo: las fichas no se abrían. Ahora se recarga sola si nadie la ha tocado, o cuando le falta un archivo, como mucho una vez por minuto (`service-worker.ts`).
+- **«Atrás» en Android** cerraba la app desde cualquier pantalla. Ahora cierra lo que esté abierto encima, vuelve a la pantalla anterior o manda la app al fondo (`MainActivity.kt` y `back.ts`).
+- **Música:** ya no elige tutoriales (PR 15). Va en el Worker y está desplegado.
 
 ## Preparación de la 1.0.0
 
