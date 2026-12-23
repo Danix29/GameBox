@@ -199,7 +199,7 @@ Cada proveedor sin clave responde `503 PROVIDER_NOT_CONFIGURED` y la app lo expl
 | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | Sugerencias de Spotify | Pendientes, opcionales |
 | `DEEPL_API_KEY` | Traducir descripciones | Pendiente |
 
-**Redesplegado el 2026-12-23** (versión `7ecab3ce-b177-4312-8275-1edf01880694`), sin leer ni tocar sus secretos. Comprobado en vivo: las cuatro rutas nuevas responden `401` sin sesión o con una falsa, y un origen ajeno recibe `403`, también en el *preflight*. El `503` de los proveedores sin clave solo está probado en los tests.
+**Redesplegado el 2026-12-23** (versión `7ecab3ce-b177-4312-8275-1edf01880694`), sin leer ni tocar sus secretos. Comprobado en vivo: las cuatro rutas nuevas responden `401` sin sesión o con una falsa, y un origen ajeno recibe `403`, también en el *preflight*. El `503` de un proveedor sin clave se ha visto en vivo con YouTube.
 
 En local, `VITE_PROXY_URL` está en `.env.local`.
 
@@ -240,7 +240,17 @@ Chrome a 375 px con la letra al 115 % y en escritorio, en Claro y en Oscuro OLED
 - **Editor y Spotify:** en móvil y escritorio, con fondo `rgb(0, 0, 0)`.
 - **Consola:** 0 errores de la app y 0 avisos de CSP. Quedan mensajes de red esperados (`429` y `503`) y avisos de los propios reproductores.
 
-**No probado:** claves reales de Gemini, YouTube, IGDB y Spotify; la cámara y el reproductor dentro de la app de Android; Safari y Firefox.
+### En un móvil real
+
+Galaxy S23 Ultra con la letra al 115 %, 2026-12-23. El APK es el de CI de esta rama con la web de producción dentro y firma de pruebas, instalado encima del anterior.
+
+- La sesión y la biblioteca siguen ahí: 118 juegos y 3 expansiones.
+- Cinco pantallas sin desplazamiento lateral ni nombres cortados en el menú, con fondo `rgb(0, 0, 0)`.
+- El vídeo de YouTube se reproduce a 200×200 px, visible y tocable, en la ficha, en la Biblioteca y en Dados. Pausa, siguiente y quitar funcionan. La lista de prueba solo existía en la respuesta de red: no se guardó nada en la base.
+- Sin clave de YouTube, el Worker responde `503` a una sesión real y la app dice que esa conexión todavía no está activada.
+- «Hacer foto» abre la cámara del sistema y al volver no hay errores. No se hizo ninguna foto.
+
+**No probado:** claves reales de Gemini, YouTube, IGDB y Spotify; una foto real de principio a fin; el reproductor de Spotify dentro de la app de Android; Safari y Firefox.
 
 ## Prueba en navegador de la Fase 6
 
