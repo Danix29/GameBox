@@ -83,6 +83,7 @@ Comprobar en la migración **y** en la base de datos viva.
 - [ ] Nadie puede pisar ni borrar la lista compartida de un juego, y deja de verse a los 25 días.
 - [ ] La base rechaza direcciones que no sean de Spotify o YouTube y los `external_id` con otra forma.
 - [ ] `register_shelf_scan` rechaza a menores de 18, y nadie pasa del límite duro.
+- [ ] Una cuenta de menor de 18 no puede cambiar ni borrar su `birth_year`: `birth_year_locked`.
 
 Aviso esperado del linter: "SECURITY DEFINER function executable by authenticated". Es intencionado en las RPC de `SCHEMA.md`.
 

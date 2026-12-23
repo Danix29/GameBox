@@ -78,6 +78,7 @@ const MESSAGES: Readonly<Record<string, string>> = {
   already_taken: 'Otra persona ya se ha apuntado a traerlo.',
   invalid_playlist: 'A la lista le falta algo o algún enlace no es válido. Revísala.',
   too_many_playlists: 'Has llegado al máximo de listas de música. Borra alguna antes de añadir más.',
+  birth_year_locked: 'El año de nacimiento de una persona menor de 18 años solo lo puede corregir un administrador.',
   adults_only: 'Google solo permite leer fotos con su IA a mayores de 18 años.',
   invalid_claim_code: 'El código no es válido, ya se ha usado o ha caducado. Pide uno nuevo.',
 };

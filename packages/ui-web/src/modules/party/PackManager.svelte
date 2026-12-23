@@ -6,11 +6,12 @@
   import { db, type PackRow } from '../../lib/db.ts';
   import { downloadJson } from '../../lib/download.ts';
   import { dropPack } from '../../lib/pack-sync.ts';
+  import { isUnderAge } from '../../lib/players.ts';
   import { preferences } from '../../lib/preferences.svelte.ts';
   import { session } from '../../lib/session.svelte.ts';
   import { PARTY } from '../../lib/toolbox.ts';
   import { toolboxHash } from '../../lib/toolbox-view.ts';
-  import { isUnderAge, TIER_LABELS, type Company } from './choices.ts';
+  import { TIER_LABELS, type Company } from './choices.ts';
   import PackEditor from './PackEditor.svelte';
   import { packs } from './packs.svelte.ts';
 

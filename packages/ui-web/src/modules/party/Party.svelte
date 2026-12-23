@@ -3,10 +3,11 @@
   import { BUILTIN_PARTY_GAMES, builtinSlugOf } from '@gamebox/core/party/games';
   import SoundButton from '../../lib/components/SoundButton.svelte';
   import ToolHeader from '../../lib/components/ToolHeader.svelte';
+  import { isUnderAge } from '../../lib/players.ts';
   import { preferences } from '../../lib/preferences.svelte.ts';
   import { session } from '../../lib/session.svelte.ts';
   import { PARTY } from '../../lib/toolbox.ts';
-  import { isUnderAge, type Company } from './choices.ts';
+  import type { Company } from './choices.ts';
   import LocalParty from './LocalParty.svelte';
   import { packs } from './packs.svelte.ts';
 

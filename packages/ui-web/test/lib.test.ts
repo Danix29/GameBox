@@ -27,6 +27,7 @@ describe('toUserMessage', () => {
     const message = toUserMessage({ message: 'invalid_invite_code', code: 'P0001' });
     expect(message).toContain('Ningún grupo usa ese código');
     expect(toUserMessage({ message: 'not_authenticated', code: '42501' })).toContain('caducado');
+    expect(toUserMessage({ message: 'birth_year_locked', code: '42501' })).toContain('administrador');
   });
   it('maps codes, network failures and user errors', () => {
     expect(toUserMessage({ message: 'duplicate key', code: '23505' })).toContain('ocupado');

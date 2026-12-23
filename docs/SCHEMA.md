@@ -14,7 +14,7 @@ Fase 5: `0009_phase5_hardening.sql` corrige tres hallazgos de la auditoría de l
 
 Fase 6: implementada en `0010_phase6_utilities_party_hangouts.sql` y verificada por `0008_phase6_rls_verify.sql`.
 
-Fase 7: implementada en `0011_phase7_playlists_and_scan_quota.sql` y verificada por `0009_phase7_rls_verify.sql`.
+Fase 7: implementada en `0011_phase7_playlists_and_scan_quota.sql` y verificada por `0009_phase7_rls_verify.sql`. `0012_lock_minor_birth_year.sql` corrige el hallazgo H1 de su auditoría y la verifica `0010_minor_birth_year_verify.sql`; solo añade el trigger de la invariante 13.
 
 ## Tablas
 
@@ -27,7 +27,7 @@ Fase 7: implementada en `0011_phase7_playlists_and_scan_quota.sql` y verificada 
 | `username` | `text UNIQUE NOT NULL`, `^[a-z0-9_]{3,24}$` |
 | `display_name` | `text NOT NULL`, 1-40 chars |
 | `avatar_url` | `text`, solo `https://` |
-| `birth_year` | `smallint CHECK (1920..2025)` |
+| `birth_year` | `smallint CHECK (1920..2025)`. Una cuenta de menor de 18 no puede cambiarlo: invariante 13 |
 | `experience_level` | `smallint DEFAULT 3 CHECK (1..5)` |
 | `ui_mode` | `text DEFAULT 'simple'`: `simple`, `advanced` |
 | `theme` | `text DEFAULT 'light'`: `light`, `dark`, `oled` |
@@ -113,6 +113,7 @@ La **tarjeta mínima** es `id`, `username`, `display_name`, `avatar_url` e `is_g
 10. Editar o borrar un fantasma exige haberlo creado **y** compartir grupo con él. Al salir del grupo se pierde ese control.
 11. Las funciones nuevas nacen sin `EXECUTE` para `PUBLIC`, `anon` y `authenticated`: cada migración debe concederlo de forma explícita.
 12. Expulsar a una persona cambia el `invite_code` del grupo (trigger en `group_members`). No cambia al salir por voluntad propia, al quitar un fantasma ni al borrar una cuenta.
+13. Una cuenta cuyo `birth_year` indica menos de 18 años no puede cambiarlo ni borrarlo: `birth_year_locked` (`42501`), con el trigger `profiles_guard_birth_year`. Se libra quien tiene `is_admin`, y no afecta a fantasmas ni a las migraciones. Las políticas RLS no cambian: un admin no puede editar el perfil de otra persona desde la API, así que corregir un año mal puesto se hace desde el SQL Editor.
 
 # Fase 1: catálogo y bibliotecas
 
