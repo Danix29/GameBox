@@ -2,7 +2,6 @@
   import {
     daysUntilDue,
     nextBorrowSteps,
-    normalizeTitle,
     type BorrowRequest,
     type BorrowStatus,
   } from '@gamebox/core';
@@ -62,7 +61,7 @@
 
 <article class="panel grid grid-cols-[3.75rem_minmax(0,1fr)] gap-3.5">
   <div class="text-[0.5rem]">
-    <Cover game={{ title, normalized_title: normalizeTitle(title), cover_url: loan.game?.cover_url ?? null }} />
+    <Cover game={{ title, cover_url: loan.game?.cover_url ?? null }} />
   </div>
   <div class="grid min-w-0 content-start gap-2">
     <div>

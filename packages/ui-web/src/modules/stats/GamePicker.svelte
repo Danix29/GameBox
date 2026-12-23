@@ -37,10 +37,10 @@
 {#if game}
   <div class="flex items-center gap-4">
     <div class="w-16 flex-none text-[0.5rem]">
-      <Cover game={{ ...game, normalized_title: normalizeTitle(game.title) }} />
+      <Cover {game} />
     </div>
     <div class="grid min-w-0 justify-items-start gap-2">
-      <p class="font-display text-xl leading-tight font-semibold break-words">{game.title}</p>
+      <p class="text-xl leading-tight font-semibold break-words">{game.title}</p>
       <button type="button" class="btn btn-quiet" onclick={() => onpick(null)}>Cambiar de juego</button>
     </div>
   </div>

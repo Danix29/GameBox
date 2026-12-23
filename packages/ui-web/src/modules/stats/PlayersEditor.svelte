@@ -56,7 +56,7 @@
 </script>
 
 <fieldset class="grid gap-3">
-  <legend class="mb-2 font-display text-lg font-semibold">¿Quién ha jugado?</legend>
+  <legend class="mb-2 text-lg font-semibold">¿Quién ha jugado?</legend>
   {#if circle && circle.groups.length > 0}
     <div class="flex flex-wrap gap-2" role="group" aria-label="Grupo de la partida">
       {#each circle.groups as group (group.id)}

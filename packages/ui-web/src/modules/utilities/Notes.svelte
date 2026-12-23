@@ -152,28 +152,28 @@
   }
 
   tbody tr {
-    border-top: 2px solid var(--line);
+    border-top: 1px solid var(--line);
   }
 
   .label {
     width: 100%;
     min-height: var(--control);
     padding-inline: 0.75rem;
-    border-radius: 0.5rem;
+    border-radius: var(--radius);
     background: none;
     font-weight: 600;
   }
 
   td {
     padding: 0.125rem;
-    border-left: 2px solid var(--line);
+    border-left: 1px solid var(--line);
   }
 
   .cell {
     display: block;
     width: 100%;
     min-height: var(--control);
-    border-radius: 0.5rem;
+    border-radius: var(--radius);
     font-size: 1.25rem;
     font-weight: 700;
     cursor: pointer;
@@ -189,7 +189,7 @@
   }
 
   .cell[data-mark='maybe'] {
-    background: var(--yellow);
-    color: #1b1f4b;
+    background: var(--accent);
+    color: var(--on-accent);
   }
 </style>

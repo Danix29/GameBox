@@ -74,7 +74,7 @@
           Sin conexión con la sala. Se está intentando otra vez…
         {/if}
       </span>
-      <strong class="font-display tracking-wider">{view.room.code}</strong>
+      <strong class="tracking-wider">{view.room.code}</strong>
     </summary>
     <div class="mt-4 grid gap-4">
       <div class="flex flex-wrap items-center gap-3">
@@ -157,7 +157,7 @@
   }
 
   .light.is-on {
-    border-color: var(--green);
-    background: var(--green);
+    border-color: var(--good);
+    background: var(--good);
   }
 </style>

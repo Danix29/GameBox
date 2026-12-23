@@ -6,5 +6,5 @@
 
 <!-- Required by the BGG terms wherever their data shows. Official files: do not alter them. -->
 <a class="inline-block justify-self-start" href="https://boardgamegeek.com" target="_blank" rel="noopener noreferrer">
-  <img src={preferences.theme === 'light' ? logo : logoReversed} alt="Powered by BGG" width="162" height="36" />
+  <img src={preferences.shownTheme === 'light' ? logo : logoReversed} alt="Powered by BGG" width="162" height="36" />
 </a>

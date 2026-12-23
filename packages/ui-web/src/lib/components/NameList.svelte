@@ -21,7 +21,7 @@
 </script>
 
 <fieldset class="grid gap-2">
-  <legend class="mb-2 font-display text-lg font-semibold">{label}</legend>
+  <legend class="mb-2 text-lg font-semibold">{label}</legend>
   {#each names as name, index (index)}
     <div class="flex gap-2">
       <input

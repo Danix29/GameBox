@@ -23,7 +23,7 @@
   <section class="proposal" aria-label="Cambio de filtro propuesto por {authorOf(proposal)}">
     <div>
       <p class="text-sm">{authorOf(proposal)} propone</p>
-      <p class="font-display text-lg leading-snug font-semibold">
+      <p class="text-lg leading-snug font-semibold">
         {describePatch(proposal.proposed_patch).join(', ')}
       </p>
     </div>
@@ -44,7 +44,7 @@
     <div class="flex flex-wrap gap-3">
       <button
         type="button"
-        class="btn [--face:var(--green)]"
+        class="btn"
         aria-pressed={proposal.my_vote === true}
         disabled={action.busy || proposal.my_vote === true}
         onclick={() => vote(proposal.id, true)}
@@ -53,7 +53,7 @@
       </button>
       <button
         type="button"
-        class="btn btn-danger"
+        class="btn btn-quiet"
         aria-pressed={proposal.my_vote === false}
         disabled={action.busy || proposal.my_vote === false}
         onclick={() => vote(proposal.id, false)}
@@ -70,23 +70,23 @@
     display: grid;
     gap: 0.625rem;
     padding: 1rem;
-    border: 3px solid var(--yellow);
-    border-radius: 1.25rem;
+    border: 1px solid var(--accent-text);
+    border-radius: var(--radius);
     background: var(--surface);
-    animation: arrive 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+    animation: arrive 260ms var(--ease-out);
   }
 
   .track {
     height: 0.75rem;
     overflow: hidden;
-    border-radius: 999px;
+    border-radius: var(--radius);
     background: var(--line);
   }
 
   .bar {
     display: block;
     height: 100%;
-    background: var(--green);
+    background: var(--accent-text);
     transform-origin: 0 50%;
     transition: transform 240ms ease-out;
   }

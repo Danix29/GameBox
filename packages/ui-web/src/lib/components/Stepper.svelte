@@ -17,7 +17,7 @@
   <span class="font-semibold" id="{id}-label">{label}</span>
   <div class="flex items-center gap-2" role="group" aria-labelledby="{id}-label">
     <button type="button" class="btn btn-quiet px-4 text-xl" aria-label="Menos" disabled={value <= min} onclick={() => move(-step)}>−</button>
-    <output class="min-w-12 text-center font-display text-2xl font-semibold tabular-nums">{value}</output>
+    <output class="min-w-12 text-center text-2xl font-semibold tabular-nums">{value}</output>
     <button type="button" class="btn btn-quiet px-4 text-xl" aria-label="Más" disabled={value >= max} onclick={() => move(step)}>+</button>
   </div>
 </div>

@@ -1,0 +1,102 @@
+<script lang="ts">
+  import type { RecommendationResult } from '@gamebox/core';
+  import Cover from '../../lib/components/Cover.svelte';
+  import { playersLabel } from '../../lib/labels.ts';
+  import { library } from '../../lib/library.svelte.ts';
+  import { playNowHash } from '../../lib/shelf.ts';
+  import { explainWarning } from './explain.ts';
+  import ResultNotes from './ResultNotes.svelte';
+
+  const { result, isDetailed }: { result: RecommendationResult; isDetailed: boolean } = $props();
+  const { game, specs } = $derived(result);
+  const playNow = $derived(playNowHash(game));
+  const facts = $derived(
+    [
+      playersLabel(specs.min_players, specs.max_players),
+      specs.duration_min && `${specs.duration_min}\u00a0min`,
+      isDetailed && specs.weight && `Dificultad ${specs.weight.toLocaleString('es')} de 5`,
+    ].filter(Boolean),
+  );
+  const warning = $derived(result.warnings[0]);
+</script>
+
+<details>
+  <summary>
+    <span class="cover"><Cover {game} /></span>
+    <span class="min-w-0">
+      <strong>{game.title}</strong>
+      <span class="hint block">{facts.join(', ')}</span>
+      {#if warning}
+        <span class="warning">{explainWarning(warning, (id) => library.platformName(id))}</span>
+      {/if}
+      <i class={{ 'is-out': result.isOutOfRange }} style:transform="scaleX({result.score / 100})"></i>
+    </span>
+    <b class={['data', { 'text-muted': result.isOutOfRange }]}>{result.score}<span class="sr-only"> % de afinidad</span></b>
+  </summary>
+  <div class="grid gap-3 pb-4">
+    <ResultNotes {result} {isDetailed} />
+    {#if playNow}
+      <a class="btn justify-self-start" href={playNow} aria-label="Jugar ahora a {game.title}">Jugar ahora</a>
+    {/if}
+  </div>
+</details>
+
+<style>
+  details {
+    /* Skips the work of rows that are off screen. */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 5rem;
+  }
+
+  summary {
+    display: grid;
+    grid-template-columns: 3.75rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.875rem;
+    padding-block: 0.625rem;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  summary:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .cover {
+    --cover-ratio: 1;
+    font-size: 0.625rem;
+  }
+
+  strong {
+    display: block;
+    font-weight: 600;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .warning {
+    display: block;
+    color: var(--danger);
+    font-size: 0.875rem;
+  }
+
+  i {
+    display: block;
+    height: 4px;
+    margin-top: 0.375rem;
+    background: var(--accent-text);
+    transform-origin: left;
+  }
+
+  i.is-out {
+    background: var(--edge);
+  }
+
+  b {
+    font-size: 1.375rem;
+  }
+</style>

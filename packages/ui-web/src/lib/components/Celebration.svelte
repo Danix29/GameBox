@@ -30,7 +30,7 @@
       <div class="pop"><Medal icon={first.icon} tier={first.tier} size={3.5} /></div>
     </div>
     <div class="min-w-0 flex-1">
-      <p class="font-display text-lg leading-tight font-semibold">
+      <p class="text-lg leading-tight font-semibold">
         {achievements.length === 1 ? 'Logro conseguido' : `${achievements.length} logros conseguidos`}
       </p>
       <p class="break-words">{achievements.map(({ title }) => title).join(', ')}</p>
@@ -57,11 +57,11 @@
     max-width: 28rem;
     margin-inline: auto;
     border-color: var(--ink);
-    animation: rise 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+    animation: rise 320ms var(--ease-out) both;
   }
 
   .pop {
-    animation: pop 420ms 120ms cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
+    animation: pop 420ms 120ms var(--ease-out) both;
   }
 
   .piece {
@@ -70,7 +70,7 @@
     left: 40%;
     width: 0.7rem;
     height: 0.7rem;
-    border-radius: 0.2rem;
+    border-radius: var(--radius);
     opacity: 0;
     animation: jump 900ms 260ms cubic-bezier(0.1, 0.7, 0.3, 1) both;
   }

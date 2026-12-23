@@ -91,7 +91,7 @@
           <HoldToSee label="Mantén pulsado para ver tu rol"><WolfCard secret={view.my_secret} {nameOf} /></HoldToSee>
           <ul class="flex flex-wrap justify-center gap-2" aria-label="El pueblo">
             {#each players as { id, name } (id)}
-              <li class={['rounded-full border-2 border-line px-3 py-1.5 font-semibold break-words', { 'line-through opacity-50': village.outIds.includes(id) }]}>{name}</li>
+              <li class={[' border border-line px-3 py-1.5 font-semibold break-words', { 'line-through opacity-50': village.outIds.includes(id) }]}>{name}</li>
             {/each}
           </ul>
         </section>

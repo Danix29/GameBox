@@ -64,7 +64,7 @@
 
   {#if !isCompetitive}
     <div class="grid gap-4">
-      <dl class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <dl class="grid grid-cols-2 gap-2 lg:grid-cols-4">
         <Tile label="Partidas" value={String(family.totalPlays)} />
         <Tile label="Tiempo jugando" value={formatMinutes(family.minutes)} />
         <Tile
@@ -100,7 +100,7 @@
             <h2 id="rescue-title">Esperan su primera partida</h2>
             <ul class="flex flex-wrap gap-2">
               {#each family.toRescue.slice(0, RESCUE_SHOWN) as gameId (gameId)}
-                <li class="rounded-full border-2 border-line px-3 py-1">{nameOf(gameId)}</li>
+                <li class="tag">{nameOf(gameId)}</li>
               {/each}
             </ul>
             {#if family.toRescue.length > RESCUE_SHOWN}
@@ -112,7 +112,7 @@
     </div>
   {:else}
     <div class="grid gap-4">
-      <dl class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <dl class="grid grid-cols-2 gap-2 lg:grid-cols-4">
         <Tile label="Partidas competitivas" value={String(competitive.gamesPlayed)} />
         <Tile
           label="Victorias"
@@ -129,7 +129,7 @@
       {:else}
         <section class="panel overflow-x-auto" aria-labelledby="elo-title">
           <h2 id="elo-title" class="mb-3">Elo por juego</h2>
-          <table class="w-full tabular-nums">
+          <table class="w-full">
             <thead>
               <tr>
                 <th scope="col">Juego</th><th scope="col">Elo</th><th scope="col">Partidas</th>
@@ -140,7 +140,7 @@
               {#each competitive.byGame as row (row.gameId)}
                 <tr>
                   <th scope="row">{nameOf(row.gameId)}</th>
-                  <td class="font-semibold">{row.elo}</td>
+                  <td class="font-bold">{row.elo}</td>
                   <td>{row.gamesPlayed}</td>
                   <td>{row.winPercent} %</td>
                   <td>{row.bestStreak}</td>
@@ -162,12 +162,21 @@
 <style>
   th,
   td {
-    padding: 0.375rem 0.75rem 0.375rem 0;
+    padding: 0.5rem 0 0.5rem 0.5rem;
     text-align: right;
   }
 
   th:first-child {
+    padding-left: 0;
     text-align: left;
+  }
+
+  td {
+    font-family: var(--font-data);
+    font-size: 1.0625rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    word-spacing: -0.3em;
   }
 
   thead th {
@@ -177,6 +186,6 @@
   }
 
   tbody tr {
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--ink);
   }
 </style>

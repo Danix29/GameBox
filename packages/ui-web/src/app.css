@@ -1,5 +1,6 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/fredoka/wght.css';
+@import '@fontsource-variable/familjen-grotesk/wght.css';
+@import '@fontsource-variable/red-hat-mono/wght.css';
 
 @theme inline {
   --color-ground: var(--ground);
@@ -8,58 +9,69 @@
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-danger: var(--danger);
-  --font-display: 'Fredoka Variable', ui-rounded, system-ui, sans-serif;
-  --font-sans: ui-rounded, 'Segoe UI Variable Text', system-ui, sans-serif;
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-accent-text: var(--accent-text);
+  --color-soft: var(--soft);
+  --color-on-soft: var(--on-soft);
+  --font-sans: 'Familjen Grotesk Variable', system-ui, sans-serif;
+  --font-data: 'Red Hat Mono Variable', ui-monospace, monospace;
 }
 
-/* Player colors: each section owns one, as in a box of wooden pieces. */
 :root {
-  --red: #d42a3a;
+  /* Player pieces and team colors. The interface itself only uses the accent. */
+  --red: #c92a40;
   --blue: #2b5fe3;
-  --green: #187c43;
+  --green: #14784a;
   --yellow: #ffc22e;
-  --purple: #7a3fd1;
+  --purple: #7a3df2;
   --orange: #b84a0a;
+  --radius: 2px;
+  --data: var(--accent-text);
   --gap: 1rem;
   --control: 3rem;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
+/* Every pair of text and ground is at least AA. */
 [data-theme='light'] {
   color-scheme: light;
-  --ground: #e6eeff;
-  --surface: #ffffff;
-  --ink: #1b1f4b;
-  --muted: #51578a;
-  --line: #bfccf2;
-  --danger: #b81d2d;
-  --data: #2b5fe3;
-}
-
-[data-theme='dark'] {
-  color-scheme: dark;
-  --ground: #171a3d;
-  --surface: #232858;
-  --ink: #f1f3ff;
-  --muted: #b8beea;
-  --line: #454c90;
-  --danger: #ff9aa4;
-  --data: #6d8dff;
+  --ground: #ffffff;
+  --surface: #f4f1fb;
+  --ink: #120a24;
+  --muted: #5c5470;
+  --line: #d9d1ea;
+  /* The edge of what can be touched: 3:1 on both grounds. */
+  --edge: #8b81a3;
+  --danger: #b3214a;
+  --good: #0d6e4a;
+  --accent: #6424e0;
+  --on-accent: #ffffff;
+  --accent-text: #6424e0;
+  --soft: #e9e0ff;
+  --on-soft: #4a17b8;
 }
 
 [data-theme='oled'] {
   color-scheme: dark;
   --ground: #000000;
-  --surface: #000000;
-  --ink: #f1f3ff;
-  --muted: #b0b6e2;
-  --line: #3b4180;
-  --danger: #ff9aa4;
-  --data: #6d8dff;
+  --surface: #17131f;
+  --ink: #f6f2ff;
+  --muted: #aaa2bd;
+  --line: #3a324c;
+  --edge: #7a7090;
+  --danger: #ff8fab;
+  --good: #5fe0ab;
+  --accent: #7a3df2;
+  --on-accent: #ffffff;
+  --accent-text: #b594ff;
+  --soft: #2a1a52;
+  --on-soft: #dccbff;
 }
 
 [data-ui-mode='advanced'] {
   --gap: 0.625rem;
-  --control: 2.5rem;
+  --control: 2.75rem;
 }
 
 @layer base {
@@ -67,7 +79,8 @@
     background: var(--ground);
     color: var(--ink);
     font-family: var(--font-sans);
-    line-height: 1.5;
+    line-height: 1.45;
+    -webkit-tap-highlight-color: transparent;
   }
 
   /* A card on its way out must not add a scrollbar. */
@@ -78,45 +91,65 @@
   h1,
   h2,
   h3 {
-    font-family: var(--font-display);
     font-weight: 600;
-    line-height: 1.15;
     text-wrap: balance;
   }
 
   h1 {
-    font-size: 2rem;
+    font-size: 2.75rem;
+    line-height: 1;
+    letter-spacing: -0.04em;
   }
 
   h2 {
     font-size: 1.375rem;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
   }
 
   h3 {
     font-size: 1.125rem;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: var(--on-accent);
   }
 
   :focus-visible {
-    outline: 3px solid var(--ink);
+    outline: 3px solid var(--accent-text);
     outline-offset: 2px;
   }
 
+  button,
+  summary,
+  label,
+  a {
+    touch-action: manipulation;
+  }
+
+  input,
+  progress {
+    accent-color: var(--accent);
+  }
+
   dialog::backdrop {
-    background: rgb(0 0 0 / 0.6);
+    background: rgb(8 2 24 / 0.6);
   }
 }
 
 @layer components {
+  /* A flat tile. Inside of it, thin lines do the work. */
   .panel {
     background: var(--surface);
-    border: 2px solid var(--line);
-    border-radius: 1.5rem;
-    padding: calc(var(--gap) * 1.25);
+    border-radius: var(--radius);
+    padding: calc(var(--gap) * 1.125);
   }
 
-  /* Buttons sit on a thick edge, like a cardboard tile, and sink when pressed. */
   .btn {
-    --face: var(--blue);
+    --face: var(--accent);
     --label: #ffffff;
     display: inline-flex;
     align-items: center;
@@ -124,30 +157,41 @@
     gap: 0.5rem;
     min-height: var(--control);
     padding-inline: 1.125rem;
-    border-radius: 0.875rem;
+    border-radius: var(--radius);
     background: var(--face);
     color: var(--label);
-    font-family: var(--font-display);
-    font-weight: 600;
+    font-weight: 700;
+    text-align: center;
     cursor: pointer;
-    box-shadow: 0 4px 0 color-mix(in srgb, var(--face), #000 35%);
-    transition: transform 120ms ease-out;
+    transition: transform 220ms var(--ease-out);
   }
 
   .btn:active:not(:disabled) {
-    transform: translateY(3px);
+    transform: scale(0.975);
+    transition-duration: 100ms;
   }
 
   .btn:disabled {
-    opacity: 0.55;
+    opacity: 0.45;
     cursor: not-allowed;
   }
 
   .btn-quiet {
-    --face: var(--surface);
+    --face: transparent;
     --label: var(--ink);
-    border: 2px solid var(--line);
-    box-shadow: 0 4px 0 var(--line);
+    border: 1px solid var(--edge);
+    font-weight: 600;
+  }
+
+  /* On a block of the accent. */
+  .btn-invert {
+    --face: var(--on-accent);
+    --label: #4a17b8;
+  }
+
+  .btn-outline {
+    --face: transparent;
+    border: 1px solid currentcolor;
   }
 
   .btn-danger {
@@ -166,8 +210,8 @@
     width: 100%;
     min-height: var(--control);
     padding-inline: 0.875rem;
-    border: 2px solid var(--line);
-    border-radius: 0.75rem;
+    border: 1px solid var(--edge);
+    border-radius: var(--radius);
     background: var(--ground);
     color: var(--ink);
     font-weight: 400;
@@ -178,12 +222,46 @@
     font-size: 0.875rem;
     font-weight: 400;
   }
+
+  /* Figures that are read in columns. */
+  .data {
+    font-family: var(--font-data);
+    font-variant-numeric: tabular-nums;
+    /* A space is as wide as a figure in this typeface. */
+    word-spacing: -0.3em;
+  }
+
+  /* A short word about something: a reason, a status, a name. */
+  .tag {
+    display: inline-block;
+    max-width: 100%;
+    padding: 0.125rem 0.5rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+  }
+
+  .notice-box {
+    padding: 0.625rem 0.875rem;
+    border-radius: var(--radius);
+    background: var(--soft);
+    color: var(--on-soft);
+  }
+}
+
+/* From one theme to the other: a short fade of the whole page. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 170ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after {
+  *::after,
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
     animation: none !important;
     transition: none !important;
   }

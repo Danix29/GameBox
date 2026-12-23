@@ -116,11 +116,11 @@
           {#if order[0] !== undefined}
             <div class="chosen">
               <p class="font-semibold">Empieza</p>
-              <p class="font-display text-4xl font-bold break-words">{order[0]}</p>
+              <p class="text-4xl font-bold break-words">{order[0]}</p>
             </div>
             <ol class="panel grid gap-1.5" start="2">
               {#each order.slice(1) as name, index (index)}
-                <li class="flex gap-3"><span class="w-7 flex-none text-right font-display font-semibold">{index + 2}.</span><span class="min-w-0 break-words">{name}</span></li>
+                <li class="flex gap-3"><span class="w-7 flex-none text-right font-semibold">{index + 2}.</span><span class="min-w-0 break-words">{name}</span></li>
               {/each}
             </ol>
           {/if}
@@ -136,7 +136,7 @@
     height: min(62dvh, 40rem);
     overflow: hidden;
     border: 3px dashed var(--line);
-    border-radius: 2rem;
+    border-radius: var(--radius);
     background: var(--ground);
     /* Every finger is ours: no scroll, no zoom, no selection. */
     touch-action: none;
@@ -152,7 +152,6 @@
     display: grid;
     place-items: center;
     padding: 2rem;
-    font-family: var(--font-display);
     font-size: 1.5rem;
     font-weight: 600;
     text-align: center;
@@ -169,7 +168,7 @@
 
   .is-aside span {
     padding: 0.375rem 1rem;
-    border-radius: 2rem;
+    border-radius: var(--radius);
     background: var(--surface);
   }
 
@@ -194,7 +193,7 @@
   .dot {
     background: var(--color);
     transition:
-      transform 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2),
+      transform 320ms var(--ease-out),
       opacity 240ms;
   }
 
@@ -221,11 +220,11 @@
 
   .chosen {
     padding: 1.25rem;
-    border-radius: 1.5rem;
-    background: var(--yellow);
-    color: #1b1f4b;
+    border-radius: var(--radius);
+    background: var(--accent);
+    color: var(--on-accent);
     text-align: center;
-    animation: land 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+    animation: land 260ms var(--ease-out);
   }
 
   @keyframes land {

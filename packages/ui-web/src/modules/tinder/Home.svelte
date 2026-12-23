@@ -70,18 +70,18 @@
 
   <section aria-labelledby="modes-title">
     <h2 id="modes-title" class="mb-3">¿Cómo votáis hoy?</h2>
-    <div class="grid gap-3 sm:grid-cols-3">
-      <a class="mode [--face:var(--purple)]" href={viewHash({ name: 'new', mode: 'live' })}>
+    <div class="modes">
+      <a class="mode" href={viewHash({ name: 'new', mode: 'live' })}>
         <Icon name="people" size={32} />
         <span>En vivo</span>
         <small>Cada persona con su móvil, a la vez</small>
       </a>
-      <a class="mode [--face:var(--green)]" href={viewHash({ name: 'new', mode: 'async' })}>
+      <a class="mode" href={viewHash({ name: 'new', mode: 'async' })}>
         <Icon name="hourglass" size={32} />
         <span>Quedada</span>
         <small>Cada persona cuando pueda, en varios días</small>
       </a>
-      <a class="mode [--face:var(--blue)]" href={viewHash({ name: 'new', mode: 'local' })}>
+      <a class="mode" href={viewHash({ name: 'new', mode: 'local' })}>
         <Glyph name="phone" size={32} />
         <span>Un solo móvil</span>
         <small>Pasándolo de mano en mano, también sin conexión</small>
@@ -128,29 +128,57 @@
 </div>
 
 <style>
+  .modes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .mode:first-child {
+    grid-column: 1 / -1;
+  }
+
   .mode,
   .resume {
-    border-radius: 1.25rem;
-    font-family: var(--font-display);
+    border-radius: var(--radius);
     font-weight: 600;
-    transition: transform 120ms ease-out;
+    transition: transform 220ms var(--ease-out);
   }
 
   .mode {
     display: grid;
     gap: 0.25rem;
-    align-content: start;
-    padding: 1.125rem;
-    background: var(--face);
-    color: #ffffff;
+    align-content: end;
+    min-height: 8.5rem;
+    padding: 1rem;
+    background: var(--surface);
     font-size: 1.375rem;
-    box-shadow: 0 5px 0 color-mix(in srgb, var(--face), #000 35%);
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+
+  .mode :global(svg) {
+    margin-bottom: auto;
+    color: var(--accent-text);
   }
 
   .mode small {
-    font-family: var(--font-sans);
+    color: var(--muted);
     font-size: 0.9375rem;
     font-weight: 400;
+    letter-spacing: 0;
+    line-height: 1.3;
+  }
+
+  /* The usual one, all together, takes the whole row. */
+  .mode:first-child {
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 2rem;
+  }
+
+  .mode:first-child :is(small, :global(svg)) {
+    color: inherit;
   }
 
   .resume {
@@ -158,15 +186,14 @@
     align-items: center;
     gap: 0.75rem;
     padding: 0.875rem 1.125rem;
-    background: var(--yellow);
-    color: #1b1f4b;
+    background: var(--accent);
+    color: var(--on-accent);
     font-size: 1.125rem;
-    box-shadow: 0 5px 0 color-mix(in srgb, var(--yellow), #000 35%);
   }
 
   .mode:active,
   .resume:active {
-    transform: translateY(4px);
+    transform: scale(0.985);
   }
 
   .room {
@@ -175,16 +202,16 @@
     justify-content: space-between;
     gap: 1rem;
     padding: 0.75rem 1rem;
-    border: 2px solid var(--line);
-    border-radius: 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     background: var(--surface);
   }
 
   .status {
     flex: none;
     padding: 0.125rem 0.625rem;
-    border: 2px solid var(--line);
-    border-radius: 999px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     font-size: 0.8125rem;
     font-weight: 600;
   }

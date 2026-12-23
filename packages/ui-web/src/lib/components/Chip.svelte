@@ -18,22 +18,21 @@
     max-width: 100%;
     min-height: var(--control);
     padding-inline: 0.875rem;
-    border: 2px solid var(--line);
-    border-radius: 999px;
-    background: var(--surface);
+    border: 1px solid var(--edge);
+    border-radius: var(--radius);
     font-weight: 600;
     text-align: left;
     cursor: pointer;
-    transition: transform 120ms ease-out;
+    transition: transform 160ms var(--ease-out);
   }
 
   .chip:active {
-    transform: scale(0.96);
+    transform: scale(0.97);
   }
 
   .chip[aria-pressed='true'] {
-    border-color: var(--yellow);
-    background: var(--yellow);
-    color: #1b1f4b;
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
   }
 </style>

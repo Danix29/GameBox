@@ -29,7 +29,7 @@
     {#each ids as { id, name } (id)}
       <div class="panel flex flex-wrap items-baseline justify-between gap-x-4 py-2.5">
         <dt class="min-w-0 break-words">{name}{match.solved.includes(id) ? ', adivinado' : ''}</dt>
-        <dd class="font-display text-xl font-semibold break-words">{characters[id] ?? '¿?'}</dd>
+        <dd class="text-xl font-semibold break-words">{characters[id] ?? '¿?'}</dd>
       </div>
     {/each}
   </dl>
@@ -45,25 +45,25 @@
       ondone={() => board.play({ type: 'seen' })}
     >
       <span class="font-semibold">{current.name} es</span>
-      <strong class="font-display text-4xl leading-tight">{characters[current.id]}</strong>
+      <strong class="text-4xl leading-tight">{characters[current.id]}</strong>
     </PassPhone>
   {/key}
 {:else if match.phase === 'ask' && current}
   {const isMe = $derived(current.id === me)}
   <section class="mx-auto grid max-w-xl gap-5">
-    <div class="rounded-3xl bg-(--purple) p-6 text-center text-white" role="status">
+    <div class="bg-accent p-6 text-center text-on-accent" role="status">
       <p class="font-semibold">Pregunta</p>
       <h2 class="text-4xl break-words">{isMe ? 'Te toca a ti' : current.name}</h2>
       <p class="mt-2">Solo vale responder sí o no. Con un no, pasa el turno.</p>
     </div>
     <div class="grid gap-3 sm:grid-cols-2">
       <button type="button" class="btn btn-quiet min-h-14 text-lg" onclick={() => board.play({ type: 'pass' })}>No, siguiente</button>
-      <button type="button" class="btn min-h-14 text-lg [--face:var(--green)]" onclick={() => board.play({ type: 'solve' })}>¡Lo ha adivinado!</button>
+      <button type="button" class="btn min-h-14 text-lg" onclick={() => board.play({ type: 'solve' })}>¡Lo ha adivinado!</button>
     </div>
     {#if me === null}
       {#key current.id}
         <HoldToSee label="Recordar quién es {current.name}">
-          <strong class="font-display text-4xl leading-tight">{characters[current.id]}</strong>
+          <strong class="text-4xl leading-tight">{characters[current.id]}</strong>
         </HoldToSee>
       {/key}
     {:else}

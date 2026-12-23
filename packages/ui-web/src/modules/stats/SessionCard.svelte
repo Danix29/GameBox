@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { normalizeTitle, type PlaySession, type SessionPlayer } from '@gamebox/core';
+  import type { PlaySession, SessionPlayer } from '@gamebox/core';
   import { Action } from '../../lib/action.svelte.ts';
   import ConfirmDialog from '../../lib/components/ConfirmDialog.svelte';
   import Cover from '../../lib/components/Cover.svelte';
@@ -79,8 +79,8 @@
 </script>
 
 <article class="panel card">
-  <div class="text-[0.5rem]">
-    <Cover game={{ title, normalized_title: normalizeTitle(title), cover_url: game?.cover_url ?? null }} />
+  <div class="text-[0.625rem] [--cover-ratio:1]">
+    <Cover game={{ title, cover_url: game?.cover_url ?? null }} />
   </div>
   <div class="grid min-w-0 content-start gap-2">
     <div>
@@ -92,7 +92,7 @@
       {#each players as player (player.id)}
         <li class={['player', { winner: !session.is_coop && player.is_winner }]}>
           {player.name}{#if !session.is_coop && player.is_winner}<span class="sr-only"> (gana)</span>{/if}
-          {#if describe(player)}<span class="opacity-80">{describe(player)}</span>{/if}
+          {#if describe(player)}<span class="font-normal">{describe(player)}</span>{/if}
         </li>
       {/each}
     </ul>
@@ -147,17 +147,17 @@
   .player {
     max-width: 100%;
     padding: 0.125rem 0.625rem;
-    border: 2px solid var(--line);
-    border-radius: 999px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     font-size: 0.875rem;
     font-weight: 600;
     overflow-wrap: anywhere;
   }
 
   .winner {
-    border-color: var(--yellow);
-    background: var(--yellow);
-    color: #1b1f4b;
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
   }
 
   .action {

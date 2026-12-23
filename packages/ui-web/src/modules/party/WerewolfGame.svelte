@@ -112,7 +112,7 @@
     {:else if watched}
       <div class="panel grid gap-4 text-center">
         <p class="text-lg">Dile a la vidente con un gesto:</p>
-        <p class="font-display text-3xl font-semibold">{watched.name} {watched.role === 'wolf' ? 'es lobo' : 'no es lobo'}</p>
+        <p class="text-3xl font-semibold">{watched.name} {watched.role === 'wolf' ? 'es lobo' : 'no es lobo'}</p>
         <button type="button" class="btn min-h-14 text-lg" onclick={() => board.play({ type: 'wake' })}>La vidente cierra los ojos</button>
       </div>
     {:else}
@@ -139,10 +139,10 @@
     display: grid;
     gap: 0.5rem;
     padding: 1.5rem;
-    border: 2px solid var(--line);
-    border-radius: 1.75rem;
-    background: #14173a;
-    color: #f1f3ff;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: #120a24;
+    color: #f6f2ff;
     text-align: center;
   }
 
@@ -151,18 +151,16 @@
   }
 
   .sky.is-day {
-    border-color: var(--yellow);
-    background: var(--yellow);
-    color: #1b1f4b;
+    background: var(--soft);
+    color: var(--on-soft);
   }
 
   .person {
     min-height: 3.5rem;
     padding-inline: 1rem;
-    border: 2px solid var(--line);
-    border-radius: 0.875rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     background: var(--surface);
-    font-family: var(--font-display);
     font-size: 1.125rem;
     font-weight: 600;
     overflow-wrap: anywhere;
@@ -175,8 +173,8 @@
   }
 
   .person[aria-pressed='true'] {
-    border-color: var(--red);
-    background: var(--red);
-    color: #ffffff;
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
   }
 </style>

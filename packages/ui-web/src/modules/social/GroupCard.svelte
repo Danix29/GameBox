@@ -178,7 +178,7 @@
   }
 
   .member + .member {
-    border-top: 2px solid var(--line);
+    border-top: 1px solid var(--line);
   }
 
   .member > :first-child {
