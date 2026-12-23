@@ -84,7 +84,7 @@
 <style>
   svg {
     display: block;
-    border-radius: 0.5rem;
+    border-radius: var(--radius);
     touch-action: pan-y;
   }
 

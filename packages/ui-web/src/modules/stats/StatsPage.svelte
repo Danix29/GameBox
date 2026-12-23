@@ -7,7 +7,6 @@
   <EmptyState
     title="Partidas"
     icon="trophy"
-    color="var(--orange)"
     heading="Lo que habéis jugado, apuntado"
     body="Guarda quién jugó, cuánto durasteis y si os gustó. GameBox lo usa para recomendaros mejor, llevar la cuenta de quién gana y repartir logros. Entra para empezar."
   >

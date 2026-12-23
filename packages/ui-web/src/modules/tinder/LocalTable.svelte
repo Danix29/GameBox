@@ -35,7 +35,7 @@
           ? 'Le toca votar 1 carta.'
           : `Le toca votar ${game.remaining.length} cartas.`} Que nadie más mire.
       </p>
-      <button type="button" class="btn text-xl [--face:#1b1f4b]" onclick={takePhone}>
+      <button type="button" class="btn text-xl [--face:#120a24]" onclick={takePhone}>
         Soy {player.name}, empezar
       </button>
     </section>
@@ -84,7 +84,7 @@
     justify-items: center;
     gap: 1.25rem;
     padding: 2.5rem 1.25rem;
-    border-radius: 2rem;
+    border-radius: var(--radius);
     text-align: center;
   }
 </style>

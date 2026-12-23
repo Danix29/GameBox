@@ -72,7 +72,6 @@
     place-items: center;
     width: 100%;
     height: 100%;
-    font-family: var(--font-display);
     font-size: calc(var(--die, 4rem) * 0.36);
     font-weight: 700;
     line-height: 1;

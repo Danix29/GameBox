@@ -25,7 +25,7 @@
   <h2 id="game-card-title">{game.title}</h2>
   <dl class="flex flex-wrap gap-x-8 gap-y-2">
     {#each facts as { label, value } (label)}
-      <div><dt class="hint">{label}</dt><dd class="font-display text-xl font-semibold">{value}</dd></div>
+      <div><dt class="hint">{label}</dt><dd class="text-xl font-semibold">{value}</dd></div>
     {/each}
   </dl>
   {#if summary.ranking.length > 1}

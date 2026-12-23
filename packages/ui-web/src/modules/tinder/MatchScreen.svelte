@@ -56,21 +56,21 @@
     {/each}
     <div class="lid"><Cover {game} /></div>
   </div>
-  <p class="font-display text-3xl leading-tight font-bold break-words">{game.title}</p>
+  <p class="text-3xl leading-tight font-bold break-words">{game.title}</p>
   {#if detail}<p>{detail}</p>{/if}
   <div class="flex flex-wrap justify-center gap-3">
     <button
       type="button"
-      class="btn"
+      class="btn btn-outline"
       onclick={() => void openPlayForm({ game: toPlayedGame(game), players })}
     >
       Apuntar partida
     </button>
-    {#if onagain}<button type="button" class="btn btn-quiet" onclick={onagain}>Otra partida</button>{/if}
+    {#if onagain}<button type="button" class="btn btn-outline" onclick={onagain}>Otra partida</button>{/if}
     {#if playNow}
-      <a class="btn [--face:var(--green)]" href={playNow}>Jugar ahora</a>
+      <a class="btn btn-invert" href={playNow}>Jugar ahora</a>
     {:else}
-      <a class="btn btn-quiet" href={viewHash({ name: 'home', code: '' })}>¡A jugar!</a>
+      <a class="btn btn-outline" href={viewHash({ name: 'home', code: '' })}>¡A jugar!</a>
     {/if}
   </div>
 </section>
@@ -85,9 +85,9 @@
     margin-inline: auto;
     padding: 1.5rem 1rem 2rem;
     overflow: hidden;
-    border-radius: 2rem;
-    background: var(--purple);
-    color: #ffffff;
+    border-radius: var(--radius);
+    background: var(--accent);
+    color: var(--on-accent);
     text-align: center;
     contain: paint;
   }
@@ -95,7 +95,7 @@
   .title {
     font-size: clamp(2.75rem, 14vw, 4.5rem);
     line-height: 1;
-    animation: pop 420ms cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
+    animation: pop 420ms var(--ease-out) both;
   }
 
   .box {
@@ -106,7 +106,7 @@
 
   .lid {
     position: relative;
-    animation: pop 420ms 90ms cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
+    animation: pop 420ms 90ms var(--ease-out) both;
   }
 
   .piece {
@@ -115,7 +115,7 @@
     left: calc(50% - 0.5rem);
     width: 1rem;
     height: 1rem;
-    border-radius: 0.25rem;
+    border-radius: var(--radius);
     opacity: 0;
     animation: jump 1100ms 260ms cubic-bezier(0.1, 0.7, 0.3, 1) both;
   }
@@ -123,7 +123,7 @@
   @keyframes pop {
     from {
       opacity: 0;
-      transform: scale(0.6);
+      transform: scale(0.9);
     }
   }
 

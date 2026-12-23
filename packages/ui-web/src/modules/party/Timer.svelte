@@ -25,7 +25,7 @@
 </script>
 
 <div class="timer" role="timer" aria-label="Tiempo que queda">
-  <strong class="font-display text-3xl leading-none tabular-nums">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</strong>
+  <strong class="text-3xl leading-none tabular-nums">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</strong>
   <span class="track" aria-hidden="true">
     <span class={['bar', { 'is-low': left < 10_000 }]} style:transform="scaleX({left / timer.totalMs})"></span>
   </span>
@@ -42,7 +42,7 @@
   .track {
     height: 0.75rem;
     overflow: hidden;
-    border-radius: 999px;
+    border-radius: var(--radius);
     background: var(--line);
   }
 
@@ -51,12 +51,12 @@
     width: 100%;
     height: 100%;
     border-radius: inherit;
-    background: var(--green);
+    background: var(--accent-text);
     transform-origin: left;
     transition: transform 200ms linear;
   }
 
   .bar.is-low {
-    background: var(--red);
+    background: var(--danger);
   }
 </style>

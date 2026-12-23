@@ -123,7 +123,7 @@
     display: grid;
     gap: 0.25rem;
     padding: 0.875rem 1rem;
-    border-radius: 1.5rem;
+    border-radius: var(--radius);
   }
 
   .row {
@@ -133,7 +133,6 @@
   }
 
   .value {
-    font-family: var(--font-display);
     font-size: 4rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
@@ -147,9 +146,8 @@
 
   .big,
   .small {
-    border-radius: 0.875rem;
+    border-radius: var(--radius);
     background: rgb(0 0 0 / 0.2);
-    font-family: var(--font-display);
     font-weight: 700;
     cursor: pointer;
     touch-action: manipulation;

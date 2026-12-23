@@ -54,7 +54,7 @@
     const observer = new ResizeObserver(redraw);
     observer.observe(canvas);
     $effect(() => {
-      void preferences.theme;
+      void preferences.shownTheme;
       redraw();
     });
     const stopListening = table?.listen((event, payload) => {
@@ -149,9 +149,9 @@
     max-width: min(100%, max(14rem, 100dvh - 23.75rem));
     aspect-ratio: 1;
     margin-inline: auto;
-    border: 3px solid var(--line);
-    border-radius: 1.25rem;
-    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--ground);
     color: var(--ink);
   }
 
@@ -179,7 +179,7 @@
   .nib {
     display: grid;
     place-items: center;
-    border: 3px solid var(--line);
+    border: 1px solid var(--line);
     border-radius: 50%;
     cursor: pointer;
     transition: transform 120ms ease-out;

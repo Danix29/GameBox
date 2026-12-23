@@ -32,7 +32,7 @@ export function landingRotation(
 
 export const WHEEL_COLORS = [
   { face: 'var(--red)', ink: '#ffffff' },
-  { face: 'var(--yellow)', ink: '#1b1f4b' },
+  { face: 'var(--yellow)', ink: '#120a24' },
   { face: 'var(--blue)', ink: '#ffffff' },
   { face: 'var(--green)', ink: '#ffffff' },
   { face: 'var(--purple)', ink: '#ffffff' },

@@ -81,7 +81,7 @@
                 <span class="font-semibold">{option.text}{mine.includes(option.id) ? ' ✓' : ''}</span>
                 {#if names.length > 0}<span class="block text-sm">{names.join(', ')}</span>{/if}
               </span>
-              <strong class="relative font-display text-xl tabular-nums">{count}</strong>
+              <strong class="relative text-xl tabular-nums">{count}</strong>
             </button>
           </li>
         {/each}
@@ -139,8 +139,8 @@
     min-height: 3rem;
     overflow: hidden;
     padding: 0.5rem 0.875rem;
-    border: 2px solid var(--line);
-    border-radius: 0.875rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     background: var(--surface);
     cursor: pointer;
   }
@@ -150,18 +150,18 @@
   }
 
   .option[aria-pressed='true'] {
-    border-color: var(--ink);
+    border-color: var(--accent-text);
   }
 
   .fill {
     position: absolute;
     inset: 0;
-    background: color-mix(in srgb, var(--blue) 24%, transparent);
+    background: var(--soft);
     transform-origin: left;
     transition: transform 260ms ease-out;
   }
 
   .is-winner .fill {
-    background: color-mix(in srgb, var(--green) 38%, transparent);
+    background: color-mix(in srgb, var(--accent) 45%, transparent);
   }
 </style>

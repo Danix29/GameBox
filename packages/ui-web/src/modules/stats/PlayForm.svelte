@@ -124,7 +124,7 @@
 
   <section class="panel grid gap-5" aria-label="Resultado">
     <fieldset>
-      <legend class="mb-2 font-display text-lg font-semibold">¿Cómo ha ido?</legend>
+      <legend class="mb-2 text-lg font-semibold">¿Cómo ha ido?</legend>
       <div class="flex flex-wrap gap-2">
         <Chip pressed={!fields.isCoop} onclick={() => (fields.isCoop = false)}>Competitiva</Chip>
         <Chip pressed={fields.isCoop} onclick={() => (fields.isCoop = true)}>Cooperativa</Chip>
@@ -199,7 +199,7 @@
 
   <section class="panel grid gap-5" aria-label="Tiempo y opinión">
     <fieldset class="grid gap-2">
-      <legend class="mb-2 font-display text-lg font-semibold">¿Cuánto ha durado?</legend>
+      <legend class="mb-2 text-lg font-semibold">¿Cuánto ha durado?</legend>
       <div class="flex flex-wrap items-end gap-2">
         {#each MINUTES as minutes (minutes)}
           <Chip pressed={fields.minutes === minutes} onclick={() => (fields.minutes = fields.minutes === minutes ? null : minutes)}>
@@ -269,7 +269,7 @@
     gap: 0.625rem;
     align-items: end;
     padding-bottom: 0.75rem;
-    border-bottom: 2px solid var(--line);
+    border-bottom: 1px solid var(--line);
   }
 
   .row > :last-child {

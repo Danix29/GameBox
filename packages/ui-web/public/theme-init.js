@@ -1,15 +1,16 @@
-// Runs before the first paint. Keep the key and colors in sync with src/lib/preferences-storage.ts.
+// Runs before the first paint. Keep the key, colors and rules in sync with src/lib/preferences-storage.ts.
 (function () {
-  var colors = { light: '#e6eeff', dark: '#171a3d', oled: '#000000' };
+  var saved = {};
   try {
-    var saved = JSON.parse(localStorage.getItem('gamebox:preferences') || '{}');
-    var root = document.documentElement;
-    if (Object.hasOwn(colors, saved.theme)) {
-      root.dataset.theme = saved.theme;
-      document.querySelector('meta[name="theme-color"]').content = colors[saved.theme];
-    }
-    if (saved.uiMode === 'advanced') root.dataset.uiMode = 'advanced';
+    saved = JSON.parse(localStorage.getItem('gamebox:preferences') || '{}') || {};
   } catch (_) {
-    // Blocked or corrupt storage: the defaults in index.html apply.
+    // Blocked or corrupt storage: as if nothing had been chosen.
   }
+  var hasTheme = saved.theme === 'light' || saved.theme === 'dark' || saved.theme === 'oled';
+  var followsSystem = saved.followsSystem === true || !hasTheme;
+  var isDark = followsSystem ? matchMedia('(prefers-color-scheme: dark)').matches : saved.theme !== 'light';
+  var root = document.documentElement;
+  root.dataset.theme = isDark ? 'oled' : 'light';
+  document.querySelector('meta[name="theme-color"]').content = isDark ? '#000000' : '#ffffff';
+  if (saved.uiMode === 'advanced') root.dataset.uiMode = 'advanced';
 })();

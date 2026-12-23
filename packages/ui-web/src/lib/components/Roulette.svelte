@@ -133,7 +133,6 @@
     position: relative;
     aspect-ratio: 1;
     border-radius: 50%;
-    box-shadow: inset 0 0 0 6px rgb(255 255 255 / 0.3);
     will-change: transform;
   }
 
@@ -142,7 +141,6 @@
     position: absolute;
     inset: 12% calc(50% - 1rem) 50%;
     transform-origin: 50% 100%;
-    font-family: var(--font-display);
     font-size: 1.75rem;
     font-weight: 700;
     line-height: 1;
@@ -155,8 +153,7 @@
     place-items: center;
     width: 2rem;
     height: 2rem;
-    border-radius: 0.625rem;
-    font-family: var(--font-display);
+    border-radius: var(--radius);
     font-weight: 700;
   }
 </style>

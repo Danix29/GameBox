@@ -34,7 +34,7 @@
 </script>
 
 <fieldset class="grid gap-3">
-  <legend class="mb-2 font-display text-lg font-semibold">Equipos</legend>
+  <legend class="mb-2 text-lg font-semibold">Equipos</legend>
   {#if max > 2}
     <Stepper label="Cuántos" value={teams.length} min={2} {max} onchange={(count) => onchange(teams.map((team) => [...team]), count)} />
   {/if}
@@ -73,8 +73,8 @@
     align-content: start;
     gap: 0.5rem;
     padding: 0.75rem;
-    border: 2px solid var(--line);
+    border: 1px solid var(--line);
     border-top: 10px solid var(--team);
-    border-radius: 1rem;
+    border-radius: var(--radius);
   }
 </style>

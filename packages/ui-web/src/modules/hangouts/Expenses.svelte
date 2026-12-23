@@ -49,7 +49,7 @@
         {#each transfers as transfer (`${personKey(transfer.from)}>${personKey(transfer.to)}`)}
           <li class="debt">
             <span class="min-w-0 flex-1 basis-40 break-words"><strong>{transfer.from.name}</strong> paga a <strong>{transfer.to.name}</strong></span>
-            <strong class="font-display text-2xl tabular-nums">{formatEuros(transfer.cents)}</strong>
+            <strong class="text-2xl tabular-nums">{formatEuros(transfer.cents)}</strong>
             <button type="button" class="btn btn-quiet" aria-label="{transfer.from.name} ya ha pagado a {transfer.to.name}" onclick={() => (paying = transfer)}>Ya ha pagado</button>
           </li>
         {/each}
@@ -60,8 +60,8 @@
           <li class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
             <span class="truncate">{person.name}</span>
             <span class="font-semibold tabular-nums">{cents > 0 ? '+' : ''}{formatEuros(cents)}</span>
-            <span class="col-span-2 h-2 overflow-hidden rounded-full bg-line" aria-hidden="true">
-              <span class={['block h-full origin-left rounded-full', cents > 0 ? 'bg-(--green)' : 'bg-(--red)']} style:transform="scaleX({Math.abs(cents) / most})"></span>
+            <span class="col-span-2 h-2 overflow-hidden bg-line" aria-hidden="true">
+              <span class={['block h-full origin-left ', cents > 0 ? 'bg-(--good)' : 'bg-danger']} style:transform="scaleX({Math.abs(cents) / most})"></span>
             </span>
           </li>
         {/each}
@@ -81,7 +81,7 @@
             <strong class="min-w-0 break-words">
               {expense.kind === 'payment' ? `${expense.paid_by.name} pagó a ${expense.shares[0]?.name}` : expense.title}
             </strong>
-            <span class="font-display text-lg font-semibold whitespace-nowrap tabular-nums">{formatEuros(expense.amount_cents)}</span>
+            <span class="text-lg font-semibold whitespace-nowrap tabular-nums">{formatEuros(expense.amount_cents)}</span>
           </div>
           <p class="hint break-words">
             {day.format(new Date(expense.spent_at))}{expense.kind === 'payment'
@@ -141,9 +141,8 @@
     align-items: center;
     gap: 0.5rem 0.875rem;
     padding: 0.875rem 1rem;
-    border: 2px solid var(--line);
-    border-left: 10px solid var(--green);
-    border-radius: 1rem;
+    border: 1px solid var(--line);
+        border-radius: var(--radius);
     background: var(--surface);
   }
 </style>

@@ -63,7 +63,7 @@
 </script>
 
 {#snippet word(current: PackCard)}
-  <strong class="font-display text-4xl leading-tight break-words">{current.text}</strong>
+  <strong class="text-4xl leading-tight break-words">{current.text}</strong>
   {#if current.list}
     <span class="grid gap-1 text-lg" aria-label="Palabras prohibidas">
       {#each current.list as forbidden (forbidden)}<span class="forbidden">{forbidden}</span>{/each}
@@ -76,16 +76,16 @@
 <ul class="mb-4 flex flex-wrap gap-2" aria-label="Puntos">
   {#each round.teams as team, index (index)}
     {const face = $derived(TEAM_COLORS[index % TEAM_COLORS.length] ?? TEAM_COLORS[0])}
-    <li class={['team', { 'is-on': index === performer.teamIndex && round.phase !== 'over' }]} style:background={face.face} style:color={face.ink}>
+    <li class={['team', { 'is-on': index === performer.teamIndex && round.phase !== 'over' }]} style:--team={face.face} style:--on-team={face.ink}>
       <span class="min-w-0 truncate font-semibold">{team.name}</span>
-      <strong class="font-display text-2xl leading-none tabular-nums">{team.score}</strong>
+      <strong class="text-2xl leading-none tabular-nums">{team.score}</strong>
     </li>
   {/each}
 </ul>
 
 {#if round.phase === 'ready'}
   <section class="mx-auto grid max-w-md gap-4 text-center">
-    <div class="rounded-3xl p-6" style:background={color.face} style:color={color.ink}>
+    <div class="p-6" style:background={color.face} style:color={color.ink}>
       <p class="font-semibold">Turno de {performer.team.name}</p>
       <h2 class="text-4xl break-words">{performer.player.name} {VERBS[game]}</h2>
       <p class="mt-2">Ronda {Math.floor(round.turn / round.teams.length) + 1} de {round.rounds}</p>
@@ -181,12 +181,15 @@
     gap: 0.5rem;
     min-width: 0;
     padding: 0.5rem 0.875rem;
-    border-radius: 0.875rem;
-    opacity: 0.6;
+    border-radius: var(--radius);
+    box-shadow: inset 0.375rem 0 0 var(--team);
+    background: var(--surface);
   }
 
+  /* The other team stays readable: only its edge keeps the color. */
   .team.is-on {
-    opacity: 1;
+    background: var(--team);
+    color: var(--on-team);
   }
 
   .word {
@@ -196,9 +199,9 @@
     gap: 0.75rem;
     min-height: 9rem;
     padding: 1rem;
-    border-radius: 1.5rem;
-    background: var(--yellow);
-    color: #1b1f4b;
+    border-radius: var(--radius);
+    background: var(--accent);
+    color: var(--on-accent);
     text-align: center;
   }
 
@@ -220,9 +223,9 @@
     width: 100%;
     min-height: var(--control);
     padding: 0.5rem 1rem;
-    border: 2px solid var(--line);
+    border: 1px solid var(--line);
     border-left: 10px solid var(--muted);
-    border-radius: 0.875rem;
+    border-radius: var(--radius);
     background: var(--surface);
     cursor: pointer;
   }

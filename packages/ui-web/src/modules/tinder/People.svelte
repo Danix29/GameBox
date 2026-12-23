@@ -59,6 +59,6 @@
     height: 0.75rem;
     border: 2px solid var(--surface);
     border-radius: 50%;
-    background: var(--green);
+    background: var(--good);
   }
 </style>

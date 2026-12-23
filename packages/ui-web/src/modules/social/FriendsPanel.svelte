@@ -177,7 +177,7 @@
   }
 
   .row + .row {
-    border-top: 2px solid var(--line);
+    border-top: 1px solid var(--line);
   }
 
   .row > :first-child {

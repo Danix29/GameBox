@@ -72,7 +72,7 @@
     <button type="button" class="btn btn-quiet" onclick={() => (openId = null)}>Todos los torneos</button>
   </div>
   {#if champion}
-    <p class="mb-4 rounded-3xl bg-(--yellow) p-5 text-center font-display text-3xl font-bold break-words text-[#1b1f4b]" role="status">Gana {champion.name}</p>
+    <p class="mb-4 bg-accent p-5 text-center text-3xl font-bold break-words text-on-accent" role="status">Gana {champion.name}</p>
   {/if}
   {#if open.bracket.format === 'knockout'}
     <KnockoutView bracket={open.bracket} onpick={(match) => (picked = match)} />

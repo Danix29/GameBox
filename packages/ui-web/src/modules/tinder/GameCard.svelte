@@ -27,13 +27,13 @@
   {#if item && !item.isOutOfRange}
     <p class="score"><strong>{item.score} %</strong> afinidad</p>
   {/if}
-  <div class="grid gap-1.5">
-    <h3 class="line-clamp-2 text-center text-xl">{game.title}</h3>
-    {#if facts}<p class="hint text-center">{facts}</p>{/if}
+  <div class="text">
+    <h3 class="line-clamp-2 text-2xl leading-none">{game.title}</h3>
+    {#if facts}<p class="hint">{facts}</p>{/if}
     {#if game.motivations.length > 0}
-      <ul class="flex flex-wrap justify-center gap-1.5" aria-label="Para qué ánimo">
+      <ul class="flex flex-wrap gap-x-3 gap-y-1" aria-label="Para qué ánimo">
         {#each game.motivations.slice(0, BADGES_MAX) as motivation (motivation)}
-          <li class="badge">
+          <li class="badge tag">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true">
               <path d={MOTIVATION_ICONS[motivation]} />
             </svg>
@@ -42,9 +42,9 @@
         {/each}
       </ul>
     {/if}
-    {#if item?.cooldownNotice}<p class="note is-cooldown">{item.cooldownNotice}</p>{/if}
+    {#if item?.cooldownNotice}<p class="notice-box note">{item.cooldownNotice}</p>{/if}
     {#each item?.alerts.slice(0, ALERTS_MAX) ?? [] as alert, index (index)}
-      <p class="note">{alert.message}</p>
+      <p class="notice-box note">{alert.message}</p>
     {/each}
   </div>
 </article>
@@ -54,62 +54,57 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
     height: 100%;
-    padding: 1rem;
     overflow: hidden;
-    border: 2px solid var(--line);
-    border-radius: 1.5rem;
-    background: var(--surface);
-    box-shadow: 0 6px 0 var(--line);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--ground);
   }
 
   .cover-box {
+    position: relative;
     flex: 1;
     min-height: 0;
-    aspect-ratio: 2 / 3;
-    margin-inline: auto;
-    font-size: 1.125rem;
+    font-size: 1.5rem;
+  }
+
+  .cover-box > :global(*) {
+    position: absolute;
+    inset: 0;
+    aspect-ratio: auto;
+    border-radius: 0;
+  }
+
+  .text {
+    display: grid;
+    gap: 0.375rem;
+    padding: 0.875rem 1rem 1rem;
   }
 
   .score {
     position: absolute;
-    top: 1rem;
-    right: 1rem;
-    padding: 0.375rem 0.625rem;
-    border-radius: 0.875rem;
-    background: var(--yellow);
-    color: #1b1f4b;
-    font-size: 0.75rem;
-    text-align: center;
+    top: 0;
+    right: 0;
+    padding: 0.375rem 0.75rem;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 0.875rem;
+    font-weight: 600;
   }
 
   .score strong {
-    display: block;
-    font-family: var(--font-display);
-    font-size: 1.25rem;
-    line-height: 1.1;
+    font-size: 1.375rem;
   }
 
   .badge {
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
-    padding: 0.125rem 0.625rem;
-    border: 2px solid var(--line);
-    border-radius: 999px;
     font-size: 0.8125rem;
   }
 
   .note {
     padding: 0.25rem 0.625rem;
-    border-left: 4px solid var(--yellow);
-    background: color-mix(in srgb, var(--yellow) 14%, var(--surface));
     font-size: 0.8125rem;
-  }
-
-  .note.is-cooldown {
-    border-color: var(--purple);
-    background: color-mix(in srgb, var(--purple) 14%, var(--surface));
   }
 </style>

@@ -113,7 +113,7 @@
           onchange={(parentalFilter) => setup.filter({ parentalFilter })}
         />
         {#if setup.minors.length > 0 && !setup.hidesMature}
-          <p class="mt-2 rounded-xl border-2 border-(--yellow) px-3 py-2 text-sm" role="status">
+          <p class="notice-box mt-2 text-sm" role="status">
             Ojo: juega gente menor de 16 y pueden salir juegos para mayores.
           </p>
         {/if}

@@ -120,7 +120,7 @@
       <div>
         <h2 class="mb-2 text-lg">En la sala</h2>
         <ul class="flex flex-wrap gap-2">
-          {#each players as { id, name } (id)}<li class="rounded-full border-2 border-line px-3 py-1.5 font-semibold break-words">{name}</li>{/each}
+          {#each players as { id, name } (id)}<li class="border border-line px-3 py-1.5 font-semibold break-words">{name}</li>{/each}
         </ul>
         {#if game === 'hombres_lobo'}<p class="hint mt-2">Tú narras la partida: no llevas carta.</p>{/if}
       </div>
