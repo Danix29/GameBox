@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import { z } from 'zod';
   import Tabs from '../../lib/components/Tabs.svelte';
   import {
     AREA_LABELS,
@@ -9,12 +11,33 @@
     SHARED_SCREENS,
     SOLO_SCREENS,
   } from '../../lib/toolbox.ts';
+  import { pickIndex } from '../../lib/tiebreak.ts';
+  import { recall, remember } from '../../lib/remember.ts';
   import { AREAS, parseToolbox, toolboxHash } from '../../lib/toolbox-view.ts';
 
 
+  const RECENT_MAX = 3;
   let hash = $state(location.hash);
   let isJoining = $state(false);
   const view = $derived(parseToolbox(hash));
+
+  // The last ones opened, first in the menu. Rooms are not kept: they end.
+  let recent = $state.raw(recall('recent-tools', z.array(z.string().max(80)).max(RECENT_MAX), []));
+  $effect(() => {
+    if (view.name === 'menu' || view.name === 'packs') return;
+    const href = toolboxHash(view.name === 'hangout' ? view : { ...view, roomId: null });
+    const known = untrack(() => recent);
+    if (known[0] === href) return;
+    recent = [href, ...known.filter((other) => other !== href)].slice(0, RECENT_MAX);
+    remember('recent-tools', recent);
+  });
+  const everything = AREAS.flatMap(listCompartments);
+  const used = $derived(recent.flatMap((href) => everything.find((tool) => tool.href === href) ?? []));
+
+  function surprise() {
+    const games = listCompartments('fiesta').filter(({ href }) => href !== recent[0]);
+    location.hash = games[pickIndex(games.length)]?.href ?? '';
+  }
 </script>
 
 <svelte:window onhashchange={() => (hash = location.hash)} />
@@ -63,6 +86,16 @@
       onselect={(area) => (location.hash = toolboxHash({ name: 'menu', area, code: '' }))}
     />
     <div id="toolbox" role="tabpanel" aria-labelledby="tab-{view.area}">
+      {#if used.length > 0}
+        <nav class="mb-4 flex flex-wrap gap-2" aria-label="Los últimos que has abierto">
+          {#each used as { label, icon, href } (href)}
+            <a class="btn btn-quiet" {href}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d={icon} /></svg>
+              {label}
+            </a>
+          {/each}
+        </nav>
+      {/if}
       <ul class="tray">
         {#each listCompartments(view.area) as { label, hint, icon, href } (href)}
           <li>
@@ -76,6 +109,9 @@
           </li>
         {/each}
       </ul>
+      {#if view.area === 'fiesta'}
+        <button type="button" class="btn btn-quiet mt-4" onclick={surprise}>Elige uno por nosotros</button>
+      {/if}
     </div>
   </div>
 

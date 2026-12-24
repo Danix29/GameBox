@@ -3,11 +3,14 @@
   import { GROUP_NAME_MAX, GROUP_NAME_MIN } from '@gamebox/core/constants';
   import { Action } from '../../lib/action.svelte.ts';
   import * as api from '../../lib/api.ts';
+  import { toasts } from '../../lib/toasts.svelte.ts';
   import GroupCard from './GroupCard.svelte';
+  import { invitedTo } from './invite.ts';
 
   let groups = $state.raw<Group[] | null>(null);
   let name = $state('');
-  let code = $state('');
+  let code = $state(invitedTo(location.hash));
+  const isInvited = $derived(code !== '' && code === invitedTo(location.hash));
   let claimCode = $state('');
   let claimed = $state(false);
   // Remounts the cards after a claim, which changes members without changing the groups.
@@ -29,6 +32,7 @@
       await api.createGroup(name);
       name = '';
       await reload();
+      toasts.show('Grupo creado. Comparte su código para que entren.');
     });
   }
 
@@ -37,7 +41,9 @@
     void joining.run(async () => {
       await api.joinGroup(code);
       code = '';
+      history.replaceState(null, '', '#/grupos');
       await reload();
+      toasts.show('Ya estás en el grupo.');
     });
   }
 
@@ -68,7 +74,7 @@
         placeholder="Los martes de mesa"
         required
       />
-      <button class="btn justify-self-start" disabled={creating.busy}>Crear grupo</button>
+      <button class="btn justify-self-start" disabled={creating.busy}>{creating.busy ? 'Creando…' : 'Crear grupo'}</button>
       {#if creating.error}<p class="text-danger" role="alert">{creating.error}</p>{/if}
     </form>
     <form class="grid content-start gap-2" onsubmit={join}>
@@ -82,7 +88,8 @@
         spellcheck="false"
         required
       />
-      <button class="btn justify-self-start" disabled={joining.busy}>Unirme</button>
+      <button class="btn justify-self-start" disabled={joining.busy}>{joining.busy ? 'Entrando…' : 'Unirme'}</button>
+      {#if isInvited}<p class="hint" role="status">Te han invitado. Pulsa «Unirme» para entrar.</p>{/if}
       {#if joining.error}<p class="text-danger" role="alert">{joining.error}</p>{/if}
     </form>
     <details class="sm:col-span-2">

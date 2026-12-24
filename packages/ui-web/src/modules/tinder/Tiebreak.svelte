@@ -3,6 +3,7 @@
   import { Action } from '../../lib/action.svelte.ts';
   import Cover from '../../lib/components/Cover.svelte';
   import Roulette from '../../lib/components/Roulette.svelte';
+  import { isReduced } from '../../lib/spring.ts';
   import { TIEBREAK_MAX, TIEBREAK_MIN } from '../../lib/tiebreak.ts';
   import type { RankedCard } from './deck.ts';
 
@@ -39,7 +40,7 @@
 
   /** On a phone it opens below the fold. */
   function reveal(element: HTMLElement) {
-    const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isStill = isReduced();
     element.scrollIntoView({ block: 'nearest', behavior: isStill ? 'auto' : 'smooth' });
   }
 

@@ -7,7 +7,10 @@
   import { WHEEL_COLORS } from '../../lib/tiebreak.ts';
   import { effects } from '../../lib/effects.svelte.ts';
   import { playNowHash } from '../../lib/shelf.ts';
+  import { share } from '../../lib/share.ts';
   import { viewHash } from './view.ts';
+  import { gameHash } from '../../lib/game-link.ts';
+  import { library } from '../../lib/library.svelte.ts';
 
   const PIECES = 18;
 
@@ -73,6 +76,14 @@
       Apuntar partida
     </button>
     <MusicButton {game} look="btn-outline" />
+    <button
+      type="button"
+      class="btn btn-outline"
+      onclick={() => void share({ title: game.title, text: `${isMatch ? '¡Match!' : 'Hoy toca'} Jugamos a ${game.title}.` })}
+    >
+      Compartir
+    </button>
+    {#if library.shelved.has(game.id)}<a class="btn btn-outline" href={gameHash(game.id)}>Ver ficha</a>{/if}
     {#if onagain}<button type="button" class="btn btn-outline" onclick={onagain}>Otra partida</button>{/if}
     {#if playNow}
       <a class="btn btn-invert" href={playNow}>Jugar ahora</a>

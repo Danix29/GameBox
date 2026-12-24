@@ -2,6 +2,7 @@
   import {
     createScoreSheet,
     rankScores,
+    removeScoreRound,
     SCORE_TEMPLATES,
     type ScoreSheet,
     type ScoreTemplateId,
@@ -13,8 +14,14 @@
   import { effects } from '../../lib/effects.svelte.ts';
   import { readNames, saveNames } from '../../lib/names.ts';
   import { WHEEL_COLORS } from '../../lib/tiebreak.ts';
+  import type { Board } from '../../lib/board.svelte.ts';
+  import { openPlayForm } from '../../lib/play-draft.ts';
+  import { session } from '../../lib/session.svelte.ts';
+  import { share } from '../../lib/share.ts';
+  import { toasts } from '../../lib/toasts.svelte.ts';
   import { SCORE } from './score.ts';
   import ToolShell from './ToolShell.svelte';
+  import { formatNumber } from '../../lib/formats.ts';
 
   const TEMPLATES = Object.entries(SCORE_TEMPLATES) as [ScoreTemplateId, (typeof SCORE_TEMPLATES)[ScoreTemplateId]][];
   const QUICK = [-10, -5, -1, 1, 5, 10];
@@ -25,6 +32,62 @@
   let draft = $state.raw<{ template: ScoreTemplateId; names: string[]; goal: string; lowestWins: boolean } | null>(null);
   let known = $state.raw<string[]>([]);
   const ready = readNames().then((names) => (known = names));
+
+  type ScoreBoard = Board<ScoreSheet, Parameters<typeof SCORE.play>[1]>;
+  const UNDO_MAX = 50;
+  /** Points changed on this phone, with what each cell said before. */
+  let done = $state.raw<readonly { row: number; player: number; value: number }[]>([]);
+
+  function change(board: ScoreBoard, type: 'add' | 'set', value: number) {
+    if (!picked) return;
+    const before = board.state.cells[picked.row]?.[picked.player] ?? 0;
+    board.play({ type, ...picked, value });
+    if ((board.state.cells[picked.row]?.[picked.player] ?? 0) !== before) done = [...done, { ...picked, value: before }].slice(-UNDO_MAX);
+    effects.play('tap');
+  }
+  function undo(board: ScoreBoard) {
+    const last = done.at(-1);
+    if (!last) return;
+    done = done.slice(0, -1);
+    board.play({ type: 'set', ...last });
+  }
+  function clear(board: ScoreBoard) {
+    const sheet = board.state;
+    board.play({ type: 'clear' });
+    [done, picked] = [[], null];
+    toasts.show('Marcador a cero.', { label: 'Deshacer', run: () => board.play({ type: 'start', sheet }) });
+  }
+
+  function removeRound(board: ScoreBoard) {
+    const before = board.state;
+    const sheet = removeScoreRound(before);
+    if (sheet === before) return;
+    board.play({ type: 'start', sheet });
+    done = done.filter(({ row }) => row < sheet.rows.length);
+    if (picked && picked.row >= sheet.rows.length) picked = null;
+    toasts.show(`${before.rows.at(-1)} quitada.`, { label: 'Deshacer', run: () => board.play({ type: 'start', sheet: before }) });
+  }
+  /** The next person in the same row, and after the last one the row below. */
+  function goOn({ players, rows }: ScoreSheet) {
+    if (!picked) return;
+    const player = (picked.player + 1) % players.length;
+    const row = picked.row + (player === 0 ? 1 : 0);
+    picked = row < rows.length ? { row, player } : null;
+  }
+
+  const shareScore = (sheet: ScoreSheet) =>
+    void share({
+      title: 'Marcador',
+      text: rankScores(sheet).map(({ player, total, place }) => `${place}.º ${player.name}: ${formatNumber(total)}`).join('\n'),
+    });
+  /** The rest of the table goes in as guests: here they are only names. */
+  const writeMatch = (sheet: ScoreSheet) =>
+    void openPlayForm({
+      players: rankScores(sheet).map(({ player: { id, name }, total, place }) => {
+        const isMe = session.myId !== null && name.trim().toLowerCase() === session.myName?.trim().toLowerCase();
+        return { id: isMe && session.myId ? session.myId : id, name, isGuest: !isMe, result: { rank: place, score: total } };
+      }),
+    });
 
   const edit = (sheet: ScoreSheet, names: readonly string[] | null) =>
     (draft = {
@@ -47,13 +110,14 @@
   <ToolShell title="Marcador" tool="marcador" game="score" {roomId} logic={SCORE} seed={() => createScoreSheet('free', known)}>
     {#snippet children(board, { names })}
       {@render sheetView(board.state, {
-        change: (type, value) => {
-          if (!picked) return;
-          board.play({ type, ...picked, value });
-          effects.play('tap');
+        change: (type, value) => change(board, type, value),
+        undo: () => undo(board),
+        addRound: () => {
+          board.play({ type: 'round' });
+          picked = { row: board.state.rows.length - 1, player: 0 };
         },
-        addRound: () => board.play({ type: 'round' }),
-        clear: () => board.play({ type: 'clear' }),
+        removeRound: () => removeRound(board),
+        clear: () => clear(board),
         setup: () => edit(board.state, names),
       })}
       {#if draft}
@@ -64,7 +128,7 @@
               event.preventDefault();
               const sheet = build();
               if (sheet) board.play({ type: 'start', sheet });
-              [draft, picked] = [null, null];
+              [draft, picked, done] = [null, null, []];
             }}
           >
             <div class="flex flex-wrap gap-2" role="group" aria-label="Plantilla">
@@ -88,15 +152,16 @@
 
 {#snippet sheetView(
   sheet: ScoreSheet,
-  on: { change: (type: 'add' | 'set', value: number) => void; addRound: () => void; clear: () => void; setup: () => void },
+  on: { change: (type: 'add' | 'set', value: number) => void; undo: () => void; addRound: () => void; removeRound: () => void; clear: () => void; setup: () => void },
 )}
   {const standings = $derived(rankScores(sheet))}
   <ol class="podium" aria-label="Clasificación">
-    {#each standings as { player, index, total, place, hasReachedGoal } (player.id)}
+    {#each standings as { player, index, total, place, hasReachedGoal, behind } (player.id)}
       {const color = $derived(WHEEL_COLORS[index % WHEEL_COLORS.length] ?? WHEEL_COLORS[0])}
       <li class="peg" style:background={color.face} style:color={color.ink}>
         <span class="text-sm font-semibold">{place}.º</span>
         <span class="min-w-0 flex-1 truncate text-lg font-semibold">{player.name}</span>
+        {#if behind > 0}<span class="text-sm">a {formatNumber(behind)}</span>{/if}
         {#if hasReachedGoal}<span class="text-sm font-semibold">¡Meta!</span>{/if}
         <strong class="text-3xl leading-none tabular-nums">{total}</strong>
       </li>
@@ -136,7 +201,11 @@
   <div class="mt-4 flex flex-wrap gap-3">
     {#if SCORE_TEMPLATES[sheet.template].hasRounds}
       <button type="button" class="btn" onclick={on.addRound}>Otra ronda</button>
+      {#if sheet.rows.length > 1}<button type="button" class="btn btn-quiet" onclick={on.removeRound}>Quitar la última</button>{/if}
     {/if}
+    <button type="button" class="btn btn-quiet" disabled={done.length === 0} onclick={on.undo}>Deshacer</button>
+    <button type="button" class="btn btn-quiet" onclick={() => shareScore(sheet)}>Compartir</button>
+    {#if session.myId}<button type="button" class="btn btn-quiet" onclick={() => writeMatch(sheet)}>Apuntar partida</button>{/if}
     <button type="button" class="btn btn-quiet" onclick={on.setup}>Jugadores y plantilla</button>
     <button type="button" class="btn btn-quiet" onclick={on.clear}>Poner a cero</button>
   </div>
@@ -145,7 +214,10 @@
     <div class="pad panel" role="group" aria-label="Cambiar puntos">
       <div class="flex items-center justify-between gap-3">
         <p class="min-w-0 truncate"><strong>{sheet.players[picked.player]?.name}</strong>, {sheet.rows[picked.row]}</p>
-        <button type="button" class="btn btn-quiet min-h-0 px-3 py-1" onclick={() => (picked = null)}>Listo</button>
+        <div class="flex flex-none gap-2">
+          <button type="button" class="btn btn-quiet px-3" onclick={() => goOn(sheet)}>Siguiente</button>
+          <button type="button" class="btn btn-quiet px-3" onclick={() => (picked = null)}>Listo</button>
+        </div>
       </div>
       <div class="grid grid-cols-7 gap-1.5">
         {#each QUICK as points (points)}

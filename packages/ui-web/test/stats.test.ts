@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { NOTIFICATION_KINDS, type AchievementMetric, type PlayerRating } from '@gamebox/core';
 import { describe, expect, it, vi } from 'vitest';
+import { formatMinutes } from '../src/lib/labels.ts';
 import { noticeHash } from '../src/lib/notice-link.ts';
 import { decodeKey, detectPush } from '../src/lib/push.ts';
 import { matchRoute } from '../src/lib/routes.ts';
@@ -12,14 +13,16 @@ import {
   nameStrangers,
   rankByScore,
   toInput,
-  toLocalInput,
   togglePeople,
   type PlayFields,
 } from '../src/modules/stats/form.ts';
+import { toLocalInput } from '../src/lib/dates.ts';
 import { describeRule, toAchievementInput, type AchievementDraft } from '../src/modules/stats/rules.ts';
 import {
   filterSessions,
-  formatMinutes,
+  groupByMonth,
+  listCompanions,
+  playsByMonth,
   listPlayedGames,
   listPlayers,
   NO_FILTER,
@@ -151,6 +154,30 @@ describe('figures', () => {
   it('filters the history by any mix', () => {
     expect([found({}), found({ gameId: uuid(1) }), found({ personId: OTHER }), found({ groupId: uuid(9) })]).toEqual([3, 2, 1, 1]);
     expect([found({ mode: 'coop' }), found({ mode: 'versus' }), found({ mode: 'coop', personId: OTHER })]).toEqual([1, 2, 0]);
+  });
+  it('searches games, people and notes', () => {
+    expect([found({ text: 'cátan' }), found({ text: 'leo' }), found({ text: 'nadie' }), found({ text: '  ' })]).toEqual([2, 1, 0, 3]);
+  });
+  it('counts the matches of each month, the empty ones included', () => {
+    const on = (played_at: string) => makeSession({ played_at });
+    const months = playsByMonth(
+      [on('2026-12-20T18:00:00Z'), on('2026-12-02T18:00:00Z'), on('2026-02-10T18:00:00Z'), on('2025-12-10T18:00:00Z')],
+      ME, new Date(2026, 11, 24),
+    );
+    expect(months).toHaveLength(12);
+    expect(months.map(({ plays }) => plays)).toEqual([0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]);
+    expect(playsByMonth([on('2026-12-20T18:00:00Z')], OTHER, new Date(2026, 11, 24)).every(({ plays }) => plays === 0)).toBe(true);
+  });
+  it('knows who one plays with the most', () => {
+    const with_ = (...ids: string[]) =>
+      makeSession({ participants: [makePlayer(), ...ids.map((id) => makePlayer({ profile_id: id, name: id === OTHER ? 'Leo' : 'Eva' }))] });
+    expect(listCompanions([with_(OTHER), with_(OTHER, uuid(0xee)), makeSession()], ME).map(({ name, plays }) => [name, plays]))
+      .toEqual([['Leo', 2], ['Eva', 1]]);
+  });
+  it('puts the matches of a month together', () => {
+    const on = (played_at: string) => makeSession({ played_at });
+    expect(groupByMonth([on('2026-12-20T18:00:00Z'), on('2026-12-02T18:00:00Z'), on('2026-02-10T18:00:00Z')]).map(({ sessions: list }) => list.length))
+      .toEqual([2, 1]);
   });
   it('lists games with a name and people with a profile', () => {
     expect(listPlayedGames(sessions).map(({ title }) => title)).toEqual(['Catan']);

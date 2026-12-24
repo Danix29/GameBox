@@ -13,6 +13,7 @@
     type SwipeVote,
   } from './gesture.ts';
   import Glyph from '../../lib/components/Glyph.svelte';
+  import { isReduced } from '../../lib/spring.ts';
 
   const VISIBLE = 3;
   const EXIT_MS = 260;
@@ -63,8 +64,6 @@
     ];
   });
   const current = $derived(cards[0]);
-
-  const isReduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function trackTop(isTop: boolean) {
     return (element: HTMLElement) => {

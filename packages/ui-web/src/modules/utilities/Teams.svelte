@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { balanceTeams, type TeamPlayer, type TeamSplit } from '@gamebox/core/table/teams';
+  import { createScoreSheet, scoreSheetSchema } from '@gamebox/core/table/score';
+  import { balanceTeams, swapPlayers, type TeamPlayer, type TeamSplit } from '@gamebox/core/table/teams';
   import { activity } from '../../lib/activity.svelte.ts';
   import Chip from '../../lib/components/Chip.svelte';
   import NameList from '../../lib/components/NameList.svelte';
@@ -11,8 +12,12 @@
   import { toggle } from '../../lib/players.ts';
   import { session } from '../../lib/session.svelte.ts';
   import { WHEEL_COLORS } from '../../lib/tiebreak.ts';
+  import { share } from '../../lib/share.ts';
   import { averageElo } from './elo.ts';
   import Stepper from '../../lib/components/Stepper.svelte';
+  import { toasts } from '../../lib/toasts.svelte.ts';
+  import { readTool, writeTool } from '../../lib/tool-store.ts';
+  import { toolboxHash } from '../../lib/toolbox-view.ts';
 
   let names = $state.raw<string[]>([]);
   let people = $state.raw<readonly Person[]>([]);
@@ -20,6 +25,8 @@
   let teamCount = $state(2);
   let usesElo = $state(false);
   let split = $state.raw<TeamSplit | null>(null);
+  /** Only a new deal is animated, and not each change. */
+  let dealt = $state(0);
   const ready = readNames().then((known) => (names = known));
 
   $effect(() => {
@@ -40,9 +47,43 @@
   ]);
   const most = $derived(Math.max(2, Math.min(8, players.length)));
 
+  const shareTeams = ({ teams }: TeamSplit) =>
+    void share({
+      title: 'Equipos',
+      text: teams.map(({ players: team }, index) => `Equipo ${index + 1}: ${team.map(({ name }) => name).join(', ')}`).join('\n'),
+    });
+
+  /** The first of the two that change places. */
+  let movingId = $state('');
+  function move(id: string) {
+    if (!split) return;
+    if (movingId === '' || movingId === id) {
+      movingId = movingId === id ? '' : id;
+      return;
+    }
+    const next = swapPlayers(split, movingId, id);
+    // Of the same team: that is another choice, not a change.
+    if (next === split) movingId = id;
+    else [split, movingId] = [next, ''];
+  }
+
+  /** Each team is a player of the score sheet, which is left ready to count. */
+  async function countPoints({ teams }: TeamSplit) {
+    const before = await readTool('marcador', scoreSheetSchema);
+    await writeTool('marcador', createScoreSheet('rounds', teams.map((_, index) => `Equipo ${index + 1}`)));
+    location.hash = toolboxHash({ name: 'table', tool: 'marcador', roomId: null });
+    if (!before?.cells.some((row) => row.some((points) => points !== 0))) return;
+    toasts.show('El marcador empieza de cero con los equipos.', {
+      label: 'Recuperar el anterior',
+      run: () => void writeTool('marcador', before).then(() => location.reload()),
+    });
+  }
+
   function deal() {
+    movingId = '';
     split = balanceTeams(players, Math.min(teamCount, most), usesElo ? 'elo' : 'random', Math.random);
     if (names.length > 0) void saveNames(names);
+    dealt += 1;
     effects.play('roll');
   }
 </script>
@@ -80,7 +121,7 @@
     </section>
 
     <section aria-live="polite" aria-label="Equipos repartidos">
-      {#key split}
+      {#key dealt}
         {#if split}
           <div class="grid gap-3 sm:grid-cols-2">
             {#each split.teams as team, index (index)}
@@ -88,11 +129,22 @@
               <article class="team" style:background={color.face} style:color={color.ink} style:--delay="{index * 60}ms">
                 <h2>Equipo {index + 1}</h2>
                 <ul class="grid gap-1 text-lg">
-                  {#each team.players as { id, name } (id)}<li class="break-words">{name}</li>{/each}
+                  {#each team.players as { id, name } (id)}
+                    <li>
+                      <button type="button" class={['member', { 'is-moving': movingId === id }]} aria-pressed={movingId === id} onclick={() => move(id)}>{name}</button>
+                    </li>
+                  {/each}
                 </ul>
                 {#if usesElo}<p class="text-sm font-semibold">Elo medio {team.averageElo}</p>{/if}
               </article>
             {/each}
+          </div>
+          <p class="hint mt-3" role="status">
+            {movingId ? 'Toca ahora a alguien de otro equipo.' : 'Para cambiar a dos personas de equipo, toca a una y luego a la otra.'}
+          </p>
+          <div class="mt-3 flex flex-wrap gap-3">
+            <button type="button" class="btn btn-quiet" onclick={() => split && void countPoints(split)}>Llevar al marcador</button>
+            <button type="button" class="btn btn-quiet" onclick={() => split && shareTeams(split)}>Compartir los equipos</button>
           </div>
           {#if usesElo}<p class="hint mt-3">Diferencia entre equipos: {split.difference} puntos.</p>{/if}
         {/if}
@@ -109,6 +161,21 @@
     padding: 1.125rem;
     border-radius: var(--radius);
     animation: deal 300ms var(--delay) var(--ease-out) both;
+  }
+
+  .member {
+    width: 100%;
+    min-height: 2.5rem;
+    padding-inline: 0.5rem;
+    border-radius: var(--radius);
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+
+  .member.is-moving {
+    outline: 2px solid currentcolor;
+    font-weight: 700;
   }
 
   @keyframes deal {

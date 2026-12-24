@@ -13,6 +13,7 @@
   let username = $state('');
   let displayName = $state('');
   let confirmationSentTo = $state('');
+  let isShown = $state(false);
   const action = new Action();
   const isSignUp = $derived(mode === 'sign-up');
 
@@ -28,7 +29,7 @@
           return;
         }
       } else {
-        await api.signIn(email, password);
+        await api.signIn(email.trim(), password);
       }
       await session.refresh();
     });
@@ -88,17 +89,31 @@
       Contraseña
       <input
         class="input"
-        type="password"
+        type={isShown ? 'text' : 'password'}
         bind:value={password}
         minlength={isSignUp ? PASSWORD_MIN : undefined}
         autocomplete={isSignUp ? 'new-password' : 'current-password'}
+        autocapitalize="none"
+        spellcheck="false"
         required
       />
-      {#if isSignUp}<span class="hint">Al menos {PASSWORD_MIN} caracteres.</span>{/if}
+      {#if isSignUp}
+        <span class="hint">
+          {password.length >= PASSWORD_MIN
+            ? 'Longitud correcta.'
+            : `Al menos ${PASSWORD_MIN} caracteres${password ? `, te faltan ${PASSWORD_MIN - password.length}` : ''}.`}
+        </span>
+      {/if}
+    </label>
+    <label class="flex min-h-11 items-center gap-3">
+      <input type="checkbox" class="size-5" bind:checked={isShown} />
+      Mostrar la contraseña
     </label>
     {#if action.error}<p class="text-danger" role="alert">{action.error}</p>{/if}
     <div class="flex flex-wrap gap-3">
-      <button class="btn" disabled={action.busy}>{isSignUp ? 'Crear cuenta' : 'Entrar'}</button>
+      <button class="btn" disabled={action.busy}>
+        {action.busy ? (isSignUp ? 'Creando…' : 'Entrando…') : isSignUp ? 'Crear cuenta' : 'Entrar'}
+      </button>
       <button type="button" class="btn btn-quiet" onclick={switchMode}>
         {isSignUp ? 'Ya tengo cuenta' : 'Crear una cuenta nueva'}
       </button>

@@ -5,10 +5,14 @@
     DISPLAY_NAME_MAX,
     type Visibility,
   } from '@gamebox/core/constants';
+  import { formatDate } from '../../lib/formats.ts';
   import { Action } from '../../lib/action.svelte.ts';
   import * as api from '../../lib/api.ts';
+  import ShareApp from '../../lib/components/ShareApp.svelte';
   import ConfirmDialog from '../../lib/components/ConfirmDialog.svelte';
   import { downloadJson } from '../../lib/download.ts';
+  import { install } from '../../lib/install.svelte.ts';
+  import { librarySync } from '../../lib/library-sync.svelte.ts';
   import { runtime } from '../../lib/native/runtime.ts';
   import { isUnderAge } from '../../lib/players.ts';
   import { session } from '../../lib/session.svelte.ts';
@@ -38,6 +42,11 @@
   const saving = new Action();
   const account = new Action();
   let saved = $state(false);
+  const isDirty = $derived(
+    displayName !== profile?.display_name || username !== profile.username || birthYear !== savedBirthYear ||
+      experience !== profile.experience_level || privacy !== profile.privacy_default,
+  );
+  const LEVELS = ['Estoy empezando', 'Juego de vez en cuando', 'Juego a menudo', 'Juego a cosas difíciles', 'Me atrevo con todo'];
   let confirmingDelete = $state(false);
   let pendingChanges = $state(0);
 
@@ -64,7 +73,7 @@
     });
 
   const download = () =>
-    account.run(async () => downloadJson('gamebox-mis-datos.json', await api.exportMyData()));
+    account.run(async () => downloadJson(`gamebox-mis-datos-${new Date().toISOString().slice(0, 10)}.json`, await api.exportMyData()));
 </script>
 
 {#if profile}
@@ -113,7 +122,8 @@
       </label>
       <label class="field">
         Experiencia con juegos: {experience} de 5
-        <input type="range" bind:value={experience} min="1" max="5" step="1" />
+        <input type="range" bind:value={experience} min="1" max="5" step="1" aria-valuetext={LEVELS[experience - 1]} />
+        <span class="hint">{LEVELS[experience - 1]}</span>
       </label>
       <label class="field">
         Quién puede ver tu perfil
@@ -126,8 +136,8 @@
       </label>
       {#if saving.error}<p class="text-danger" role="alert">{saving.error}</p>{/if}
       <div class="flex items-center gap-3">
-        <button class="btn" disabled={saving.busy}>Guardar cambios</button>
-        <span role="status" class="hint">{saved ? 'Cambios guardados' : ''}</span>
+        <button class="btn" disabled={saving.busy}>{saving.busy ? 'Guardando…' : 'Guardar cambios'}</button>
+        <span role="status" class="hint">{isDirty ? 'Tienes cambios sin guardar' : saved ? 'Cambios guardados' : ''}</span>
       </div>
     </form>
 
@@ -138,11 +148,31 @@
       <section class="panel grid justify-items-start gap-4" aria-labelledby="devices-title">
         <h2 id="devices-title">Dispositivos</h2>
         <p class="text-muted">Encuentra los juegos que ya tienes instalados y mira si hay una versión nueva.</p>
-        <a class="btn btn-quiet" href="#/dispositivos">Ver este dispositivo</a>
+        <div class="flex flex-wrap gap-3">
+          {#if install.isOffered}<button type="button" class="btn" onclick={() => void install.ask()}>Instalar GameBox</button>{/if}
+          <a class="btn btn-quiet" href="#/dispositivos">Ver este dispositivo</a>
+        </div>
+        <p class="hint">
+          GameBox {import.meta.env.VITE_APP_VERSION}.
+          <a class="font-semibold underline" href="https://github.com/Danix29/GameBox/releases" target="_blank" rel="noreferrer">Qué hay de nuevo</a>
+        </p>
       </section>
+
+      <ShareApp />
 
       <section class="panel grid justify-items-start gap-4" aria-labelledby="account-title">
         <h2 id="account-title">Tu cuenta</h2>
+        <div class="flex flex-wrap items-center gap-3">
+          <p class="hint" role="status">
+            {#if librarySync.status === 'syncing'}Sincronizando…
+            {:else if librarySync.status === 'offline'}Sin conexión.
+            {:else if librarySync.status === 'error'}No se ha podido sincronizar. {librarySync.error}
+            {:else if librarySync.lastSync}Todo guardado en tu cuenta el {formatDate(librarySync.lastSync, 'moment')}.{/if}
+          </p>
+          <button class="btn btn-quiet" disabled={librarySync.status === 'syncing'} onclick={() => librarySync.request()}>
+            Sincronizar ahora
+          </button>
+        </div>
         <p class="text-muted">
           Puedes llevarte una copia de todo lo que guardamos sobre ti, en formato JSON.
         </p>

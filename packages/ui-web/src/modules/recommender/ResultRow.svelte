@@ -1,20 +1,33 @@
 <script lang="ts">
   import type { RecommendationResult } from '@gamebox/core';
   import Cover from '../../lib/components/Cover.svelte';
-  import { playersLabel } from '../../lib/labels.ts';
+  import { formatNumber } from '../../lib/formats.ts';
+  import { formatMinutes, playersLabel } from '../../lib/labels.ts';
   import { library } from '../../lib/library.svelte.ts';
+  import { gameHash } from '../../lib/game-link.ts';
+  import { openPlayForm, toPlayedGame, type PlayDraft } from '../../lib/play-draft.ts';
   import { playNowHash } from '../../lib/shelf.ts';
   import { explainWarning } from './explain.ts';
   import ResultNotes from './ResultNotes.svelte';
 
-  const { result, isDetailed }: { result: RecommendationResult; isDetailed: boolean } = $props();
+  const {
+    result,
+    people,
+    isDetailed,
+    onskip,
+  }: {
+    result: RecommendationResult;
+    people: NonNullable<PlayDraft['players']>;
+    isDetailed: boolean;
+    onskip: () => void;
+  } = $props();
   const { game, specs } = $derived(result);
   const playNow = $derived(playNowHash(game));
   const facts = $derived(
     [
       playersLabel(specs.min_players, specs.max_players),
-      specs.duration_min && `${specs.duration_min}\u00a0min`,
-      isDetailed && specs.weight && `Dificultad ${specs.weight.toLocaleString('es')} de 5`,
+      specs.duration_min && formatMinutes(specs.duration_min),
+      isDetailed && specs.weight && `Dificultad ${formatNumber(specs.weight)} de 5`,
     ].filter(Boolean),
   );
   const warning = $derived(result.warnings[0]);
@@ -35,9 +48,19 @@
   </summary>
   <div class="grid gap-3 pb-4">
     <ResultNotes {result} {isDetailed} />
-    {#if playNow}
-      <a class="btn justify-self-start" href={playNow} aria-label="Jugar ahora a {game.title}">Jugar ahora</a>
-    {/if}
+    <div class="flex flex-wrap gap-3">
+      {#if playNow}
+        <a class="btn" href={playNow} aria-label="Jugar ahora a {game.title}">Jugar ahora</a>
+      {:else}
+        <button type="button" class="btn" aria-label="Apuntar partida de {game.title}" onclick={() => void openPlayForm({ game: toPlayedGame(game), players: people })}>
+          Apuntar partida
+        </button>
+      {/if}
+      {#if library.shelved.has(game.id)}
+        <a class="btn btn-quiet" href={gameHash(game.id)} aria-label="Ver la ficha de {game.title}">Ver ficha</a>
+      {/if}
+      <button type="button" class="btn btn-quiet" aria-label="Hoy no me apetece {game.title}" onclick={onskip}>Hoy no</button>
+    </div>
   </div>
 </details>
 

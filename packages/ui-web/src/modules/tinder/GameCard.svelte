@@ -4,6 +4,7 @@
   import { playersLabel } from '../../lib/labels.ts';
   import { MOTIVATION_ICONS } from '../../lib/motivation-icons.ts';
   import type { Card } from './deck.ts';
+  import { formatNumber } from '../../lib/formats.ts';
 
   const BADGES_MAX = 3;
   const ALERTS_MAX = 2;
@@ -15,7 +16,7 @@
     [
       playersLabel(specs.min_players, specs.max_players),
       specs.duration_min && `${specs.duration_min}\u00a0min`,
-      specs.weight && `dificultad ${specs.weight.toLocaleString('es')}`,
+      specs.weight && `dificultad ${formatNumber(specs.weight)}`,
     ]
       .filter(Boolean)
       .join(', '),

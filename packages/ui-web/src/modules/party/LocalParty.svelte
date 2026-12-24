@@ -4,6 +4,7 @@
   import { PARTY_RULES } from '@gamebox/core/party/types';
   import { createSeats } from '@gamebox/core/table/seats';
   import NameList from '../../lib/components/NameList.svelte';
+  import { toasts } from '../../lib/toasts.svelte.ts';
   import { nextName, readNames, saveNames } from '../../lib/names.ts';
   import { readChoices, saveChoices, type Choices, type Company } from './choices.ts';
   import { CARDS, CODENAMES, SECRET, WHO, WOLVES } from './logic.ts';
@@ -34,11 +35,20 @@
     void Promise.all([saveNames(players.map(({ name }) => name)), saveChoices(game, chosen)]);
     table.set(dealMatch(game, players, deck, chosen, Math.random));
   }
+  function stop() {
+    const { match: stopped } = table;
+    table.set(null);
+    toasts.show('Partida terminada.', { label: 'Deshacer', run: () => table.set(stopped) });
+  }
   function again() {
     if (cards && choices) start(cards, choices);
     else table.set(null);
   }
 </script>
+
+{#snippet failed()}
+  <p role="alert">No se ha podido abrir el juego. Comprueba la conexión y recarga la página.</p>
+{/snippet}
 
 {#await opening}
   <p class="text-muted" role="status">Repartiendo…</p>
@@ -62,15 +72,15 @@
           {places}
           onagain={again}
         />
-      {/await}
+      {:catch}{@render failed()}{/await}
     {:else if match.kind === 'cards'}
       {#await import('./CardGame.svelte') then { default: CardGame }}
         <CardGame {game} board={table.board(CARDS, match.state)} me={null} table={null} draw={table.draw} onagain={again} />
-      {/await}
+      {:catch}{@render failed()}{/await}
     {:else if match.kind === 'who'}
       {#await import('./WhoAmIGame.svelte') then { default: WhoAmIGame }}
         <WhoAmIGame board={table.board(WHO, match.state)} me={null} characters={match.characters} onagain={again} />
-      {/await}
+      {:catch}{@render failed()}{/await}
     {:else if match.kind === 'codenames'}
       {const { key } = $derived(match)}
       {#await import('./CodenamesGame.svelte') then { default: CodenamesGame }}
@@ -83,12 +93,12 @@
           reveal={async (index) => key[index] ?? 'neutral'}
           onagain={again}
         />
-      {/await}
+      {:catch}{@render failed()}{/await}
     {:else}
       {#await import('./WerewolfGame.svelte') then { default: WerewolfGame }}
         <WerewolfGame board={table.board(WOLVES, match.state)} stories={match.stories} onagain={again} />
-      {/await}
+      {:catch}{@render failed()}{/await}
     {/if}
-    <button type="button" class="btn btn-quiet mx-auto mt-8 flex" onclick={() => table.set(null)}>Terminar y cambiar los ajustes</button>
+    <button type="button" class="btn btn-quiet mx-auto mt-8 flex" onclick={stop}>Terminar y cambiar los ajustes</button>
   {/if}
 {/await}

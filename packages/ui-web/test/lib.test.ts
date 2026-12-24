@@ -30,7 +30,8 @@ describe('toUserMessage', () => {
     expect(toUserMessage({ message: 'birth_year_locked', code: '42501' })).toContain('administrador');
   });
   it('maps codes, network failures and user errors', () => {
-    expect(toUserMessage({ message: 'duplicate key', code: '23505' })).toContain('ocupado');
+    expect(toUserMessage({ message: 'duplicate key on profiles_username_key', code: '23505' })).toContain('ocupado');
+    expect(toUserMessage({ message: 'duplicate key', code: '23505' })).toContain('ya existe');
     expect(toUserMessage(new TypeError('Failed to fetch'))).toContain('conexión');
     expect(toUserMessage(new UserError('Tal cual'))).toBe('Tal cual');
   });
@@ -67,7 +68,7 @@ describe('buildCsp', () => {
   it('allows only the app and its Supabase project', () => {
     const csp = buildCsp({ supabaseUrl: 'https://ref.supabase.co', proxyUrl: 'https://proxy.example/x' });
     expect(csp).toContain("script-src 'self';");
-    expect(csp).toContain("connect-src 'self' https://ref.supabase.co wss://ref.supabase.co https://proxy.example;");
+    expect(csp).toContain("connect-src 'self' https://ref.supabase.co wss://ref.supabase.co https://proxy.example https://api.github.com/repos/Danix29/GameBox/releases/latest;");
   });
   it('shows covers from the hosts the database accepts, and no others', () => {
     const sources = /img-src ([^;]+);/.exec(buildCsp({ supabaseUrl: undefined, proxyUrl: undefined }))?.[1];
@@ -85,7 +86,7 @@ describe('buildCsp', () => {
   });
   it('stays closed without configuration', () => {
     const csp = buildCsp({ supabaseUrl: undefined, proxyUrl: '' });
-    expect(csp).toContain("connect-src 'self';");
+    expect(csp).toContain("connect-src 'self' https://api.github.com/repos/Danix29/GameBox/releases/latest;");
     expect(csp).not.toContain('*');
   });
 });

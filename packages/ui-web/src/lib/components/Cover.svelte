@@ -8,6 +8,12 @@
   const url = $derived(game.cover_url === brokenUrl ? null : game.cover_url);
   /** On a thumbnail the title would not be readable. */
   const initial = $derived([...game.title.trim()][0]?.toLocaleUpperCase('es') ?? '');
+  /** What failed without connection deserves another try when it comes back. */
+  const retryOnline = () => {
+    const retry = () => (brokenUrl = '');
+    addEventListener('online', retry);
+    return () => removeEventListener('online', retry);
+  };
   const isManual = $derived(url?.startsWith('manual-covers/') ?? false);
   // BoardGameGeek images do not allow CORS; the other hosts do, and need it to be cached well.
   const crossorigin = $derived(url?.includes('geekdo-images') ? undefined : ('anonymous' as const));
@@ -34,6 +40,7 @@
   {:else if url}
     {@render image(url)}
   {/if}
+  {#if brokenUrl}<span hidden {@attach retryOnline}></span>{/if}
 </div>
 
 <style>

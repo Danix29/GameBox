@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Group } from '@gamebox/core';
   import { Action } from '../action.svelte.ts';
-  import { listGroups } from '../api.ts';
+  import { loadGroups } from '../people.ts';
   import Modal from '../components/Modal.svelte';
   import { session } from '../session.svelte.ts';
   import { roomHash } from '../toolbox-view.ts';
@@ -16,7 +16,7 @@
 
   $effect(() => {
     if (!session.profile) return;
-    listGroups().then((rows) => (groups = rows), (error: unknown) => console.warn('Groups not available', error));
+    loadGroups().then((rows) => (groups = rows), (error: unknown) => console.warn('Groups not available', error));
   });
 
   const create = () =>

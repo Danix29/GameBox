@@ -18,7 +18,7 @@ describe('names of the bottom navigation', () => {
     expect(fitScale(0, [0, 0])).toBe(1);
   });
 
-  it('measures at full size, again when the row changes, and stops when it closes', async () => {
+  it('writes only when the size has to change, and stops when it closes', async () => {
     let width = 50;
     let onResize = () => {};
     const disconnect = vi.fn();
@@ -31,18 +31,25 @@ describe('names of the bottom navigation', () => {
     vi.stubGlobal('requestAnimationFrame', (callback: () => void) => (callback(), 7));
     const cancel = vi.fn();
     vi.stubGlobal('cancelAnimationFrame', cancel);
-    const set: string[] = [];
+    let fit = '';
+    const set = vi.fn((_: string, value: string) => (fit = value));
     const row = {
-      style: { setProperty: (_: string, value: string) => set.push(value) },
+      style: { setProperty: set, getPropertyValue: () => fit },
       querySelector: () => ({ clientWidth: 59 }),
-      querySelectorAll: () => [{ offsetWidth: width }],
+      // What the browser measures already carries the size of the letters.
+      querySelectorAll: () => [{ getBoundingClientRect: () => ({ width: width * (Number(fit) || 1) }) }],
     } as unknown as HTMLElement;
     const stop = fitLabels(row);
     await Promise.resolve();
-    expect(set).toEqual(['1', '1.000', '1', '1.000']);
+    expect(set).not.toHaveBeenCalled();
     width = 110;
     onResize();
-    expect(set.slice(4)).toEqual(['1', '0.500']);
+    expect(fit).toBe('0.500');
+    onResize();
+    expect(set).toHaveBeenCalledOnce();
+    width = 50;
+    onResize();
+    expect(fit).toBe('1.000');
     stop();
     expect(disconnect).toHaveBeenCalledOnce();
     expect(cancel).toHaveBeenLastCalledWith(7);

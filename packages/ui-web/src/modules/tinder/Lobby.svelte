@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Action } from '../../lib/action.svelte.ts';
   import CopyCode from '../../lib/components/CopyCode.svelte';
+  import { share } from '../../lib/share.ts';
   import { describePatch } from './filters.ts';
   import type { OnlineRoom } from './room.svelte.ts';
   import { THRESHOLDS } from './setup.svelte.ts';
@@ -9,6 +10,7 @@
   const { room, onedit }: { room: OnlineRoom; onedit: () => void } = $props();
 
   const action = new Action();
+  let isQrOpen = $state(false);
   const view = $derived(room.view);
   const settings = $derived.by(() => {
     if (!view) return [];
@@ -21,12 +23,8 @@
       ...describePatch(active_filters),
     ];
   });
-  const canShare = typeof navigator.share === 'function';
-
-  function share(code: string) {
-    // Closing the share sheet rejects, and that is fine.
-    navigator.share({ title: 'GameBox', text: '¿A qué jugamos?', url: inviteLink(code) }).catch(() => undefined);
-  }
+  const invite = (code: string) =>
+    void share({ title: 'GameBox', text: '¿A qué jugamos? Entra y vota.', url: inviteLink(code) });
 </script>
 
 {#if view}
@@ -34,11 +32,18 @@
     <h2 id="invite-title">Invita con este código</h2>
     <CopyCode code={view.room.code} label="Copiar código" />
     <CopyCode code={inviteLink(view.room.code)} label="Copiar enlace" />
-    {#if canShare}
-      <button type="button" class="btn justify-self-start" onclick={() => share(view.room.code)}>
-        Compartir
-      </button>
-    {/if}
+    <button type="button" class="btn justify-self-start" onclick={() => invite(view.room.code)}>Compartir</button>
+    <!-- For whoever is at the same table. -->
+    <details bind:open={isQrOpen}>
+      <summary class="w-fit cursor-pointer py-2 font-semibold">Entrar con la cámara</summary>
+      {#if isQrOpen}
+        {#await import('../../lib/components/QrCode.svelte') then { default: QrCode }}
+          <QrCode text={inviteLink(view.room.code)} label="Código QR para entrar en la sala" />
+        {:catch}
+          <p role="alert">No se ha podido abrir el código QR. Comprueba la conexión.</p>
+        {/await}
+      {/if}
+    </details>
     {#if view.group_name}<p class="hint">Solo puede entrar gente de {view.group_name}.</p>{/if}
   </section>
 
@@ -60,7 +65,7 @@
         disabled={room.voters < 2 || action.busy}
         onclick={() => void action.run(room.start)}
       >
-        Empezar a votar
+        {action.busy ? 'Preparando las cartas…' : 'Empezar a votar'}
       </button>
       {#if room.voters < 2}<p class="hint">Hace falta otra persona con cuenta.</p>{/if}
     {:else}

@@ -4,6 +4,7 @@
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import CopyCode from '../components/CopyCode.svelte';
   import { session } from '../session.svelte.ts';
+  import { share } from '../share.ts';
   import { roomHash, tableInvite } from '../toolbox-view.ts';
   import { removeMember, type LiveGame } from './api.ts';
   import { LiveTable } from './table.svelte.ts';
@@ -33,14 +34,8 @@
   const view = $derived(table.view);
   const here = $derived(view?.members.filter(({ id }) => table.present.includes(id)).length ?? 0);
 
-  async function share() {
-    if (!table.view) return;
-    try {
-      await navigator.share({ title: 'GameBox', url: tableInvite(table.view.room.code) });
-    } catch {
-      // Closed without choosing anyone.
-    }
-  }
+  const invite = (code: string) =>
+    void share({ title: 'GameBox', text: `Entra en la mesa con el código ${code}.`, url: tableInvite(code) });
 </script>
 
 {#if session.status === 'signed-out'}
@@ -79,9 +74,7 @@
     <div class="mt-4 grid gap-4">
       <div class="flex flex-wrap items-center gap-3">
         <CopyCode code={view.room.code} label="Copiar código" />
-        {#if 'share' in navigator}
-          <button type="button" class="btn btn-quiet" onclick={share}>Enviar enlace</button>
-        {/if}
+        <button type="button" class="btn btn-quiet" onclick={() => invite(view.room.code)}>Enviar enlace</button>
       </div>
       <ul class="grid gap-2 sm:grid-cols-2">
         {#each view.members as member (member.id)}

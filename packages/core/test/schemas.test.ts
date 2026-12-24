@@ -45,6 +45,8 @@ describe('usernameSchema', () => {
   });
   it('normalizes case and surrounding spaces', () => {
     expect(usernameSchema.parse('  Ana_9 ')).toBe('ana_9');
+    expect(usernameSchema.parse(' @Ana_9')).toBe('ana_9');
+    expect(usernameSchema.safeParse('@@ana').success).toBe(false);
   });
   it.each(['', 'ab', 'x'.repeat(25), 'con espacio', 'ñandu', 'a-b-c', 'abc\n1', '<b>'])(
     'rejects %j',
@@ -57,6 +59,7 @@ describe('usernameSchema', () => {
 describe('inviteCodeSchema', () => {
   it('normalizes a pasted code', () => {
     expect(inviteCodeSchema.parse(' abcdefgh23 ')).toBe('ABCDEFGH23');
+    expect(inviteCodeSchema.parse('abcde-fgh 23')).toBe('ABCDEFGH23');
   });
   it.each(['ABCDEFGH2', 'ABCDEFGH234', 'ABCDEFGH20', 'ABCDEFGHO2', 'ABCDEFGHI2', 'ABCDEFGH12'])(
     'rejects %s',
@@ -69,6 +72,7 @@ describe('inviteCodeSchema', () => {
 describe('claimCodeSchema', () => {
   it('accepts 32 hex characters only', () => {
     expect(claimCodeSchema.parse('AB'.repeat(16))).toBe('ab'.repeat(16));
+    expect(claimCodeSchema.parse(`${'ab'.repeat(8)}\n${'ab'.repeat(8)}`)).toBe('ab'.repeat(16));
     expect(claimCodeSchema.safeParse(ID_A).success).toBe(false);
   });
 });

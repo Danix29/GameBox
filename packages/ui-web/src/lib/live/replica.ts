@@ -45,6 +45,8 @@ export class Replica<S, A> {
   #writer = '';
   #acks: string[] = [];
   #pending: { id: string; action: A }[] = [];
+  /** `state` worked out, until something changes. Screens ask for it many times. */
+  #shown: S | null = null;
   #present: readonly string[] = [];
   #seats: readonly string[] = [];
   /** A resend is on its way. */
@@ -59,17 +61,18 @@ export class Replica<S, A> {
     this.#logic = logic;
     this.#link = link;
     if (saved) {
-      this.#state = saved.state;
+      this.#state = this.#shown = saved.state;
       this.#version = saved.version;
     }
   }
 
   /** What the others confirmed, plus what I have just done. */
   get state(): S | null {
-    let state = this.#state;
-    if (state === null) return null;
-    for (const { action } of this.#pending) state = this.#apply(state, action, this.#link.me);
-    return state;
+    return this.#shown;
+  }
+
+  #applyMine(state: S): S {
+    return this.#pending.reduce((next, { action }) => this.#apply(next, action, this.#link.me), state);
   }
 
   get isAuthority(): boolean {
@@ -92,8 +95,9 @@ export class Replica<S, A> {
   }
 
   play(action: A): void {
-    if (this.#state === null) return;
+    if (this.#state === null || this.#shown === null) return;
     this.#pending.push({ id: crypto.randomUUID(), action });
+    this.#shown = this.#apply(this.#shown, action, this.#link.me);
     this.#changed();
     this.#flush();
   }
@@ -153,6 +157,7 @@ export class Replica<S, A> {
 
   #commit(state: S, ids: readonly string[]): void {
     this.#state = state;
+    this.#shown = this.#applyMine(state);
     this.#version += 1;
     this.#writer = this.#link.me;
     this.#acks = [...this.#acks, ...ids].slice(-ACKS_MAX);
@@ -166,7 +171,7 @@ export class Replica<S, A> {
     if (this.isAuthority) {
       const mine = this.#pending;
       this.#pending = [];
-      const state = mine.reduce<S>((next, { action }) => this.#apply(next, action, this.#link.me), this.#state);
+      const state = this.#shown ?? this.#state;
       this.#commit(state, mine.map(({ id }) => id));
       return;
     }
@@ -208,6 +213,7 @@ export class Replica<S, A> {
     this.#writer = by;
     this.#acks = acks;
     this.#pending = this.#pending.filter(({ id }) => !acks.includes(id));
+    this.#shown = this.#applyMine(this.#state);
     this.#settle();
     this.#changed();
   }

@@ -3,7 +3,7 @@
   import type { PersonRef } from '@gamebox/core/hangouts/expenses';
   import type { Component } from 'svelte';
   import { z } from 'zod';
-  import { listGroups } from '../../lib/api.ts';
+  import { loadGroups } from '../../lib/people.ts';
   import ToolHeader from '../../lib/components/ToolHeader.svelte';
   import { DEVICE_SCOPE } from '../../lib/db.ts';
   import { session } from '../../lib/session.svelte.ts';
@@ -34,7 +34,7 @@
   async function loadScope(isSignedIn: boolean) {
     const saved = await readTool(KEY, z.string());
     if (!isSignedIn) return DEVICE_SCOPE;
-    groups = await listGroups();
+    groups = await loadGroups();
     return groups.some(({ id }) => id === saved) && saved ? saved : DEVICE_SCOPE;
   }
   $effect(() => {
@@ -84,7 +84,7 @@
     </select>
   </label>
 {:else if session.profile}
-  <p class="hint mb-4">Se guarda en este dispositivo. Para compartirlo, crea un grupo en Social.</p>
+  <p class="hint mb-4">Se guarda en este dispositivo. Para compartirlo, <a class="font-semibold text-ink underline underline-offset-4" href="#/grupos">crea un grupo</a>.</p>
 {:else if !isLoading}
   <p class="hint mb-4">Se guarda en este dispositivo. Con cuenta y un grupo, cada persona lo ve en su móvil.</p>
 {/if}

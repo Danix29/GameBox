@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatDate } from '../../lib/formats.ts';
   import { buildTrend, nearestIndex } from './trend.ts';
 
   const HEIGHT = 120;
@@ -17,7 +18,6 @@
   const line = $derived(buildTrend(trend, plotWidth, HEIGHT));
   const last = $derived(line.points.at(-1));
   const shown = $derived(line.points[active ?? line.points.length - 1]);
-  const day = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', year: 'numeric' });
 
   function follow(event: PointerEvent & { currentTarget: SVGSVGElement }) {
     const { left } = event.currentTarget.getBoundingClientRect();
@@ -38,7 +38,7 @@
     <span class="font-semibold">Elo en {title}</span>
     {#if shown}
       <span class="hint" role="status">
-        <strong class="text-ink tabular-nums">{shown.elo}</strong> el {day.format(new Date(shown.playedAt))}
+        <strong class="text-ink tabular-nums">{shown.elo}</strong> el {formatDate(shown.playedAt, 'full')}
       </span>
     {/if}
   </figcaption>
@@ -74,7 +74,7 @@
       <thead><tr><th scope="col">Fecha</th><th scope="col">Elo</th></tr></thead>
       <tbody>
         {#each line.points.toReversed() as { playedAt, elo }, index (index)}
-          <tr><td>{day.format(new Date(playedAt))}</td><td>{elo}</td></tr>
+          <tr><td>{formatDate(playedAt, 'full')}</td><td>{elo}</td></tr>
         {/each}
       </tbody>
     </table>

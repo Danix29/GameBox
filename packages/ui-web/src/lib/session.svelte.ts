@@ -24,6 +24,8 @@ class Session {
       this.status = 'signed-out';
       return;
     }
+    // Both are needed, so neither waits for the other.
+    void loadSync().catch(() => undefined);
     // The last known profile opens the library at once, even without connection.
     const stored = await loadApi().then((api) => api.getStoredProfile(), () => null);
     if (stored && this.status === 'loading') await this.#open(stored);

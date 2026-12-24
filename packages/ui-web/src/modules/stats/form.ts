@@ -1,41 +1,45 @@
 import {
+  playedGameSchema,
   playSessionInputSchema,
   SESSION_PLAYERS_MAX,
-  type PlayedGame,
   type PlaySession,
   type PlaySessionInput,
   type SessionPlayer,
-  type Visibility,
+  visibilitySchema,
 } from '@gamebox/core';
+import { z } from 'zod';
 import { UserError } from '../../lib/errors.ts';
 import type { PlayDraft } from '../../lib/play-draft.ts';
+import { toLocalInput } from '../../lib/dates.ts';
 
-export interface PlayerRow {
-  key: string;
+const playerRowSchema = z.object({
+  key: z.string(),
   /** Null for guests, who are only a name. */
-  profileId: string | null;
-  name: string;
-  isWinner: boolean;
-  rank: number | null;
-  score: number | null;
-  role: string;
-  fun: number | null;
-  weight: number | null;
-}
+  profileId: z.string().nullable(),
+  name: z.string(),
+  isWinner: z.boolean(),
+  rank: z.number().nullable(),
+  score: z.number().nullable(),
+  role: z.string(),
+  fun: z.number().nullable(),
+  weight: z.number().nullable(),
+});
+export type PlayerRow = z.infer<typeof playerRowSchema>;
 
-export interface PlayFields {
-  game: PlayedGame | null;
-  groupId: string | null;
+export const playFieldsSchema = z.object({
+  game: playedGameSchema.nullable(),
+  groupId: z.string().nullable(),
   /** Local time, as the date control wants it. */
-  playedAt: string;
-  minutes: number | null;
-  isCoop: boolean;
-  coopWon: boolean | null;
-  difficulty: string;
-  notes: string;
-  visibility: Visibility;
-  players: PlayerRow[];
-}
+  playedAt: z.string(),
+  minutes: z.number().nullable(),
+  isCoop: z.boolean(),
+  coopWon: z.boolean().nullable(),
+  difficulty: z.string(),
+  notes: z.string(),
+  visibility: visibilitySchema,
+  players: z.array(playerRowSchema),
+});
+export type PlayFields = z.infer<typeof playFieldsSchema>;
 
 export const makeRow = (
   { profileId, name }: Pick<PlayerRow, 'profileId' | 'name'>,
@@ -51,12 +55,6 @@ export const makeRow = (
   fun: null,
   weight: null,
 });
-
-/** `YYYY-MM-DDTHH:mm` in the time of this device. */
-export function toLocalInput(date: Date): string {
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 16);
-}
 
 export function fromDraft(
   draft: PlayDraft | null,
@@ -76,7 +74,10 @@ export function fromDraft(
     visibility: draft?.groupId ? 'group' : 'friends',
     players: players
       .slice(0, SESSION_PLAYERS_MAX)
-      .map(({ id, name, isGuest }) => makeRow({ profileId: isGuest ? null : id, name }, id)),
+      .map(({ id, name, isGuest, result }) => ({
+        ...makeRow({ profileId: isGuest ? null : id, name }, id),
+        ...(result && { ...result, isWinner: result.rank === 1 }),
+      })),
   };
 }
 
@@ -119,14 +120,24 @@ export const nameStrangers = (
       : { ...player, profileId: null },
   );
 
-/** Places by points, the highest first. Equal points share the place. */
-export function rankByScore(players: readonly PlayerRow[]): PlayerRow[] {
+/** Places by points, the highest first unless fewer is better. Equal points share the place. */
+export function rankByScore(players: readonly PlayerRow[], lowestWins = false): PlayerRow[] {
+  const isBetter = (one: number, other: number) => (lowestWins ? one < other : one > other);
   return players.map((player) => {
     if (player.score === null) return { ...player, rank: null, isWinner: false };
     const { score } = player;
-    const rank = 1 + players.filter((other) => other.score !== null && other.score > score).length;
+    const rank = 1 + players.filter((other) => other.score !== null && isBetter(other.score, score)).length;
     return { ...player, rank, isWinner: rank === 1 };
   });
+}
+
+/** Those of the last match who are not here yet, as they were named then. */
+export function lastCompany(sessions: readonly PlaySession[], players: readonly PlayerRow[]): PlayerRow[] {
+  const keyOf = (id: string | null, name: string) => id ?? name.trim().toLowerCase();
+  const present = new Set(players.map(({ profileId, name }) => keyOf(profileId, name)));
+  return (sessions[0]?.participants ?? [])
+    .filter(({ profile_id, name }) => !present.has(keyOf(profile_id, name)))
+    .map(({ profile_id, name }) => makeRow({ profileId: profile_id, name }));
 }
 
 /** Adds the people who are missing, or takes them all out when nobody is. */

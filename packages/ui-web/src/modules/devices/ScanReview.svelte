@@ -1,5 +1,6 @@
 <script lang="ts">
   import {
+    compareNames,
     computeLibraryScanDiff,
     type DetectedLocalGame,
     type PlatformId,
@@ -21,7 +22,7 @@
     library.items &&
       computeLibraryScanDiff(games, toScannedItems(library.items, library.catalog.games), { ownerId, scannedPlatforms }),
   );
-  const byTitle = (a: DetectedLocalGame, b: DetectedLocalGame) => a.normalizedTitle.localeCompare(b.normalizedTitle, 'es');
+  const byTitle = (a: DetectedLocalGame, b: DetectedLocalGame) => compareNames(a.normalizedTitle, b.normalizedTitle);
   const newGames = $derived(diff?.toAdd.toSorted(byTitle) ?? []);
 
   /** Games whose box is not as it started: marked when it is surely a game, empty when it may not be. */
@@ -54,7 +55,7 @@
           destination,
           (message) => (progress = message),
         );
-        void librarySync.request();
+        void librarySync.request('library');
         notice = saved === 1 ? 'Hemos guardado 1 juego.' : `Hemos guardado ${saved} juegos.`;
       } finally {
         progress = '';

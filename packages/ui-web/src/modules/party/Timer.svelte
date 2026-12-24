@@ -1,6 +1,7 @@
 <script lang="ts">
   import { timeLeft, type Countdown } from '@gamebox/core/party/countdown';
   import { effects } from '../../lib/effects.svelte.ts';
+  import { follow, untilNextStep } from '../../lib/ticker.ts';
 
   const { timer, onover }: { timer: Countdown; onover?: () => void } = $props();
 
@@ -10,24 +11,26 @@
 
   $effect(() => {
     if (timer.runningSince === null) return;
-    now = Date.now();
-    let hasRung = timeLeft(timer, now) === 0;
-    if (hasRung) onover?.();
-    const interval = setInterval(() => {
+    // Opened when the time was already over: nobody needs the alarm.
+    let isLate = true;
+    return follow(() => {
       now = Date.now();
-      if (hasRung || timeLeft(timer, now) > 0) return;
-      hasRung = true;
-      effects.play('alarm');
+      const rest = timeLeft(timer, now);
+      if (rest > 0) {
+        isLate = false;
+        return { next: untilNextStep(rest, 1000), end: rest };
+      }
+      if (!isLate) effects.play('alarm');
       onover?.();
-    }, 200);
-    return () => clearInterval(interval);
+      return null;
+    });
   });
 </script>
 
 <div class="timer" role="timer" aria-label="Tiempo que queda">
   <strong class="text-3xl leading-none tabular-nums">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</strong>
   <span class="track" aria-hidden="true">
-    <span class={['bar', { 'is-low': left < 10_000 }]} style:transform="scaleX({left / timer.totalMs})"></span>
+    <span class={['bar', { 'is-low': seconds <= 10 }]} style:transform="scaleX({Math.min(1, (seconds * 1000) / timer.totalMs)})"></span>
   </span>
 </div>
 
@@ -53,7 +56,7 @@
     border-radius: inherit;
     background: var(--accent-text);
     transform-origin: left;
-    transition: transform 200ms linear;
+    transition: transform 240ms var(--ease-out);
   }
 
   .bar.is-low {

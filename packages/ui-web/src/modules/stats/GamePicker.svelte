@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { normalizeTitle, type PlayedGame } from '@gamebox/core';
+  import { compareNames, normalizeTitle, type PlayedGame } from '@gamebox/core';
   import Cover from '../../lib/components/Cover.svelte';
   import { library } from '../../lib/library.svelte.ts';
   import { toPlayedGame } from '../../lib/play-draft.ts';
   import { plays } from '../../lib/plays.svelte.ts';
 
-  const SHOWN = 6;
+  const PAGE = 6;
+  let shown = $state(PAGE);
 
   const { game, onpick }: { game: PlayedGame | null; onpick: (game: PlayedGame | null) => void } =
     $props();
@@ -17,20 +18,17 @@
       ({ parent_game_id, standalone_playable }) => parent_game_id === null || standalone_playable,
     ),
   );
-  const recent = $derived([...new Set((plays.sessions ?? []).map(({ game_id }) => game_id))]);
+  /** The last played first and the rest by name, once: typing only looks into it. */
+  const ordered = $derived.by(() => {
+    const placeOf = ({ id }: { id: string }) => plays.lastPlayed.get(id) ?? 0;
+    return [...games].sort((a, b) => placeOf(b) - placeOf(a) || compareNames(a.title, b.title));
+  });
   const found = $derived.by(() => {
     const wanted = normalizeTitle(query);
-    if (wanted) {
-      return games
-        .filter(({ normalized_title }) => normalized_title.includes(wanted))
-        .sort((a, b) => a.title.length - b.title.length || a.title.localeCompare(b.title, 'es'))
-        .slice(0, SHOWN);
-    }
-    const last = recent.flatMap((id) => games.find((other) => other.id === id) ?? []);
-    const rest = games
-      .filter(({ id }) => !recent.includes(id))
-      .sort((a, b) => a.title.localeCompare(b.title, 'es'));
-    return [...last, ...rest].slice(0, SHOWN);
+    if (!wanted) return ordered;
+    return games
+      .filter(({ normalized_title }) => normalized_title.includes(wanted))
+      .sort((a, b) => a.title.length - b.title.length || compareNames(a.title, b.title));
   });
 </script>
 
@@ -51,6 +49,7 @@
       class="input"
       type="search"
       bind:value={query}
+      oninput={() => (shown = PAGE)}
       placeholder="Busca entre tus juegos"
       autocomplete="off"
       onkeydown={(event) => {
@@ -63,19 +62,24 @@
   </label>
   {#if found.length > 0}
     <ul class="grid grid-cols-3 gap-3 sm:grid-cols-6" aria-label="Juegos">
-      {#each found as option (option.id)}
+      {#each found.slice(0, shown) as option (option.id)}
         <li>
           <button
             type="button"
             class="block w-full cursor-pointer text-[0.625rem]"
-            aria-label={option.title}
             onclick={() => onpick(toPlayedGame(option))}
           >
             <Cover game={option} />
+            <span class="mt-1.5 line-clamp-2 text-left text-sm leading-tight font-semibold break-words">{option.title}</span>
           </button>
         </li>
       {/each}
     </ul>
+    {#if found.length > shown}
+      <button type="button" class="btn btn-quiet justify-self-start" onclick={() => (shown += PAGE * 2)}>
+        Ver más juegos
+      </button>
+    {/if}
   {:else}
     <p class="hint">
       {games.length === 0 ? 'Todavía no hay juegos en tu biblioteca.' : 'Ninguno de tus juegos se llama así.'}

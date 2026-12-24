@@ -20,11 +20,13 @@
     me,
     expense,
     onsave,
+    ondirty,
   }: {
     crowd: readonly PersonRef[];
     me: PersonRef;
     expense: Expense | null;
     onsave: (expense: Expense) => Promise<void>;
+    ondirty: (isDirty: boolean) => void;
   } = $props();
 
   const plain = (cents: number) => formatEuros(cents).replace(' €', '').replaceAll('.', '');
@@ -43,6 +45,10 @@
     Object.fromEntries((start?.shares ?? []).map((share) => [personKey(share), plain(share.amount_cents)])),
   );
   const saving = new Action();
+  // svelte-ignore state_referenced_locally
+  const untouched = `${title}|${amount}`;
+  $effect(() => ondirty(`${title}|${amount}` !== untouched));
+  $effect(() => () => ondirty(false));
 
   const payers = $derived(uniquePeople([me, ...crowd, ...people, ...(start ? [start.paid_by] : [])]));
   const cents = $derived(parseEuros(amount));
@@ -114,5 +120,5 @@
     {/if}
   </div>
   {#if saving.error}<p class="text-danger" role="alert">{saving.error}</p>{/if}
-  <button class="btn justify-self-start" disabled={saving.busy}>Guardar gasto</button>
+  <button class="btn justify-self-start" disabled={saving.busy}>{saving.busy ? 'Guardando…' : 'Guardar gasto'}</button>
 </form>

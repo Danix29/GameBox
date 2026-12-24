@@ -1,4 +1,5 @@
 import type { RecommendationResult, RecommendationWarning, ScoreBreakdown, WarningCode } from '@gamebox/core';
+import { formatNumber } from '../../lib/formats.ts';
 
 const PARTS: Record<keyof ScoreBreakdown, string> = {
   fit: 'Encaja con quienes jugáis',
@@ -31,7 +32,7 @@ export function scoreParts({ breakdown, playCount }: RecommendationResult): { la
     .filter((key) => breakdown[key] !== 0)
     .map((key) => ({
       label: key === 'novelty' && playCount === 0 ? 'Sin partidas apuntadas' : PARTS[key],
-      value: breakdown[key].toLocaleString('es', { signDisplay: 'always' }),
+      value: formatNumber(breakdown[key], 'signed'),
     }));
 }
 

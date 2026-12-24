@@ -27,17 +27,22 @@ const inBatches = (ids: readonly string[]) =>
 
 /** Shares out an answer about several people. Everyone asked for gets a library, even empty. */
 export function splitPool(pool: RecommenderPool, profileIds: readonly string[]) {
-  const gameIds = new Map(profileIds.map((id) => [id, new Set<string>()]));
-  for (const item of pool.items) gameIds.get(item.owner_user_id ?? '')?.add(item.game_id);
+  const games = new Map(pool.games.map((game) => [game.id, game]));
+  const crossplay = Map.groupBy(pool.crossplay, (entry) => entry.game_id);
+  const items = Map.groupBy(pool.items, (item) => item.owner_user_id);
   return new Map<string, PersonPool>(
-    [...gameIds].map(([id, used]) => [
-      id,
-      {
-        items: pool.items.filter((item) => item.owner_user_id === id),
-        games: pool.games.filter((game) => used.has(game.id)),
-        crossplay: pool.crossplay.filter((entry) => used.has(entry.game_id)),
-      },
-    ]),
+    profileIds.map((id) => {
+      const mine = items.get(id) ?? [];
+      const used = [...new Set(mine.map((item) => item.game_id))];
+      return [
+        id,
+        {
+          items: mine,
+          games: used.flatMap((gameId) => games.get(gameId) ?? []),
+          crossplay: used.flatMap((gameId) => crossplay.get(gameId) ?? []),
+        },
+      ];
+    }),
   );
 }
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { share } from '../../lib/share.ts';
   import { personKey, type PersonRef } from '@gamebox/core/hangouts/expenses';
   import { BRING_ITEMS_MAX, type Hangouts } from '@gamebox/core/hangouts/plans';
   import ConfirmDialog from '../../lib/components/ConfirmDialog.svelte';
@@ -15,6 +16,24 @@
   let texts = $state<Record<string, string>>({});
   let deleting = $state.raw<Row | null>(null);
   const lists = $derived(store.value?.lists ?? []);
+
+  /** What is usually missing, so that nobody starts from a blank page. */
+  const TEMPLATES: readonly (readonly [string, readonly string[]])[] = [
+    ['Noche de juegos', ['Juegos', 'Bebida', 'Hielo', 'Picoteo', 'Cena', 'Servilletas']],
+    ['Fin de semana fuera', ['Juegos', 'Comida', 'Bebida', 'Altavoz', 'Botiquín', 'Papel de cocina']],
+  ];
+
+  async function useTemplate(name: string, items: readonly string[]) {
+    const id = crypto.randomUUID();
+    await store.change({ type: 'list', data: { id, title: name } });
+    for (const text of items) await store.change({ type: 'item', list_id: id, data: { id: crypto.randomUUID(), text } });
+  }
+
+  const shareList = ({ title: name, items }: Row) =>
+    void share({
+      title: name,
+      text: [name, ...items.map(({ text, assigned_to }) => `- ${text}: ${assigned_to?.name ?? 'sin nadie'}`)].join('\n'),
+    });
 
   function createList(event: SubmitEvent) {
     event.preventDefault();
@@ -39,15 +58,29 @@
   {#if !store.isShared && lists.length > 0}<WhoAmINow label="Se apunta" {crowd} current={person} onchange={(next) => (person = next)} />{/if}
 </div>
 
-{#if lists.length === 0}<p>Crea una lista, añade lo que hace falta y que cada persona se apunte a algo.</p>{/if}
+{#if lists.length === 0}
+  <p>Crea una lista, añade lo que hace falta y que cada persona se apunte a algo. O empieza con una hecha:</p>
+  <div class="mt-3 flex flex-wrap gap-2">
+    {#each TEMPLATES as [name, items] (name)}
+      <button type="button" class="btn btn-quiet" onclick={() => void useTemplate(name, items)}>{name}</button>
+    {/each}
+  </div>
+{/if}
 
 <div class="grid gap-4 md:grid-cols-2 md:items-start">
   {#each lists as list (list.id)}
+    {const missing = $derived(list.items.filter(({ assigned_to, is_done }) => assigned_to === null && !is_done).length)}
     <section class="panel grid gap-3" aria-label={list.title}>
       <div class="flex items-start justify-between gap-3">
         <h2 class="min-w-0 text-xl break-words">{list.title}</h2>
         {#if list.can_manage}<button type="button" class="btn btn-quiet px-3 text-sm" aria-label="Borrar la lista {list.title}" onclick={() => (deleting = list)}>Borrar</button>{/if}
       </div>
+      {#if list.items.length > 0}
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p class="hint" role="status">{missing === 0 ? 'Todo tiene quien lo traiga.' : missing === 1 ? 'Falta quien traiga 1 cosa.' : `Falta quien traiga ${missing} cosas.`}</p>
+          <button type="button" class="btn btn-quiet px-3 text-sm" aria-label="Compartir la lista {list.title}" onclick={() => shareList(list)}>Compartir</button>
+        </div>
+      {/if}
       <ul class="grid gap-1">
         {#each list.items as item (item.id)}
           {const isMine = $derived(item.assigned_to !== null && personKey(item.assigned_to) === personKey(person))}
@@ -77,7 +110,7 @@
       </ul>
       <form class="flex gap-2" onsubmit={(event) => addItem(event, list.id)}>
         <input class="input" bind:value={texts[list.id]} maxlength="80" placeholder="Hielo, patatas, la baraja" aria-label="Añadir a {list.title}" autocomplete="off" disabled={list.items.length >= BRING_ITEMS_MAX} />
-        <button class="btn btn-quiet">Añadir</button>
+        <button class="btn btn-quiet" disabled={!texts[list.id]?.trim() || list.items.length >= BRING_ITEMS_MAX}>Añadir</button>
       </form>
     </section>
   {/each}

@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { isHeld, type LibraryEntry } from '@gamebox/core';
+  import { isHeld, isPlayableNow, type LibraryEntry } from '@gamebox/core';
   import { preferences } from '../../lib/preferences.svelte.ts';
   import Cover from '../../lib/components/Cover.svelte';
-  import { playersLabel, STATUSES, SUBSCRIPTIONS } from '../../lib/labels.ts';
+  import { formatNumber } from '../../lib/formats.ts';
+  import { formatMinutes, playersLabel, STATUSES, SUBSCRIPTIONS } from '../../lib/labels.ts';
   import { library } from '../../lib/library.svelte.ts';
 
   const { entry, onopen }: { entry: LibraryEntry; onopen: () => void } = $props();
@@ -13,20 +14,22 @@
   const status = $derived(
     item.subscription_source ? SUBSCRIPTIONS[item.subscription_source] : STATUSES[item.status],
   );
+  const isAdvanced = $derived(preferences.uiMode === 'advanced');
 </script>
 
 <button type="button" class="card" onclick={onopen}>
   <Cover {game} />
   <span class="title">{game.title}</span>
+  {#if !isPlayableNow(item) && !isAdvanced}<span class="font-semibold text-accent-text">{STATUSES[item.status]}</span>{/if}
   {#if players}<span class="hint">{players}</span>{/if}
   {#if held > 0}
     <span class="hint">{held === 1 ? 'Con 1 expansión' : `Con ${held} expansiones`}</span>
   {/if}
-  {#if preferences.uiMode === 'advanced'}
+  {#if isAdvanced}
     <span class="hint">{library.platformName(item.platform_id)}</span>
     <span class="hint">{status}</span>
-    {#if specs.duration_min}<span class="hint">{specs.duration_min} min</span>{/if}
-    {#if specs.weight}<span class="hint">Dificultad {specs.weight.toLocaleString('es')} de 5</span>{/if}
+    {#if specs.duration_min}<span class="hint">{formatMinutes(specs.duration_min)}</span>{/if}
+    {#if specs.weight}<span class="hint">Dificultad {formatNumber(specs.weight)} de 5</span>{/if}
   {/if}
 </button>
 
@@ -42,6 +45,14 @@
     /* Skips the work of cards that are off screen in long libraries. */
     content-visibility: auto;
     contain-intrinsic-size: auto 18rem;
+  }
+
+  @media (hover: hover) {
+    .card:hover .title {
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 3px;
+    }
   }
 
   .card:active {

@@ -100,6 +100,8 @@ const PLATFORM_PATTERNS: readonly (readonly [RegExp, PlatformId])[] = [
   [/\b(android|google play)\b/, 'android'],
   [/\b(ios|iphone|ipad|app store)\b/, 'ios'],
   [/\b(mesa|board|physical|fisico)\b/, 'physical_board'],
+  // Said on purpose, which is not the same as not saying it.
+  [/^otr[ao]$/, 'other'],
 ];
 
 const findPlatform = (text: string) => PLATFORM_PATTERNS.find(([pattern]) => pattern.test(text))?.[1];

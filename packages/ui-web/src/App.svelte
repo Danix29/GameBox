@@ -1,12 +1,15 @@
 <script lang="ts">
   import Icon from './lib/components/Icon.svelte';
   import Logo from './lib/components/Logo.svelte';
+  import Toaster from './lib/components/Toaster.svelte';
   import { player } from './lib/music/player.svelte.ts';
   import { fitLabels } from './lib/fit-labels.ts';
-  import { ACCOUNT, matchRoute, SECTIONS } from './lib/routes.ts';
+  import { ACCOUNT, matchRoute, SECTIONS, type Route } from './lib/routes.ts';
+  import { trackScroll } from './lib/scroll.ts';
   import { session } from './lib/session.svelte.ts';
 
   let hash = $state(location.hash);
+  let isOnline = $state(navigator.onLine);
   const route = $derived(matchRoute(hash));
   const needsSignIn = $derived(route.requiresAccount && session.status === 'signed-out');
   /** Where the mark of the menu goes. The account has its own place. */
@@ -20,9 +23,37 @@
   $effect(() => {
     document.title = `${route.label} | GameBox`;
   });
+
+  const scroll = trackScroll();
+  function onhashchange({ oldURL }: HashChangeEvent) {
+    const before = route;
+    scroll.leave(oldURL);
+    hash = location.hash;
+    void scroll.enter();
+    // Whoever does not see the screen lands on the new section, and not on the menu again.
+    if (route !== before) document.getElementById('contenido')?.focus({ preventScroll: true });
+  }
+
+  /** The file is already here when the finger lifts. */
+  const warm = new WeakSet<Route>();
+  function warmUp(section: Route) {
+    if (warm.has(section)) return;
+    warm.add(section);
+    // Without connection it deserves another try.
+    section.load().catch(() => warm.delete(section));
+  }
+
+  /** Alt and a number, as the tabs of a browser. */
+  function onkeydown(event: KeyboardEvent) {
+    const section = SECTIONS[Number(/^Digit([1-9])$/.exec(event.code)?.[1]) - 1];
+    if (!section || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (document.querySelector('dialog[open]')) return;
+    event.preventDefault();
+    location.hash = `#${section.path}`;
+  }
 </script>
 
-<svelte:window onhashchange={() => (hash = location.hash)} />
+<svelte:window {onhashchange} {onkeydown} ononline={() => (isOnline = true)} onoffline={() => (isOnline = false)} />
 
 <a href="#contenido" class="skip btn" onclick={(event) => {
   // The hash belongs to the router, so move focus by hand.
@@ -33,7 +64,8 @@
 <div class="shell">
   <header>
     <a href="#/biblioteca" class="brand"><Logo size={30} />GameBox</a>
-    <div class="flex gap-1">
+    <div class="flex items-center gap-1">
+      {#if !isOnline}<span class="tag" role="status">Sin conexión</span>{/if}
       {#if session.myId}
         {#await import('./lib/components/Inbox.svelte') then { default: Inbox }}
           {#key session.myId}<Inbox profileId={session.myId} />{/key}
@@ -52,11 +84,14 @@
 
   <nav aria-label="Secciones" {@attach fitLabels}>
     <div class="sections" style:--at={Math.max(0, place)}>
-      {#each SECTIONS as section (section.path)}
+      {#each SECTIONS as section, index (section.path)}
         <a
           href="#{section.path}"
           class="section"
           data-fit-box
+          aria-keyshortcuts="Alt+{index + 1}"
+          onpointerenter={() => warmUp(section)}
+          onpointerdown={() => warmUp(section)}
           aria-current={route === section ? 'page' : undefined}
         >
           <Icon name={section.icon} />
@@ -88,7 +123,20 @@
       {#await page}
         <p class="text-muted" role="status">Cargando…</p>
       {:then { default: Page }}
-        <Page />
+        <!-- One broken section must not take the menu with it. -->
+        <svelte:boundary onerror={(error) => console.error(error)}>
+          <Page />
+          <!-- eslint-disable-next-line @typescript-eslint/no-unused-vars -->
+          {#snippet failed(_error, reset)}
+            <div class="panel grid max-w-xl justify-items-start gap-4" role="alert">
+              <p>Algo ha fallado en esta sección. Tus datos siguen guardados.</p>
+              <div class="flex flex-wrap gap-3">
+                <button class="btn" onclick={reset}>Volver a intentarlo</button>
+                <button class="btn btn-quiet" onclick={() => location.reload()}>Recargar GameBox</button>
+              </div>
+            </div>
+          {/snippet}
+        </svelte:boundary>
       {:catch}
         <div class="panel grid max-w-xl justify-items-start gap-4" role="alert">
           <p>No se ha podido abrir esta sección. Puede que haya una versión nueva o que no tengas conexión.</p>
@@ -98,6 +146,8 @@
     {/if}
   </main>
 </div>
+
+<Toaster />
 
 <!-- Outside of the page, so that changing section does not stop it. -->
 {#if player.isOpen}
