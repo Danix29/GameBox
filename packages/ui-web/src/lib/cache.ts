@@ -42,7 +42,8 @@ export async function networkFirst<T>(
     throw error;
   }
   const value = schema.parse(raw);
-  await writeSnapshot(key, value);
+  // The screen does not wait for the copy.
+  void writeSnapshot(key, value);
   return value;
 }
 

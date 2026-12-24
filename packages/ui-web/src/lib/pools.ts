@@ -54,15 +54,17 @@ export async function loadPools(profileIds: readonly string[]): Promise<Map<stri
       const answer = await rpc('get_recommender_pool', { profile_ids: batch, group_ids: [] });
       for (const [id, pool] of splitPool(recommenderPoolSchema.parse(answer), batch)) {
         pools.set(id, pool);
-        await writeSnapshot(poolKey(id), pool);
+        // The game chooser does not wait for the copies.
+        void writeSnapshot(poolKey(id), pool);
       }
     }
   } catch (error) {
     if (!isNetworkError(error)) throw error;
-    for (const id of profileIds) {
-      const stored = await readSnapshot(poolKey(id), personPoolSchema);
-      if (stored) pools.set(id, stored);
-    }
+    const stored = await Promise.all(profileIds.map((id) => readSnapshot(poolKey(id), personPoolSchema)));
+    profileIds.forEach((id, index) => {
+      const pool = stored[index];
+      if (pool) pools.set(id, pool);
+    });
   }
   return pools;
 }

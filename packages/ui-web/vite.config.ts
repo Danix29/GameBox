@@ -20,6 +20,8 @@ export default defineConfig(({ mode }) => {
   const isDesktop = mode === 'desktop';
   return {
     define: { 'import.meta.env.VITE_APP_VERSION': JSON.stringify(version) },
+    // Its usual entry is the one for old browsers, bigger and slower.
+    resolve: { alias: { dexie: 'dexie/dist/modern/dexie.mjs' } },
     // 3000 is the default Site URL of a new Supabase project.
     server: { port: 3000, strictPort: true },
     preview: { port: 4173, strictPort: true },
