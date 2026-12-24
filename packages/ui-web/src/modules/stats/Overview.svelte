@@ -9,16 +9,17 @@
   import Bars from './Bars.svelte';
   import EloTrend from './EloTrend.svelte';
   import { countLabel, formatMinutes } from '../../lib/labels.ts';
-  import { listCompanions, listPlayedGames, listPlayers, playsByMonth } from './summary.ts';
+  import { findHabits, listCompanions, listPlayedGames, listPlayers, playsByMonth } from './summary.ts';
   import Months from './Months.svelte';
   import { gameHash } from '../../lib/game-link.ts';
   import Tile from './Tile.svelte';
   import { viewHash } from './view.ts';
-  import { formatNumber } from '../../lib/formats.ts';
+  import { formatNumber, joinWords } from '../../lib/formats.ts';
 
   const RESCUE_SHOWN = 6;
   const TRENDS_SHOWN = 4;
   const COMPANIONS_SHOWN = 5;
+  const WEEKDAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 
   const { myId }: { myId: string } = $props();
 
@@ -43,6 +44,11 @@
     library.catalog.games.get(gameId)?.title ?? titles.get(gameId) ?? 'Un juego que no puedes ver';
   const months = $derived(playsByMonth(sessions, person?.id ?? myId, new Date()));
   const companions = $derived(listCompanions(sessions, person?.id ?? myId).slice(0, COMPANIONS_SHOWN));
+  const habits = $derived(findHabits(sessions, person?.id ?? myId, new Date()));
+  const anniversary = $derived(habits?.onThisDay[0]);
+  const sinceLast = $derived(
+    habits && (habits.daysSinceLast === 0 ? 'Hoy' : habits.daysSinceLast === 1 ? 'Ayer' : `Hace ${habits.daysSinceLast} días`),
+  );
   let showsAllRescue = $state(false);
 </script>
 
@@ -80,6 +86,20 @@
         />
         <Tile label="En equipo" value={family.coopPercent === null ? 'Sin datos' : `${family.coopPercent} %`} hint="de las partidas" />
       </dl>
+      {#if habits}
+        <dl class="grid grid-cols-2 gap-2 lg:grid-cols-4">
+          <Tile label="Última partida" value={sinceLast ?? ''} />
+          <Tile label="Semanas seguidas" value={String(habits.weeksInARow)} hint="con alguna partida" />
+          {#if habits.weekday !== null}<Tile label="Día favorito" value={WEEKDAYS[habits.weekday] ?? ''} />{/if}
+        </dl>
+      {/if}
+      {#if anniversary}
+        <p class="notice-box">
+          Tal día como hoy, en {new Date(anniversary.played_at).getFullYear()},
+          {isMe ? 'jugaste' : 'jugó'} a <strong>{anniversary.game?.title ?? 'un juego que no puedes ver'}</strong>
+          con {anniversary.participants.length === 1 ? 'nadie más' : joinWords(anniversary.participants.filter(({ profile_id }) => profile_id !== person?.id).map(({ name }) => name))}.
+        </p>
+      {/if}
       <div class="grid items-start gap-4 lg:grid-cols-2">
         <section class="panel grid gap-3" aria-labelledby="months-title">
           <h2 id="months-title">El último año</h2>

@@ -2,8 +2,10 @@
   import { daysUntilDue, isOpenBorrow, type BorrowRequest } from '@gamebox/core';
   import { activity } from '../../lib/activity.svelte.ts';
   import { countLabel } from '../../lib/labels.ts';
-  import { toLocalInput } from './form.ts';
+  import { toLocalInput } from '../../lib/dates.ts';
   import LoanCard from './LoanCard.svelte';
+  import { gameHash } from '../../lib/game-link.ts';
+  import { library } from '../../lib/library.svelte.ts';
 
   const loans = $derived(activity.loans ?? []);
   const today = toLocalInput(new Date()).slice(0, 10);
@@ -16,6 +18,13 @@
   const lent = $derived(open.filter((loan) => loan.is_lender));
   const borrowed = $derived(open.filter((loan) => !loan.is_lender));
   const late = $derived(open.filter(isLate));
+  /** Lent by hand, to someone who may not even use GameBox. */
+  const byHand = $derived(
+    (library.items ?? []).flatMap((item) => {
+      const game = library.catalog.games.get(item.game_id);
+      return item.status === 'lent_out' && item.deleted_at === null && game ? [{ item, game }] : [];
+    }).filter(({ item }) => !lent.some(({ status, game }) => status === 'handed_over' && game?.id === item.game_id)),
+  );
   const closed = $derived(loans.filter((loan) => !isOpenBorrow(loan)));
 </script>
 
@@ -27,7 +36,7 @@
 
 {#if activity.loans === null}
   <p class="text-muted" role="status">Abriendo tus préstamos…</p>
-{:else if loans.length === 0}
+{:else if loans.length === 0 && byHand.length === 0}
   <div class="panel grid max-w-xl justify-items-start gap-3">
     <h2>Nadie debe nada a nadie</h2>
     <p>
@@ -47,6 +56,21 @@
       <h2 id="lent-title">Tus juegos{lent.length > 0 ? ` (${lent.length})` : ''}</h2>
       {#if lent.length > 0}{@render list(lent)}{:else}<p class="text-muted">Nadie te ha pedido nada ahora.</p>{/if}
     </section>
+    {#if byHand.length > 0}
+      <section class="grid gap-3" aria-labelledby="by-hand-title">
+        <h2 id="by-hand-title">Prestados desde la biblioteca ({byHand.length})</h2>
+        <ul class="grid gap-2 lg:grid-cols-2">
+          {#each byHand as { item, game } (item.id)}
+            <li class="panel flex flex-wrap items-center justify-between gap-3 py-3">
+              <span class="min-w-0 break-words">
+                <strong>{game.title}</strong>{#if item.lent_to_name}, a {item.lent_to_name}{/if}
+              </span>
+              <a class="btn btn-quiet" href={gameHash(game.id)}>Abrir ficha</a>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
     <section class="grid gap-3" aria-labelledby="borrowed-title">
       <h2 id="borrowed-title">Los que has pedido{borrowed.length > 0 ? ` (${borrowed.length})` : ''}</h2>
       {#if borrowed.length > 0}{@render list(borrowed)}{:else}<p class="text-muted">No tienes ninguno pedido.</p>{/if}

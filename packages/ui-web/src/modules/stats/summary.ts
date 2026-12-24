@@ -6,10 +6,12 @@ export interface SessionFilter {
   personId: string;
   groupId: string;
   mode: '' | 'versus' | 'coop';
+  /** Four figures. */
+  year: string;
   /** In the name of the game, in the people or in the notes. */
   text: string;
 }
-export const NO_FILTER: SessionFilter = { gameId: '', personId: '', groupId: '', mode: '', text: '' };
+export const NO_FILTER: SessionFilter = { gameId: '', personId: '', groupId: '', mode: '', year: '', text: '' };
 
 /** Every letter typed looks at all the matches: their text is prepared once. */
 const texts = new WeakMap<PlaySession, string>();
@@ -23,15 +25,20 @@ function textOf(session: PlaySession): string {
   return text;
 }
 
+const yearOf = ({ played_at }: PlaySession) => String(new Date(played_at).getFullYear());
+/** With a match, the last one first. */
+export const listYears = (sessions: readonly PlaySession[]): string[] => [...new Set(sessions.map(yearOf))];
+
 export const filterSessions = (
   sessions: readonly PlaySession[],
-  { gameId, personId, groupId, mode, text }: SessionFilter,
+  { gameId, personId, groupId, mode, year, text }: SessionFilter,
 ): PlaySession[] => {
   const words = text.trim() ? normalizeTitle(text).split(' ') : [];
   return sessions.filter(
     (session) =>
       (!gameId || session.game_id === gameId) &&
       (!groupId || session.group_id === groupId) &&
+      (!year || yearOf(session) === year) &&
       (!mode || session.is_coop === (mode === 'coop')) &&
       (!personId || session.participants.some(({ profile_id }) => profile_id === personId)) &&
       (words.length === 0 || words.every((word) => textOf(session).includes(word))),
@@ -79,6 +86,47 @@ export function listCompanions(
     }
   }
   return [...people.values()].sort((a, b) => b.plays - a.plays || compareNames(a.name, b.name));
+}
+
+const WEEK_DAYS = 7;
+/** Days since a fixed Monday, in the time of this device. */
+const dayNumber = (date: Date) => Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000) + 3;
+
+export interface Habits {
+  /** From 0, Sunday, as in `Date`. Null until one stands out. */
+  weekday: number | null;
+  /** Weeks in a row with a match, up to this one or the last. */
+  weeksInARow: number;
+  daysSinceLast: number;
+  /** Played on this day in other years, the closest first. */
+  onThisDay: PlaySession[];
+}
+
+/** When someone plays. The matches come newest first. O(n). Null without matches. */
+export function findHabits(sessions: readonly PlaySession[], personId: string, now: Date): Habits | null {
+  const today = dayNumber(now);
+  const perDay = new Array<number>(WEEK_DAYS).fill(0);
+  const weeks = new Set<number>();
+  const onThisDay: PlaySession[] = [];
+  let last: number | null = null;
+  for (const session of sessions) {
+    if (!played(session, personId)) continue;
+    const at = new Date(session.played_at);
+    const day = dayNumber(at);
+    last ??= day;
+    perDay[at.getDay()] = (perDay[at.getDay()] ?? 0) + 1;
+    weeks.add(Math.floor(day / WEEK_DAYS));
+    if (day < today && at.getDate() === now.getDate() && at.getMonth() === now.getMonth()) onThisDay.push(session);
+  }
+  if (last === null) return null;
+  const most = Math.max(...perDay);
+  const isClear = most > 1 && perDay.filter((plays) => plays === most).length === 1;
+  const thisWeek = Math.floor(today / WEEK_DAYS);
+  // The week that has just begun does not break anything yet.
+  const latest = weeks.has(thisWeek) ? thisWeek : thisWeek - 1;
+  let weeksInARow = 0;
+  while (weeks.has(latest - weeksInARow)) weeksInARow += 1;
+  return { weekday: isClear ? perDay.indexOf(most) : null, weeksInARow, daysSinceLast: Math.max(0, today - last), onThisDay };
 }
 
 /** Consecutive matches of the same month, to put a heading over them. */

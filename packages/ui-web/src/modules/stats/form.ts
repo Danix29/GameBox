@@ -10,6 +10,7 @@ import {
 import { z } from 'zod';
 import { UserError } from '../../lib/errors.ts';
 import type { PlayDraft } from '../../lib/play-draft.ts';
+import { toLocalInput } from '../../lib/dates.ts';
 
 const playerRowSchema = z.object({
   key: z.string(),
@@ -54,12 +55,6 @@ export const makeRow = (
   fun: null,
   weight: null,
 });
-
-/** `YYYY-MM-DDTHH:mm` in the time of this device. */
-export function toLocalInput(date: Date): string {
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 16);
-}
 
 export function fromDraft(
   draft: PlayDraft | null,
@@ -125,14 +120,24 @@ export const nameStrangers = (
       : { ...player, profileId: null },
   );
 
-/** Places by points, the highest first. Equal points share the place. */
-export function rankByScore(players: readonly PlayerRow[]): PlayerRow[] {
+/** Places by points, the highest first unless fewer is better. Equal points share the place. */
+export function rankByScore(players: readonly PlayerRow[], lowestWins = false): PlayerRow[] {
+  const isBetter = (one: number, other: number) => (lowestWins ? one < other : one > other);
   return players.map((player) => {
     if (player.score === null) return { ...player, rank: null, isWinner: false };
     const { score } = player;
-    const rank = 1 + players.filter((other) => other.score !== null && other.score > score).length;
+    const rank = 1 + players.filter((other) => other.score !== null && isBetter(other.score, score)).length;
     return { ...player, rank, isWinner: rank === 1 };
   });
+}
+
+/** Those of the last match who are not here yet, as they were named then. */
+export function lastCompany(sessions: readonly PlaySession[], players: readonly PlayerRow[]): PlayerRow[] {
+  const keyOf = (id: string | null, name: string) => id ?? name.trim().toLowerCase();
+  const present = new Set(players.map(({ profileId, name }) => keyOf(profileId, name)));
+  return (sessions[0]?.participants ?? [])
+    .filter(({ profile_id, name }) => !present.has(keyOf(profile_id, name)))
+    .map(({ profile_id, name }) => makeRow({ profileId: profile_id, name }));
 }
 
 /** Adds the people who are missing, or takes them all out when nobody is. */

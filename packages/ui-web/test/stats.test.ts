@@ -13,10 +13,10 @@ import {
   nameStrangers,
   rankByScore,
   toInput,
-  toLocalInput,
   togglePeople,
   type PlayFields,
 } from '../src/modules/stats/form.ts';
+import { toLocalInput } from '../src/lib/dates.ts';
 import { describeRule, toAchievementInput, type AchievementDraft } from '../src/modules/stats/rules.ts';
 import {
   filterSessions,
