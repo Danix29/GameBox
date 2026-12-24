@@ -16,8 +16,10 @@
   import BestResult from './BestResult.svelte';
   import ResultRow from './ResultRow.svelte';
   import { seatNames, TIEBREAK_MAX, TIEBREAK_MIN } from '../../lib/tiebreak.ts';
+  import { share } from '../../lib/share.ts';
 
   const PAGE = 12;
+  const OPTIONS_SHARED = 5;
 
   const { myId }: { myId: string } = $props();
   // svelte-ignore state_referenced_locally
@@ -64,6 +66,13 @@
       run: () => void openPlayForm({ game: toPlayedGame(game), players: people }),
     });
   }
+
+  /** To settle it in the chat before meeting. */
+  const shareOptions = () =>
+    void share({
+      title: 'Opciones para hoy',
+      text: ['¿A qué jugamos?', ...finalists.slice(0, OPTIONS_SHARED).map(({ title }, index) => `${index + 1}. ${title}`)].join('\n'),
+    });
 
   function skip({ id, title }: Game) {
     night.skip(id);
@@ -148,7 +157,10 @@
           />
           {#if others.length > 0}
             <div>
-              <h2 class="mb-2">También encajan</h2>
+              <div class="mb-2 flex flex-wrap items-center justify-between gap-3">
+                <h2>También encajan</h2>
+                {#if finalists.length > 1}<button type="button" class="btn btn-quiet" onclick={shareOptions}>Compartir las opciones</button>{/if}
+              </div>
               <ol class="rows">
                 {#each others as result (result.game.id)}
                   <li><ResultRow {result} {people} isDetailed={night.isAdvanced} onskip={() => skip(result.game)} /></li>
@@ -161,6 +173,11 @@
               Ver más ({total - limit})
             </button>
           {/if}
+        {/if}
+        {#if night.skippedCount > 0}
+          <button type="button" class="btn btn-quiet justify-self-start" onclick={() => night.unskipAll()}>
+            Recuperar los descartados ({night.skippedCount})
+          </button>
         {/if}
       </section>
 

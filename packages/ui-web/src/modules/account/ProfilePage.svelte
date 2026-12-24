@@ -152,7 +152,10 @@
           {#if install.isOffered}<button type="button" class="btn" onclick={() => void install.ask()}>Instalar GameBox</button>{/if}
           <a class="btn btn-quiet" href="#/dispositivos">Ver este dispositivo</a>
         </div>
-        <p class="hint">GameBox {import.meta.env.VITE_APP_VERSION}</p>
+        <p class="hint">
+          GameBox {import.meta.env.VITE_APP_VERSION}.
+          <a class="font-semibold underline" href="https://github.com/Danix29/GameBox/releases" target="_blank" rel="noreferrer">Qué hay de nuevo</a>
+        </p>
       </section>
 
       <ShareApp />

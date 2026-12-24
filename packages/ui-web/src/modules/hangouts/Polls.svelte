@@ -12,12 +12,14 @@
   import { UserError } from '../../lib/errors.ts';
   import type { HangoutStore } from './store.svelte.ts';
   import WhoAmINow from './WhoAmINow.svelte';
+  import { nextWeekend } from '../../lib/dates.ts';
+  import { joinWords } from '../../lib/formats.ts';
 
   const { store, crowd }: { store: HangoutStore; crowd: readonly PersonRef[] } = $props();
 
   type Row = Hangouts['polls'][number];
   const TOPICS: Readonly<Record<Poll['topic'], { label: string; question: string; options: string[] }>> = {
-    date: { label: 'Fecha', question: '¿Qué día quedamos?', options: ['Viernes', 'Sábado', 'Domingo'] },
+    date: { label: 'Fecha', question: '¿Qué día quedamos?', options: nextWeekend(new Date()) },
     food: { label: 'Comida', question: '¿Qué cenamos?', options: ['Pizza', 'Hamburguesas', 'Sushi'] },
     place: { label: 'Sitio', question: '¿Dónde quedamos?', options: ['', ''] },
     other: { label: 'Otra cosa', question: '', options: ['', ''] },
@@ -30,6 +32,14 @@
   const saving = new Action();
   const polls = $derived(store.value?.polls ?? []);
   const votesOf = (poll: Row) => poll.votes.find((vote) => personKey(vote.voter) === personKey(voter))?.option_ids ?? [];
+
+  /** Only of those who are known: in a group, its members. */
+  const absent = (poll: Row) => {
+    const voted = new Set(poll.votes.map(({ voter: person }) => personKey(person)));
+    return crowd.filter((person) => !voted.has(personKey(person))).map(({ name }) => name);
+  };
+  const remind = (poll: Row) =>
+    void share({ title: poll.question, text: `${poll.question} Falta tu voto en GameBox: ${joinWords(absent(poll))}.` });
 
   const isDirty = $derived(
     draft !== null && (draft.question !== TOPICS[draft.topic].question || draft.options.join('|') !== TOPICS[draft.topic].options.join('|')),
@@ -82,6 +92,9 @@
         {TOPICS[poll.topic].label}. {poll.closed_at ? 'Cerrada' : poll.is_multiple ? 'Puedes elegir varias' : 'Elige una'}.
         {poll.votes.length === 1 ? 'Ha votado 1 persona' : `Han votado ${poll.votes.length} personas`}
       </p>
+      {#if poll.closed_at === null && poll.votes.length > 0 && absent(poll).length > 0}
+        <p class="hint">Falta por votar {joinWords(absent(poll))}.</p>
+      {/if}
       <ul class="grid gap-2">
         {#each countPoll(poll) as { option, count, names, isWinner } (option.id)}
           <li>
@@ -105,6 +118,9 @@
       <div class="flex flex-wrap gap-2">
         {#if poll.votes.length > 0}
           <button type="button" class="btn btn-quiet" aria-label="Compartir el resultado de {poll.question}" onclick={() => shareResult(poll)}>Compartir</button>
+        {/if}
+        {#if poll.closed_at === null && store.isShared && absent(poll).length > 0}
+          <button type="button" class="btn btn-quiet" onclick={() => remind(poll)}>Avisar a quien falta</button>
         {/if}
         {#if poll.can_manage}
           <button type="button" class="btn btn-quiet" onclick={() => void store.change({ type: 'close_poll', id: poll.id, is_closed: poll.closed_at === null })}>

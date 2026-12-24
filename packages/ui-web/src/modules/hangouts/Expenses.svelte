@@ -15,6 +15,10 @@
   import Modal from '../../lib/components/Modal.svelte';
   import ExpenseForm from './ExpenseForm.svelte';
   import type { HangoutStore } from './store.svelte.ts';
+  import { formatCsv } from '@gamebox/core';
+  import { downloadText } from '../../lib/download.ts';
+  import { runtime } from '../../lib/native/runtime.ts';
+  import { toLocalInput } from '../../lib/dates.ts';
 
   const { store, crowd }: { store: HangoutStore; crowd: readonly PersonRef[] } = $props();
 
@@ -48,6 +52,24 @@
         ...transfers.map(({ from, to, cents }) => `- ${from.name} paga ${formatEuros(cents)} a ${to.name}`),
       ].join('\n'),
     });
+
+  /** With commas, as a spreadsheet in Spanish expects them. */
+  const euros = (cents: number) => (cents / 100).toFixed(2).replace('.', ',');
+  const download = () =>
+    downloadText(
+      'gamebox-gastos.csv',
+      formatCsv([
+        ['Fecha', 'Concepto', 'Euros', 'Pagó', 'Entre'],
+        ...expenses.map(({ spent_at, kind, title, amount_cents, paid_by, shares }) => [
+          toLocalInput(new Date(spent_at)).slice(0, 10),
+          kind === 'payment' ? 'Pago' : title,
+          euros(amount_cents),
+          paid_by.name,
+          shares.map(({ name, amount_cents: cents }) => `${name}: ${euros(cents)}`).join(', '),
+        ]),
+      ]),
+      'text/csv',
+    );
 
   const pay = ({ from, to, cents }: Transfer): Expense => ({
     id: crypto.randomUUID(),
@@ -108,6 +130,7 @@
             <dt class="truncate">{name}</dt><dd class="text-right tabular-nums">{formatEuros(cents)}</dd>
           {/each}
         </dl>
+        {#if runtime !== 'android'}<button type="button" class="btn btn-quiet mt-3" onclick={download}>Descargar los gastos</button>{/if}
       </details>
     {/if}
     <ul class="grid gap-2">

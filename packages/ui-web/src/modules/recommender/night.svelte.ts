@@ -121,6 +121,9 @@ export class GameNight {
   });
   /** Not today. It lasts until the page closes. */
   #skipped = $state.raw<readonly string[]>([]);
+  get skippedCount(): number {
+    return this.#skipped.length;
+  }
   readonly results = $derived(
     rankForToday(this.candidates, this.participants, this.filters).filter(({ game }) => !this.#skipped.includes(game.id)),
   );
@@ -175,6 +178,10 @@ export class GameNight {
 
   skip(gameId: string): void {
     this.#skipped = [...this.#skipped, gameId];
+  }
+
+  unskipAll(): void {
+    this.#skipped = [];
   }
 
   unskip(gameId: string): void {

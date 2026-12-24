@@ -18,6 +18,13 @@
   const names = $derived(text.split('\n').map((name) => name.trim()).filter((name) => name !== '').slice(0, 200));
   const max = $derived(canRepeat ? 20 : Math.max(1, Math.min(20, names.length)));
 
+  /** Whoever has won once is out of the hat for the next one. */
+  function takeOut() {
+    const left = [...names];
+    for (const winner of new Set(winners)) left.splice(left.indexOf(winner), 1);
+    [text, winners] = [left.join('\n'), []];
+  }
+
   function draw() {
     // Chance of the system, not of Math.random: nobody can say it was rigged.
     winners = drawNames(names, Math.min(count, max), canRepeat, () => pickIndex(2 ** 30) / 2 ** 30);
@@ -54,6 +61,9 @@
       >
         Compartir el resultado
       </button>
+      {#if names.length > new Set(winners).size}
+        <button type="button" class="btn btn-quiet mt-4" onclick={takeOut}>Quitar del sombrero a quien ha salido</button>
+      {/if}
     {/if}
   </section>
 </div>
