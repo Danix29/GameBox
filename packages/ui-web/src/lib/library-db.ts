@@ -11,7 +11,7 @@ import {
 } from '@gamebox/core';
 import { listGuestTables, type GameBoxDatabase, type OutboxEntry } from './db.ts';
 import { isNetworkError } from './errors.ts';
-import { replaceRows } from './table-writes.ts';
+import { replaceRows, rowsWhere, rowsWithKeys } from './table-writes.ts';
 
 /** The server side of the sync. Tests replace it with a fake. */
 export interface LibraryRemote {
@@ -175,8 +175,7 @@ async function deleteCovers(db: GameBoxDatabase, remote: LibraryRemote) {
 
 /** Sends the queue, games before the items that use them. Returns whether the server won any. */
 async function pushOutbox(db: GameBoxDatabase, remote: LibraryRemote, report: SyncReport) {
-  // By type, and `game` goes before `item`.
-  const queued = await db.sync_outbox.where('type').anyOf('game', 'item').toArray();
+  const queued = await rowsWhere<OutboxEntry>(db.sync_outbox, 'type', ['game', 'item']);
   let serverWon = false;
   for (let start = 0; start < queued.length; start += PUSH_BATCH_MAX) {
     const batch = queued.slice(start, start + PUSH_BATCH_MAX);
@@ -212,6 +211,16 @@ async function applyDelta(
   delta: LibraryDelta,
   isFull: boolean,
 ) {
+  // Nearly every round: only the shelves of a group I left could be here to be taken away.
+  const { games: news, items: moves, crossplay: matrix, translations: texts } = delta;
+  if (!isFull && [news, moves, matrix, texts, delta.platforms].every(({ length }) => length === 0)) {
+    await db.transaction('rw', db.user_library_items, db.meta, async () => {
+      if (!(await isOwner(db, owner))) return;
+      await dropLeftShelves(db, delta.group_ids);
+      await db.meta.put({ key: 'cursor', value: delta.cursor });
+    });
+    return;
+  }
   const tables = [
     db.games,
     db.platforms,
@@ -242,32 +251,36 @@ async function applyDelta(
     const [knownGames, knownCrossplay, knownTranslations, knownItems] = await Promise.all(
       isFull
         ? [
-            db.games.filter(({ id }) => isObsolete(id)).toArray(),
-            db.game_crossplay_matrix.filter((row) => isObsolete(row.game_id)).toArray(),
-            db.game_translations.filter((row) => isObsolete(row.game_id)).toArray(),
-            db.user_library_items.filter(({ id }) => !queued.has(itemKey(id))).toArray(),
+            db.games.toArray((rows) => rows.filter(({ id }) => isObsolete(id))),
+            db.game_crossplay_matrix.toArray((rows) => rows.filter((row) => isObsolete(row.game_id))),
+            db.game_translations.toArray((rows) => rows.filter((row) => isObsolete(row.game_id))),
+            db.user_library_items.toArray((rows) => rows.filter(({ id }) => !queued.has(itemKey(id)))),
           ]
         : [
-            db.games.where('id').anyOf(gameIds).toArray(),
-            db.game_crossplay_matrix.where('game_id').anyOf(gameIds).toArray(),
-            db.game_translations.where('game_id').anyOf(gameIds).toArray(),
-            db.user_library_items.where('id').anyOf(items.map(({ id }) => id)).toArray(),
+            rowsWithKeys(db.games, gameIds),
+            rowsWhere(db.game_crossplay_matrix, 'game_id', gameIds),
+            rowsWhere(db.game_translations, 'game_id', gameIds),
+            rowsWithKeys(db.user_library_items, items.map(({ id }) => id)),
           ],
     );
-    await replaceRows(db.games, knownGames, games);
-    await replaceRows(db.game_crossplay_matrix, knownCrossplay, crossplay);
-    await replaceRows(db.game_translations, knownTranslations, translations);
-    await replaceRows(db.user_library_items, knownItems, items.filter((item) => item.deleted_at === null));
-    const platformIds = delta.platforms.map(({ id }) => id);
-    await replaceRows(db.platforms, await db.platforms.where('id').anyOf(platformIds).toArray(), delta.platforms);
-
-    // Shelves of groups this person has left or been removed from. The index has only shelves.
-    const groups = new Set(delta.group_ids);
-    const shelves = await db.user_library_items.orderBy('owner_group_id').uniqueKeys();
-    const left = shelves.filter((id) => typeof id === 'string' && !groups.has(id));
-    if (left.length > 0) await db.user_library_items.where('owner_group_id').anyOf(left).delete();
+    const knownPlatforms = await rowsWithKeys(db.platforms, delta.platforms.map(({ id }) => id));
+    await Promise.all([
+      replaceRows(db.games, knownGames, games),
+      replaceRows(db.game_crossplay_matrix, knownCrossplay, crossplay),
+      replaceRows(db.game_translations, knownTranslations, translations),
+      replaceRows(db.user_library_items, knownItems, items.filter((item) => item.deleted_at === null)),
+      replaceRows(db.platforms, knownPlatforms, delta.platforms),
+    ]);
+    await dropLeftShelves(db, delta.group_ids);
     await db.meta.put({ key: 'cursor', value: delta.cursor });
   });
+}
+
+/** Shelves of groups this person has left or been removed from. The index has only shelves. */
+async function dropLeftShelves(db: GameBoxDatabase, groupIds: readonly string[]): Promise<void> {
+  const shelves = await db.user_library_items.orderBy('owner_group_id').uniqueKeys();
+  const left = shelves.filter((id) => typeof id === 'string' && !groupIds.includes(id));
+  if (left.length > 0) await db.user_library_items.where('owner_group_id').anyOf(left).delete();
 }
 
 /** One full round: send, receive, tidy up. Safe to repeat and to interrupt at any point. */

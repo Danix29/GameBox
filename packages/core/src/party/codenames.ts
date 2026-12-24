@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { shuffle, type Random } from '../random.ts';
 import { CODENAMES_COLORS, CODENAMES_TEAMS, type CodenamesColor, type CodenamesTeam } from './secrets.ts';
 import type { PackCard } from './types.ts';
@@ -11,16 +11,14 @@ const teamSchema = z.enum(CODENAMES_TEAMS);
 
 /** What is on the table. The key is a secret and never travels with it. */
 export const codenamesBoardSchema = z.object({
-  words: z.array(z.string().min(1).max(60)).length(BOARD_SIZE),
-  revealed: z.array(z.enum(CODENAMES_COLORS).nullable()).length(BOARD_SIZE),
+  words: z.array(z.string().check(z.minLength(1), z.maxLength(60))).check(z.length(BOARD_SIZE)),
+  revealed: z.array(z.nullable(z.enum(CODENAMES_COLORS))).check(z.length(BOARD_SIZE)),
   starts: teamSchema,
   turn: teamSchema,
-  clue: z
-    .object({ text: z.string().trim().min(1).max(40), count: z.number().int().min(0).max(9) })
-    .nullable(),
+  clue: z.nullable(z.object({ text: z.string().check(z.trim(), z.minLength(1), z.maxLength(40)), count: z.int().check(z.gte(0), z.lte(9)) })),
   /** One more than the clue says. */
-  guessesLeft: z.number().int().min(0).max(BOARD_SIZE),
-  winner: teamSchema.nullable(),
+  guessesLeft: z.int().check(z.gte(0), z.lte(BOARD_SIZE)),
+  winner: z.nullable(teamSchema),
   /** The game ended because of the assassin. */
   hitAssassin: z.boolean(),
 });

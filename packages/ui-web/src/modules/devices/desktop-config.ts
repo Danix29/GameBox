@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { DesktopScanConfig } from '../../lib/native/desktop.ts';
 
 /** Only on this computer: the paths say how its disks are organized. */
@@ -10,8 +10,8 @@ export const ROM_PLATFORMS = [
   { id: 'emulator_ps3', label: 'PlayStation 3' },
 ] as const;
 
-const path = z.string().min(1).nullable().catch(null);
-const enabled = z.boolean().catch(true);
+const path = z.catch(z.nullable(z.string().check(z.minLength(1))), null);
+const enabled = z.catch(z.boolean(), true);
 const configSchema = z.object({
   steam: enabled,
   epic: enabled,
@@ -19,9 +19,7 @@ const configSchema = z.object({
   hydraFolder: path,
   playnite: enabled,
   playniteExport: path,
-  romFolders: z
-    .array(z.object({ path: z.string().min(1), platformId: z.enum(ROM_PLATFORMS.map(({ id }) => id)) }))
-    .catch([]),
+  romFolders: z.catch(z.array(z.object({ path: z.string().check(z.minLength(1)), platformId: z.enum(ROM_PLATFORMS.map(({ id }) => id)) })), []),
 });
 
 export function parseDesktopConfig(raw: string | null): DesktopScanConfig {
@@ -31,7 +29,7 @@ export function parseDesktopConfig(raw: string | null): DesktopScanConfig {
   } catch {
     // Corrupt value: the defaults apply.
   }
-  return configSchema.catch(() => configSchema.parse({})).parse(saved);
+  return z.catch(configSchema, () => configSchema.parse({})).parse(saved);
 }
 
 export const loadDesktopConfig = () => parseDesktopConfig(localStorage.getItem(STORAGE_KEY));

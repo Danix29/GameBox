@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Fold from '../../lib/components/Fold.svelte';
   import type { Group } from '@gamebox/core';
   import { GROUP_NAME_MAX, GROUP_NAME_MIN } from '@gamebox/core/constants';
   import { Action } from '../../lib/action.svelte.ts';
@@ -92,10 +93,7 @@
       {#if isInvited}<p class="hint" role="status">Te han invitado. Pulsa «Unirme» para entrar.</p>{/if}
       {#if joining.error}<p class="text-danger" role="alert">{joining.error}</p>{/if}
     </form>
-    <details class="sm:col-span-2">
-      <summary class="cursor-pointer font-semibold">
-        Tengo un código para reclamar un perfil
-      </summary>
+    <Fold label="Tengo un código para reclamar un perfil" class="sm:col-span-2" summaryClass="cursor-pointer font-semibold">
       <form class="mt-3 grid gap-2" onsubmit={claim}>
         <label class="field" for="claim-code">Código del perfil fantasma</label>
         <input
@@ -111,7 +109,7 @@
         {#if claiming.error}<p class="text-danger" role="alert">{claiming.error}</p>{/if}
         {#if claimed}<p role="status">Perfil reclamado. Sus grupos ya son tuyos.</p>{/if}
       </form>
-    </details>
+    </Fold>
   </div>
 
   {#if groups === null}

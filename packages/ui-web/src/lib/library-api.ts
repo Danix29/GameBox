@@ -7,14 +7,14 @@ import {
   type ExternalGame,
   type ProfileLibrary,
 } from '@gamebox/core';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { networkFirst } from './cache.ts';
 import type { LibraryRemote } from './library-db.ts';
 import { rpc, supabase, unwrap } from './supabase.ts';
 
 const BUCKET = 'manual-covers';
 const LIST_PAGE = 100;
-const covers = () => supabase().storage.from(BUCKET);
+const covers = async () => (await supabase().storage()).from(BUCKET);
 const fileName = (path: string) => path.slice(BUCKET.length + 1);
 
 const isDuplicate = (error: unknown) =>
@@ -25,7 +25,7 @@ export const libraryRemote: LibraryRemote = {
     pushResultSchema.parse(await rpc('push_library_changes', { games, items })),
   pull: async (since) => libraryDeltaSchema.parse(await rpc('get_library_delta', { since })),
   async uploadCover(path, blob) {
-    const { error } = await covers().upload(fileName(path), blob, {
+    const { error } = await (await covers()).upload(fileName(path), blob, {
       contentType: 'image/webp',
       cacheControl: '31536000',
     });
@@ -33,22 +33,23 @@ export const libraryRemote: LibraryRemote = {
     if (error && !isDuplicate(error)) throw error;
   },
   async deleteCover(path) {
-    await unwrap(covers().remove([fileName(path)]));
+    await unwrap((await covers()).remove([fileName(path)]));
   },
 };
 
 export async function downloadCover(path: string): Promise<Blob> {
-  const { data, error } = await covers().download(fileName(path));
+  const { data, error } = await (await covers()).download(fileName(path));
   if (error) throw error;
   return data;
 }
 
 export async function deleteAllCovers(profileId: string): Promise<void> {
+  const bucket = await covers();
   for (;;) {
-    const { data, error } = await covers().list(profileId, { limit: LIST_PAGE });
+    const { data, error } = await bucket.list(profileId, { limit: LIST_PAGE });
     if (error) throw error;
     if (data.length === 0) return;
-    const removed = await covers().remove(data.map((file) => `${profileId}/${file.name}`));
+    const removed = await bucket.remove(data.map((file) => `${profileId}/${file.name}`));
     if (removed.error) throw removed.error;
     // Nothing removed means nothing ever will be; do not spin.
     if (removed.data.length === 0) return;
@@ -65,10 +66,8 @@ export async function upsertGames(
   const ids: string[] = [];
   for (let start = 0; start < games.length; start += UPSERT_BATCH_MAX) {
     const batch = games.slice(start, start + UPSERT_BATCH_MAX);
-    const saved = z
-      .array(z.uuid())
-      .length(batch.length)
-      .parse(await rpc('upsert_canonical_games', { games: batch }));
+    const saved = z.array(z.uuid()).check(z.length(batch.length))
+    .parse(await rpc('upsert_canonical_games', { games: batch }));
     ids.push(...saved);
     onprogress(ids.length);
   }

@@ -1,6 +1,5 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/familjen-grotesk/wght.css';
-@import '@fontsource-variable/red-hat-mono/wght.css';
+@import './fonts.css';
 
 @theme inline {
   --color-ground: var(--ground);

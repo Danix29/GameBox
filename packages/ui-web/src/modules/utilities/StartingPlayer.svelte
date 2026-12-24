@@ -8,7 +8,7 @@
   import { readNames, saveNames } from '../../lib/names.ts';
   import { pickIndex, WHEEL_COLORS } from '../../lib/tiebreak.ts';
   import { FingerPicker, FINGERS_MIN, HOLD_MS, type Finger } from './fingers.ts';
-  import { z } from 'zod';
+  import * as z from 'zod/mini';
   import { recall, remember } from '../../lib/remember.ts';
   import { share } from '../../lib/share.ts';
   import { keepAwake } from '../../lib/wake-lock.ts';
@@ -37,8 +37,11 @@
 
   const colorOf = ({ color }: Finger) => WHEEL_COLORS[color % WHEEL_COLORS.length] ?? WHEEL_COLORS[0];
 
-  function place(event: PointerEvent & { currentTarget: HTMLElement }) {
-    const { left, top } = event.currentTarget.getBoundingClientRect();
+  /** The pad does not move while there are fingers on it, so each new one measures it. */
+  let corner = { left: 0, top: 0 };
+
+  function place(event: PointerEvent) {
+    const { left, top } = corner;
     const spot = { x: event.clientX - left, y: event.clientY - top };
     places[event.pointerId] = spot;
     const circle = circles[event.pointerId];
@@ -47,6 +50,7 @@
 
   function onpointerdown(event: PointerEvent & { currentTarget: HTMLElement }) {
     event.preventDefault();
+    corner = event.currentTarget.getBoundingClientRect();
     place(event);
     picker.down(event.pointerId);
     effects.play('tap');

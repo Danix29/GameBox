@@ -34,6 +34,8 @@ function reaches(
 }
 
 const LIBRARY = /[/\\]node_modules[/\\]/;
+/** The buttons, covers and windows of every screen: one file with all their styles. */
+const COMPONENT_STYLES = /src[/\\]lib[/\\]components[/\\]/;
 /** Heaviest first. */
 const FAMILIES = [
   ['account', /[/\\]node_modules[/\\]@supabase[/\\]/],
@@ -47,7 +49,8 @@ const FAMILIES = [
  * out, because the web must not wait for more than it shows.
  */
 export function sharedChunk(id: string, graph: Graph): string | null {
-  if (isNative(id) || LIBRARY.test(id) || id.endsWith('.css')) return null;
+  if (isNative(id) || LIBRARY.test(id)) return null;
+  if (id.endsWith('.css')) return COMPONENT_STYLES.test(id) ? 'look' : null;
   if (reaches(id, graph, 'importers', (other) => graph.getModuleInfo(other)?.isEntry ?? false)) return null;
   if (reaches(id, graph, 'importedIds', isNative)) return null;
   const family = FAMILIES.find(([, pattern]) => reaches(id, graph, 'importedIds', (other) => pattern.test(other)));

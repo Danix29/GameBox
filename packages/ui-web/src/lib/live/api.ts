@@ -2,7 +2,7 @@ import { roomCodeSchema } from '@gamebox/core';
 import { BUILTIN_SLUGS } from '@gamebox/core/constants';
 import { CODENAMES_COLORS, CODENAMES_TEAMS, secretSchema } from '@gamebox/core/party/secrets';
 import { packCardSchema, type PackCard, type PackTier } from '@gamebox/core/party/types';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { check, rpc } from '../supabase.ts';
 
 export const LIVE_TOOLS = ['dice', 'score', 'counters', 'clock'] as const;
@@ -12,34 +12,34 @@ export type LiveGame = (typeof LIVE_GAMES)[number];
 const idSchema = z.uuid();
 /** What the server lets everyone see of a round. Each game fills in its part. */
 const publicStateSchema = z.object({
-  starter_id: idSchema.optional(),
-  culprits: z.number().int().optional(),
-  places: z.array(z.string()).optional(),
-  words: z.array(z.string()).optional(),
-  starts: z.enum(CODENAMES_TEAMS).optional(),
-  revealed: z.array(z.enum(CODENAMES_COLORS).nullable()).optional(),
-  red: z.array(idSchema).optional(),
-  blue: z.array(idSchema).optional(),
+  starter_id: z.optional(idSchema),
+  culprits: z.optional(z.int()),
+  places: z.optional(z.array(z.string())),
+  words: z.optional(z.array(z.string())),
+  starts: z.optional(z.enum(CODENAMES_TEAMS)),
+  revealed: z.optional(z.array(z.nullable(z.enum(CODENAMES_COLORS)))),
+  red: z.optional(z.array(idSchema)),
+  blue: z.optional(z.array(idSchema)),
 });
 export const liveViewSchema = z.object({
   room: z.object({
     id: idSchema,
     code: roomCodeSchema,
-    group_id: idSchema.nullable(),
+    group_id: z.nullable(idSchema),
     game: z.enum(LIVE_GAMES),
-    round: z.number().int().min(0),
-    channel_epoch: z.number().int().min(0),
+    round: z.int().check(z.gte(0)),
+    channel_epoch: z.int().check(z.gte(0)),
     public_state: publicStateSchema,
     is_revealed: z.boolean(),
     expires_at: z.iso.datetime({ offset: true }),
   }),
-  group_name: z.string().nullable(),
+  group_name: z.nullable(z.string()),
   is_host: z.boolean(),
   has_minor: z.boolean(),
   my_member_id: idSchema,
-  my_secret: secretSchema.nullable(),
+  my_secret: z.nullable(secretSchema),
   members: z.array(z.object({ id: idSchema, name: z.string(), is_host: z.boolean(), plays: z.boolean() })),
-  secrets: z.record(z.string(), secretSchema).nullable(),
+  secrets: z.nullable(z.record(z.string(), secretSchema)),
 });
 export type LiveView = z.infer<typeof liveViewSchema>;
 

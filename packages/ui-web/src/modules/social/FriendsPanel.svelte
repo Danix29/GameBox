@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Fold from '../../lib/components/Fold.svelte';
   import { normalizeTitle, type Connection } from '@gamebox/core';
   import type { Snippet } from 'svelte';
   import { Action } from '../../lib/action.svelte.ts';
@@ -183,12 +184,9 @@
       </div>
     {/if}
     {#if blocked.length > 0}
-      <details>
-        <summary class="cursor-pointer font-semibold">
-          Personas bloqueadas ({blocked.length})
-        </summary>
+      <Fold label="Personas bloqueadas ({blocked.length})" summaryClass="cursor-pointer font-semibold">
         {@render people(blocked, blockedButtons)}
-      </details>
+      </Fold>
     {/if}
   {/if}
 </section>

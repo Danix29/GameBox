@@ -9,6 +9,7 @@
     type Transfer,
   } from '@gamebox/core/hangouts/expenses';
   import type { Hangouts } from '@gamebox/core/hangouts/plans';
+  import Fold from '../../lib/components/Fold.svelte';
   import { formatDate } from '../../lib/formats.ts';
   import { share } from '../../lib/share.ts';
   import ConfirmDialog from '../../lib/components/ConfirmDialog.svelte';
@@ -123,15 +124,15 @@
       <button type="button" class="btn" onclick={() => (editing = 'new')}>Añadir gasto</button>
     </div>
     {#if total > 0}
-      <details class="panel py-3">
-        <summary class="cursor-pointer font-semibold">En total, <span class="tabular-nums">{formatEuros(total)}</span></summary>
+      <Fold class="panel py-3" summaryClass="cursor-pointer font-semibold">
+{#snippet summary()}En total, <span class="tabular-nums">{formatEuros(total)}</span>{/snippet}
         <dl class="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1">
           {#each spent as [key, { name, cents }] (key)}
             <dt class="truncate">{name}</dt><dd class="text-right tabular-nums">{formatEuros(cents)}</dd>
           {/each}
         </dl>
         {#if runtime !== 'android'}<button type="button" class="btn btn-quiet mt-3" onclick={download}>Descargar los gastos</button>{/if}
-      </details>
+      </Fold>
     {/if}
     <ul class="grid gap-2">
       {#each expenses as expense (expense.id)}

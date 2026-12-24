@@ -1,5 +1,6 @@
 <script lang="ts">
   import { judgeSecretRound, nextToAct, type SecretRound } from '@gamebox/core/party/secret-round';
+  import Fold from '../../lib/components/Fold.svelte';
   import type { Secret } from '@gamebox/core/party/secrets';
   import type { Board } from '../../lib/board.svelte.ts';
   import HoldToSee from './HoldToSee.svelte';
@@ -121,10 +122,9 @@
       </div>
     {/if}
     {#if places.length > 0}
-      <details class="panel">
-        <summary class="cursor-pointer font-semibold">Sitios posibles ({places.length})</summary>
+      <Fold label="Sitios posibles ({places.length})" class="panel" summaryClass="cursor-pointer font-semibold">
         <ul class="mt-3 grid gap-1 sm:grid-cols-2">{#each places as place (place)}<li class="break-words">{place}</li>{/each}</ul>
-      </details>
+      </Fold>
     {/if}
   </section>
 {:else if round.phase === 'vote'}

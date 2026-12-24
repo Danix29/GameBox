@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { BUILTIN_SLUGS } from '../constants.ts';
 import { parseCsv, stripFormulaPrefix } from '../csv.ts';
 import { visibilitySchema } from '../schemas.ts';
@@ -24,31 +24,26 @@ export function problemOfCard(game: PartyGame, card: PackCard): 'too_long' | 'ne
   return (game === 'tabu' || game === 'espia') && (card.list?.length ?? 0) < 3 ? 'needs_list' : null;
 }
 
-export const packInputSchema = z
-  .strictObject({
-    id: idSchema,
-    game_type: z.enum(BUILTIN_SLUGS),
-    title: z.string().trim().min(1).max(60),
-    age_tier: z.enum(PACK_TIERS),
-    words: z.array(packCardSchema).min(1).max(PACK_CARDS_MAX),
-    owner_group_id: idSchema.nullable(),
-    visibility: visibilitySchema,
-  })
-  .refine(({ game_type, words }) => words.every((card) => problemOfCard(game_type, card) === null), {
-    message: 'A card lacks something that the game needs',
-    path: ['words'],
-  })
-  // One byte per ASCII character and up to three for the rest, without needing TextEncoder.
-  .refine(({ words }) => byteLength(JSON.stringify(words)) <= PACK_BYTES_MAX, { path: ['words'] })
-  .refine(({ visibility, owner_group_id }) => visibility !== 'group' || owner_group_id !== null, {
-    path: ['owner_group_id'],
-  });
+export const packInputSchema = z.strictObject({
+  id: idSchema,
+  game_type: z.enum(BUILTIN_SLUGS),
+  title: z.string().check(z.trim(), z.minLength(1), z.maxLength(60)),
+  age_tier: z.enum(PACK_TIERS),
+  words: z.array(packCardSchema).check(z.minLength(1), z.maxLength(PACK_CARDS_MAX)),
+  owner_group_id: z.nullable(idSchema),
+  visibility: visibilitySchema,
+}).check(z.refine(({ game_type, words }) => words.every((card) => problemOfCard(game_type, card) === null), {
+  message: 'A card lacks something that the game needs',
+  path: ['words'],
+}), z.refine(({ words }) => byteLength(JSON.stringify(words)) <= PACK_BYTES_MAX, { path: ['words'] }), z.refine(({ visibility, owner_group_id }) => visibility !== 'group' || owner_group_id !== null, {
+  path: ['owner_group_id'],
+}));
 export type PackInput = z.infer<typeof packInputSchema>;
 
 /** Row of list_party_packs(). */
-export const partyPackSchema = packInputSchema.safeExtend({
+export const partyPackSchema = z.safeExtend(packInputSchema, {
   is_mine: z.boolean(),
-  owner_name: z.string().nullable(),
+  owner_name: z.nullable(z.string()),
   updated_at: timestampSchema,
 });
 export type PartyPack = z.infer<typeof partyPackSchema>;
@@ -125,17 +120,17 @@ function readRows(text: string): unknown[] {
 }
 
 const looseCardSchema = z.union([
-  z.string().transform((text) => ({ text, hint: undefined, list: undefined })),
+  z.pipe(z.string(), z.transform((text) => ({ text, hint: undefined, list: undefined }))),
   z.object({
     text: z.string(),
-    hint: z.string().optional(),
-    list: z.array(z.string()).optional(),
+    hint: z.optional(z.string()),
+    list: z.optional(z.array(z.string())),
   }),
 ]);
 const looseFileSchema = z.object({
-  title: z.string().optional(),
-  game_type: z.enum(BUILTIN_SLUGS).optional().catch(undefined),
-  age_tier: z.enum(PACK_TIERS).optional().catch(undefined),
+  title: z.optional(z.string()),
+  game_type: z.catch(z.optional(z.enum(BUILTIN_SLUGS)), undefined),
+  age_tier: z.catch(z.optional(z.enum(PACK_TIERS)), undefined),
   words: z.array(z.unknown()),
 });
 

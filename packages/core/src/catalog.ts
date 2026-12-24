@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import {
   BUILTIN_SLUGS,
   GAME_KINDS,
@@ -17,9 +17,9 @@ import { visibilitySchema } from './schemas.ts';
 
 const idSchema = z.uuid();
 const timestampSchema = z.iso.datetime({ offset: true });
-const numericIdSchema = z.string().regex(/^[1-9][0-9]{0,9}$/);
-const intBetween = (min: number, max: number) => z.number().int().min(min).max(max);
-const httpsUrlSchema = z.url({ protocol: /^https$/ }).max(500);
+const numericIdSchema = z.string().check(z.regex(/^[1-9][0-9]{0,9}$/));
+const intBetween = (min: number, max: number) => z.int().check(z.gte(min), z.lte(max));
+const httpsUrlSchema = z.url({ protocol: /^https$/ }).check(z.maxLength(500));
 
 export const gameKindSchema = z.enum(GAME_KINDS);
 export const libraryStatusSchema = z.enum(LIBRARY_STATUSES);
@@ -27,39 +27,30 @@ export const subscriptionSourceSchema = z.enum(SUBSCRIPTION_SOURCES);
 export const multiplayerModeSchema = z.enum(MULTIPLAYER_MODES);
 export const motivationSchema = z.enum(MOTIVATIONS);
 
-export const steamIdSchema = z.string().regex(/^7656119[0-9]{10}$/);
-export const bggUsernameSchema = z
-  .string()
-  .trim()
-  .regex(/^[\p{L}\p{N}_ .-]{1,40}$/u);
+export const steamIdSchema = z.string().check(z.regex(/^7656119[0-9]{10}$/));
+export const bggUsernameSchema = z.string().check(z.trim(), z.regex(/^[\p{L}\p{N}_ .-]{1,40}$/u));
 
 /** Hosts the database accepts. Any other host could track the people who see the cover. */
 const COVER_URL =
   /^https:\/\/((cdn\.(akamai|cloudflare)|shared\.(akamai|cloudflare|fastly))\.steamstatic\.com|images\.igdb\.com|cf\.geekdo-images\.com)\//;
 const MANUAL_COVER = /^manual-covers\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.webp$/;
 
-export const coverUrlSchema = z
-  .string()
-  .max(500)
-  .refine((url) => COVER_URL.test(url) || MANUAL_COVER.test(url));
+export const coverUrlSchema = z.string().check(z.maxLength(500), z.refine((url) => COVER_URL.test(url) || MANUAL_COVER.test(url)));
 
 export const externalIdsSchema = z.strictObject({
-  bgg_id: numericIdSchema.optional(),
-  igdb_id: numericIdSchema.optional(),
-  steam_appid: numericIdSchema.optional(),
-  android_pkg: z
-    .string()
-    .regex(/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/)
-    .optional(),
+  bgg_id: z.optional(numericIdSchema),
+  igdb_id: z.optional(numericIdSchema),
+  steam_appid: z.optional(numericIdSchema),
+  android_pkg: z.optional(z.string().check(z.regex(/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/))),
   /** Only on the party games of the app. Nobody can write it. */
-  builtin_slug: z.enum(BUILTIN_SLUGS).optional(),
+  builtin_slug: z.optional(z.enum(BUILTIN_SLUGS)),
 });
 
 export const platformSchema = z.object({
-  id: z.string().regex(/^[a-z0-9_]{2,40}$/),
+  id: z.string().check(z.regex(/^[a-z0-9_]{2,40}$/)),
   name: z.string(),
   family: z.enum(PLATFORM_FAMILIES),
-  sort_order: z.number().int(),
+  sort_order: z.int(),
 });
 
 const playerRangeIsValid = (game: { min_players: number | null; max_players: number | null }) =>
@@ -68,25 +59,25 @@ const playerRangeIssue = { message: 'The range of players is inverted', path: ['
 
 const descriptiveFields = {
   kind: gameKindSchema,
-  parent_game_id: idSchema.nullable(),
+  parent_game_id: z.nullable(idSchema),
   standalone_playable: z.boolean(),
-  title: z.string().trim().min(1).max(200),
-  cover_url: coverUrlSchema.nullable(),
-  min_players: intBetween(1, 999).nullable(),
-  max_players: intBetween(1, 999).nullable(),
-  best_players: z.array(intBetween(1, 999)).max(20).nullable(),
-  min_age: intBetween(0, 21).nullable(),
-  pegi_rating: z.literal(PEGI_RATINGS).nullable(),
-  duration_min: intBetween(1, 10_000).nullable(),
-  setup_min: intBetween(0, 1000).nullable(),
-  weight: z.number().min(1).max(5).nullable(),
+  title: z.string().check(z.trim(), z.minLength(1), z.maxLength(200)),
+  cover_url: z.nullable(coverUrlSchema),
+  min_players: z.nullable(intBetween(1, 999)),
+  max_players: z.nullable(intBetween(1, 999)),
+  best_players: z.nullable(z.array(intBetween(1, 999)).check(z.maxLength(20))),
+  min_age: z.nullable(intBetween(0, 21)),
+  pegi_rating: z.nullable(z.literal(PEGI_RATINGS)),
+  duration_min: z.nullable(intBetween(1, 10_000)),
+  setup_min: z.nullable(intBetween(0, 1000)),
+  weight: z.nullable(z.number().check(z.gte(1), z.lte(5))),
   motivations: z.array(motivationSchema),
-  table_space: z.enum(TABLE_SPACES).nullable(),
-  noise_level: z.enum(NOISE_LEVELS).nullable(),
+  table_space: z.nullable(z.enum(TABLE_SPACES)),
+  noise_level: z.nullable(z.enum(NOISE_LEVELS)),
   multiplayer_mode: multiplayerModeSchema,
-  rules_pdf_url: httpsUrlSchema.nullable(),
-  tutorial_video_url: httpsUrlSchema.nullable(),
-  quick_rules_md: z.string().max(4000).nullable(),
+  rules_pdf_url: z.nullable(httpsUrlSchema),
+  tutorial_video_url: z.nullable(httpsUrlSchema),
+  quick_rules_md: z.nullable(z.string().check(z.maxLength(4000))),
 };
 
 export const gameSchema = z.object({
@@ -95,7 +86,7 @@ export const gameSchema = z.object({
   normalized_title: z.string(),
   external_ids: externalIdsSchema,
   is_custom: z.boolean(),
-  is_mine: z.boolean().default(false),
+  is_mine: z._default(z.boolean(), false),
   created_at: timestampSchema,
   updated_at: timestampSchema,
 });
@@ -108,53 +99,48 @@ export const crossplayEntrySchema = z.object({
 
 export const gameTranslationSchema = z.object({
   game_id: idSchema,
-  lang: z.string().regex(/^[a-z]{2}$/),
-  description: z.string().nullable(),
-  quick_rules_md: z.string().nullable(),
-  source_hash: z.string().nullable(),
+  lang: z.string().check(z.regex(/^[a-z]{2}$/)),
+  description: z.nullable(z.string()),
+  quick_rules_md: z.nullable(z.string()),
+  source_hash: z.nullable(z.string()),
   translated_at: timestampSchema,
 });
 
 /** What a person can write about a game of their own. Accepted by push_library_changes(). */
-export const customGameInputSchema = z
-  .strictObject({
-    id: idSchema,
-    ...descriptiveFields,
-    description: z.string().trim().max(8000),
-    crossplay: z.array(crossplayEntrySchema.omit({ game_id: true })).max(50),
-  })
-  .refine(playerRangeIsValid, playerRangeIssue)
-  .refine((game) => game.parent_game_id !== game.id, { path: ['parent_game_id'] });
+export const customGameInputSchema = z.strictObject({
+  id: idSchema,
+  ...descriptiveFields,
+  description: z.string().check(z.trim(), z.maxLength(8000)),
+  crossplay: z.array(z.omit(crossplayEntrySchema, { game_id: true })).check(z.maxLength(50)),
+}).check(z.refine(playerRangeIsValid, playerRangeIssue), z.refine((game) => game.parent_game_id !== game.id, { path: ['parent_game_id'] }));
 
 const libraryItemFields = {
   id: idSchema,
-  owner_user_id: idSchema.nullable(),
-  owner_group_id: idSchema.nullable(),
+  owner_user_id: z.nullable(idSchema),
+  owner_group_id: z.nullable(idSchema),
   game_id: idSchema,
   platform_id: z.string(),
   status: libraryStatusSchema,
-  subscription_source: subscriptionSourceSchema.nullable(),
-  edition_language: z.string().max(40).nullable(),
-  text_dependency: z.enum(TEXT_DEPENDENCIES).nullable(),
+  subscription_source: z.nullable(subscriptionSourceSchema),
+  edition_language: z.nullable(z.string().check(z.maxLength(40))),
+  text_dependency: z.nullable(z.enum(TEXT_DEPENDENCIES)),
   knows_rules: z.boolean(),
   visibility: visibilitySchema,
-  personal_rating: intBetween(1, 5).nullable(),
+  personal_rating: z.nullable(intBetween(1, 5)),
   // Absent when reading someone else's library.
-  lent_to_profile_id: idSchema.nullable().default(null),
-  lent_to_name: z.string().max(60).nullable().default(null),
-  notes: z.string().max(2000).nullable().default(null),
+  lent_to_profile_id: z._default(z.nullable(idSchema), null),
+  lent_to_name: z._default(z.nullable(z.string().check(z.maxLength(60))), null),
+  notes: z._default(z.nullable(z.string().check(z.maxLength(2000))), null),
   created_at: timestampSchema,
   updated_at: timestampSchema,
-  client_updated_at: timestampSchema.nullable().default(null),
-  deleted_at: timestampSchema.nullable(),
+  client_updated_at: z._default(z.nullable(timestampSchema), null),
+  deleted_at: z.nullable(timestampSchema),
 };
 
-export const libraryItemSchema = z
-  .object(libraryItemFields)
-  .refine((item) => (item.owner_user_id === null) !== (item.owner_group_id === null), {
-    message: 'An item belongs to one person or to one group',
-    path: ['owner_user_id'],
-  });
+export const libraryItemSchema = z.object(libraryItemFields).check(z.refine((item) => (item.owner_user_id === null) !== (item.owner_group_id === null), {
+  message: 'An item belongs to one person or to one group',
+  path: ['owner_user_id'],
+}));
 
 const gameBundleFields = {
   games: z.array(gameSchema),
@@ -179,7 +165,7 @@ export const pushResultSchema = z.array(
     type: z.enum(['game', 'item']),
     id: idSchema,
     status: z.enum(['ok', 'stale', 'rejected']),
-    reason: z.string().nullable(),
+    reason: z.nullable(z.string()),
   }),
 );
 
@@ -187,8 +173,8 @@ export const pushResultSchema = z.array(
 export const externalGameSchema = z.object({
   kind: gameKindSchema,
   title: descriptiveFields.title,
-  external_ids: externalIdsSchema.refine((ids) => Object.values(ids).some(Boolean)),
-  cover_url: coverUrlSchema.nullable(),
+  external_ids: externalIdsSchema.check(z.refine((ids) => Object.values(ids).some(Boolean))),
+  cover_url: z.nullable(coverUrlSchema),
   min_players: descriptiveFields.min_players,
   max_players: descriptiveFields.max_players,
   best_players: descriptiveFields.best_players,
@@ -199,9 +185,9 @@ export const externalGameSchema = z.object({
   motivations: descriptiveFields.motivations,
   multiplayer_mode: multiplayerModeSchema,
   standalone_playable: z.boolean(),
-  description: z.string().max(TRANSLATE_TEXT_MAX).nullable(),
+  description: z.nullable(z.string().check(z.maxLength(TRANSLATE_TEXT_MAX))),
   /** Base games this one expands, as the provider names them. */
-  parents: z.array(z.object({ external_ids: externalIdsSchema, title: z.string().min(1) })),
+  parents: z.array(z.object({ external_ids: externalIdsSchema, title: z.string().check(z.minLength(1)) })),
 });
 
 export const EXTERNAL_PROVIDERS = ['bgg', 'steam', 'igdb'] as const;
@@ -215,7 +201,7 @@ export const externalSyncResultSchema = z.object({
       game: externalGameSchema,
       platform_id: z.string(),
       status: libraryStatusSchema,
-      personal_rating: intBetween(1, 5).nullable(),
+      personal_rating: z.nullable(intBetween(1, 5)),
     }),
   ),
 });
@@ -233,16 +219,16 @@ export const bggSearchResultSchema = z.object({
     z.object({
       bggId: numericIdSchema,
       title: descriptiveFields.title,
-      year: intBetween(-10_000, 3000).nullable(),
+      year: z.nullable(intBetween(-10_000, 3000)),
       isExpansion: z.boolean(),
     }),
   ),
 });
 
 export const translateRequestSchema = z.strictObject({
-  text: z.string().trim().min(1).max(TRANSLATE_TEXT_MAX),
+  text: z.string().check(z.trim(), z.minLength(1), z.maxLength(TRANSLATE_TEXT_MAX)),
 });
-export const translateResponseSchema = z.object({ text: z.string().min(1) });
+export const translateResponseSchema = z.object({ text: z.string().check(z.minLength(1)) });
 
 export const PROXY_ERROR_CODES = [
   'UNAUTHORIZED',
@@ -267,11 +253,11 @@ export const PROXY_ERROR_CODES = [
 ] as const;
 export const proxyErrorSchema = z.object({
   code: z.enum(PROXY_ERROR_CODES),
-  provider: z.string().optional(),
+  provider: z.optional(z.string()),
   /** Only in the two limits of photo scans. */
-  canBypass: z.boolean().optional(),
-  used: z.number().int().optional(),
-  limit: z.number().int().optional(),
+  canBypass: z.optional(z.boolean()),
+  used: z.optional(z.int()),
+  limit: z.optional(z.int()),
 });
 
 export type Platform = z.infer<typeof platformSchema>;

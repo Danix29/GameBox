@@ -19,10 +19,10 @@ export function parseAllowedOrigins(raw: string | undefined): ReadonlySet<string
   return new Set(origins);
 }
 
+/** Every answer is made here, so its headers can still change: no copy is needed. */
 function withHeaders(response: Response, headers: Record<string, string>): Response {
-  const copy = new Response(response.body, response);
-  for (const [name, value] of Object.entries(headers)) copy.headers.set(name, value);
-  return copy;
+  for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
+  return response;
 }
 
 /**
@@ -30,11 +30,19 @@ function withHeaders(response: Response, headers: Record<string, string>): Respo
  * Requests without Origin (health checks, curl) pass, but get no CORS headers.
  */
 export function withCors(handler: Handler): Handler {
+  // The configuration is the same text in every request.
+  let raw: string | undefined;
+  let allowed = parseAllowedOrigins(raw);
+  const isAllowed = (origin: string, configured: string | undefined) => {
+    if (configured !== raw) allowed = parseAllowedOrigins((raw = configured));
+    return allowed.has(origin);
+  };
+
   return async (request, env) => {
     const origin = request.headers.get('Origin');
     if (origin === null) return withHeaders(await handler(request, env), { Vary: 'Origin' });
 
-    if (!parseAllowedOrigins(env.ALLOWED_ORIGINS).has(origin)) {
+    if (!isAllowed(origin, env.ALLOWED_ORIGINS)) {
       return new ProxyError(403, 'FORBIDDEN_ORIGIN', { headers: { Vary: 'Origin' } }).toResponse();
     }
 

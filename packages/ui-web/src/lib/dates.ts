@@ -1,3 +1,5 @@
+import { formatDate } from './formats.ts';
+
 /** `YYYY-MM-DDTHH:mm` in the time of this device. */
 export function toLocalInput(date: Date): string {
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
@@ -5,7 +7,6 @@ export function toLocalInput(date: Date): string {
 }
 
 const FRIDAY = 5;
-const WEEKDAY = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'long' });
 
 /** «Viernes, 2 de enero» and the two days after it. During a weekend, what is left of it and the next one. */
 export function nextWeekend(now: Date): string[] {
@@ -17,7 +18,7 @@ export function nextWeekend(now: Date): string[] {
   // Saturday or Sunday leave too little to choose from.
   if (isWeekend) days.push(...[5, 6, 7].map((day) => day + untilSunday));
   return days.map((offset) => {
-    const text = WEEKDAY.format(new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset));
+    const text = formatDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset), 'weekend');
     return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
   });
 }

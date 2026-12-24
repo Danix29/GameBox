@@ -1,4 +1,4 @@
-import { supabase } from '../supabase.ts';
+import { openChannel, type Channel } from '../channel.ts';
 
 /**
  * Everything that phones tell each other. `room` comes from the server, and says to read again.
@@ -15,55 +15,17 @@ export interface TableListener {
   onconnection: (isConnected: boolean) => void;
 }
 
-export interface TableChannel {
-  /** Lost without a connection: nothing goes through the database. */
-  send: (event: TableEvent, payload: Record<string, unknown>) => void;
-  close: () => void;
-}
+export type TableChannel = Channel<TableEvent>;
 
 /** The private channel of a room. Its name changes when someone leaves, so they stop hearing it. */
-export function joinTable(
+export const joinTable = (
   { id, channel_epoch }: { id: string; channel_epoch: number },
   memberId: string,
   listener: TableListener,
-): TableChannel {
-  const client = supabase();
-  const channel = client.channel(`table:${id}:${channel_epoch}`, {
-    config: { private: true, presence: { key: memberId }, broadcast: { self: false } },
+): TableChannel =>
+  openChannel(`table:${id}:${channel_epoch}`, {
+    events: TABLE_EVENTS,
+    onevent: listener.onmessage,
+    onconnection: listener.onconnection,
+    presence: { key: memberId, onchange: listener.onpresence },
   });
-  let isOpen = true;
-  let isConnected = false;
-
-  for (const event of TABLE_EVENTS) {
-    channel.on('broadcast', { event }, ({ payload }: { payload?: unknown }) => {
-      if (isOpen) listener.onmessage(event, payload);
-    });
-  }
-  channel.on('presence', { event: 'sync' }, () => {
-    if (isOpen) listener.onpresence(Object.keys(channel.presenceState()));
-  });
-
-  void client.realtime
-    .setAuth()
-    .catch((error: unknown) => console.warn('Realtime without a fresh token', error))
-    .then(() => {
-      if (!isOpen) return;
-      channel.subscribe((status) => {
-        if (!isOpen) return;
-        isConnected = status === 'SUBSCRIBED';
-        listener.onconnection(isConnected);
-        if (isConnected) void channel.track({});
-      });
-    });
-
-  return {
-    // Without the check the library would send it by HTTP, one request for each stroke.
-    send: (event, payload) => {
-      if (isOpen && isConnected) void channel.send({ type: 'broadcast', event, payload });
-    },
-    close: () => {
-      isOpen = false;
-      void client.removeChannel(channel);
-    },
-  };
-}

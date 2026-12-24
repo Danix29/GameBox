@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { TinderRoomView } from '@gamebox/core';
+  import Fold from '../../lib/components/Fold.svelte';
   import { untrack } from 'svelte';
   import { Action } from '../../lib/action.svelte.ts';
   import AdvancedFilters from '../../lib/components/AdvancedFilters.svelte';
@@ -119,12 +120,11 @@
         {/if}
       </div>
     </section>
-    <details>
-      <summary class="btn btn-quiet w-fit">Más filtros</summary>
+    <Fold label="Más filtros" summaryClass="btn btn-quiet w-fit">
       <div class="mt-3">
         <AdvancedFilters filters={setup.choices.filters} onfilter={(patch) => setup.filter(patch)} />
       </div>
-    </details>
+    </Fold>
     <RulePicker {setup} {circle} {mode} isNew={room === null} />
 
     {#if action.error}<p class="text-danger" role="alert">{action.error}</p>{/if}

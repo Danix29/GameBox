@@ -9,6 +9,7 @@
   } from '@gamebox/core';
   import { Action } from '../../lib/action.svelte.ts';
   import BggCredit from '../../lib/components/BggCredit.svelte';
+  import Fold from '../../lib/components/Fold.svelte';
   import { UserError } from '../../lib/errors.ts';
   import { setCrossplay, upsertGames } from '../../lib/library-api.ts';
   import { librarySync } from '../../lib/library-sync.svelte.ts';
@@ -364,15 +365,14 @@
               </ul>
             {/if}
           {:else}
-            <details class="mt-1">
-              <summary class="w-fit cursor-pointer py-1 font-semibold">Indicar el juego cruzado</summary>
+            <Fold label="Indicar el juego cruzado" class="mt-1">
               <CrossplayEditor bind:rows={newMatrix} />
               <button class="btn mt-3" disabled={savingMatrix.busy || newMatrix.length === 0} onclick={saveMatrix}>
                 Guardar juego cruzado
               </button>
               <p class="hint mt-2">Lo verá todo el mundo y solo se puede rellenar una vez.</p>
               {#if savingMatrix.error}<p class="text-danger" role="alert">{savingMatrix.error}</p>{/if}
-            </details>
+            </Fold>
           {/if}
         </section>
       {/if}

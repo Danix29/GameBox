@@ -9,7 +9,7 @@ import {
   type TinderFilterPatch,
   type TinderVoteKind,
 } from '@gamebox/core';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { networkFirst } from '../../lib/cache.ts';
 import { check, rpc } from '../../lib/supabase.ts';
 

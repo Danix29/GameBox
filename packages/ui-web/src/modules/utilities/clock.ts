@@ -6,14 +6,14 @@ import {
   startClock,
   type ClockState,
 } from '@gamebox/core/table/clock';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { Logic } from '../../lib/board.svelte.ts';
 
 const actionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('go') }),
   z.object({ type: z.literal('pause') }),
   /** `turn`: the one being passed, so two people at once do not skip someone. */
-  z.object({ type: z.literal('pass'), turn: z.number().int().min(0) }),
+  z.object({ type: z.literal('pass'), turn: z.int().check(z.gte(0)) }),
   z.object({ type: z.literal('reset') }),
   z.object({ type: z.literal('start'), clock: clockStateSchema }),
 ]);

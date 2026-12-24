@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Fold from '../../lib/components/Fold.svelte';
   import { daysUntilDue, isOpenBorrow, type BorrowRequest } from '@gamebox/core';
   import { activity } from '../../lib/activity.svelte.ts';
   import { countLabel } from '../../lib/labels.ts';
@@ -13,17 +14,21 @@
     status === 'handed_over' && due_date !== null && daysUntilDue(due_date, today) < 0;
   /** What has to come back first goes first, and what has no date goes last. */
   const open = $derived(
-    loans.filter(isOpenBorrow).sort((a, b) => (a.due_date ?? '9').localeCompare(b.due_date ?? '9')),
+    loans.filter(isOpenBorrow).sort((a, b) => {
+      const [one, other] = [a.due_date ?? '9', b.due_date ?? '9'];
+      return one < other ? -1 : Number(one > other);
+    }),
   );
   const lent = $derived(open.filter((loan) => loan.is_lender));
   const borrowed = $derived(open.filter((loan) => !loan.is_lender));
   const late = $derived(open.filter(isLate));
+  const handedOver = $derived(new Set(lent.flatMap(({ status, game }) => (status === 'handed_over' && game ? [game.id] : []))));
   /** Lent by hand, to someone who may not even use GameBox. */
   const byHand = $derived(
     (library.items ?? []).flatMap((item) => {
       const game = library.catalog.games.get(item.game_id);
       return item.status === 'lent_out' && item.deleted_at === null && game ? [{ item, game }] : [];
-    }).filter(({ item }) => !lent.some(({ status, game }) => status === 'handed_over' && game?.id === item.game_id)),
+    }).filter(({ item }) => !handedOver.has(item.game_id)),
   );
   const closed = $derived(loans.filter((loan) => !isOpenBorrow(loan)));
 </script>
@@ -76,10 +81,9 @@
       {#if borrowed.length > 0}{@render list(borrowed)}{:else}<p class="text-muted">No tienes ninguno pedido.</p>{/if}
     </section>
     {#if closed.length > 0}
-      <details>
-        <summary class="w-fit cursor-pointer py-1 font-semibold">Terminados ({closed.length})</summary>
+      <Fold label="Terminados ({closed.length})">
         <div class="mt-3">{@render list(closed)}</div>
-      </details>
+      </Fold>
     {/if}
   </div>
 {/if}

@@ -1,5 +1,5 @@
 import { DEFAULT_PUSH_PREFS, pushPrefsSchema, type PushPrefs } from '@gamebox/core';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { UserError } from './errors.ts';
 import { runtime } from './native/runtime.ts';
 import { PUSH_PUBLIC_KEY, rpc, supabase, unwrap } from './supabase.ts';
@@ -62,7 +62,7 @@ export async function readPushPrefs(): Promise<PushPrefs | null> {
   if (!subscription) return null;
   const rows = z.array(z.object({ prefs: pushPrefsSchema })).parse(
     await unwrap(
-      supabase().from('push_subscriptions').select('prefs').eq('endpoint', subscription.endpoint),
+      supabase().rest.from('push_subscriptions').select('prefs').eq('endpoint', subscription.endpoint),
     ),
   );
   return rows[0]?.prefs ?? null;

@@ -22,7 +22,9 @@
     activity.achievements.filter(({ id }) => librarySync.unlocked.includes(id)),
   );
 
-  $effect(() => activity.connect());
+  $effect(() => activity.connectNotices());
+  // Their names are only needed to celebrate them.
+  $effect(() => (librarySync.unlocked.length > 0 ? activity.connect() : undefined));
   // On the icon of the installed app, where the system allows it.
   $effect(() => {
     if (!('setAppBadge' in navigator)) return;
@@ -36,8 +38,8 @@
     reading.run(async () => {
       await markRead(ids);
       const read_at = new Date().toISOString();
-      const rows = ids ? db.notification_inbox.where('id').anyOf(ids) : db.notification_inbox;
-      await rows.filter((notice) => notice.read_at === null).modify({ read_at });
+      const unreadIds = activity.notices.filter(({ id, read_at: at }) => at === null && (ids?.includes(id) ?? true));
+      await db.notification_inbox.bulkUpdate(unreadIds.map(({ id }) => ({ key: id, changes: { read_at } })));
     });
 
   function open(id: string, isUnread: boolean) {

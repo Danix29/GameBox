@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { createSeats, SEATS_MAX, seatSchema, type Seat } from './seats.ts';
 
 export const SCORE_ROWS_MAX = 60;
@@ -36,20 +36,16 @@ export const SCORE_TEMPLATES = {
 export type ScoreTemplateId = keyof typeof SCORE_TEMPLATES;
 const TEMPLATE_IDS = Object.keys(SCORE_TEMPLATES) as ScoreTemplateId[];
 
-export const scoreSheetSchema = z
-  .object({
-    template: z.enum(TEMPLATE_IDS),
-    players: z.array(seatSchema).min(1).max(SEATS_MAX),
-    rows: z.array(z.string().min(1).max(40)).min(1).max(SCORE_ROWS_MAX),
-    /** One list per row, in the order of the players. */
-    cells: z.array(z.array(z.number().int().min(-SCORE_MAX).max(SCORE_MAX)).max(SEATS_MAX)).max(SCORE_ROWS_MAX),
-    goal: z.number().int().min(1).max(SCORE_MAX).nullable(),
-    lowestWins: z.boolean(),
-  })
-  .refine(
-    ({ players, rows, cells }) =>
-      cells.length === rows.length && cells.every((row) => row.length === players.length),
-  );
+export const scoreSheetSchema = z.object({
+  template: z.enum(TEMPLATE_IDS),
+  players: z.array(seatSchema).check(z.minLength(1), z.maxLength(SEATS_MAX)),
+  rows: z.array(z.string().check(z.minLength(1), z.maxLength(40))).check(z.minLength(1), z.maxLength(SCORE_ROWS_MAX)),
+  /** One list per row, in the order of the players. */
+  cells: z.array(z.array(z.int().check(z.gte(-SCORE_MAX), z.lte(SCORE_MAX))).check(z.maxLength(SEATS_MAX))).check(z.maxLength(SCORE_ROWS_MAX)),
+  goal: z.nullable(z.int().check(z.gte(1), z.lte(SCORE_MAX))),
+  lowestWins: z.boolean(),
+}).check(z.refine(({ players, rows, cells }) =>
+    cells.length === rows.length && cells.every((row) => row.length === players.length)));
 export type ScoreSheet = z.infer<typeof scoreSheetSchema>;
 
 const emptyRow = (players: readonly Seat[]) => players.map(() => 0);
@@ -133,16 +129,11 @@ export function rankScores({ players, cells, goal, lowestWins }: ScoreSheet): Sc
 // Lives and resources ---------------------------------------------------------
 
 export const COUNTERS_MAX = 6;
-export const counterBoardSchema = z
-  .object({
-    labels: z.array(z.string().min(1).max(20)).min(1).max(COUNTERS_MAX),
-    start: z.number().int().min(0).max(9999),
-    players: z
-      .array(seatSchema.extend({ values: z.array(z.number().int().min(-999).max(9999)).max(COUNTERS_MAX) }))
-      .min(1)
-      .max(SEATS_MAX),
-  })
-  .refine(({ labels, players }) => players.every(({ values }) => values.length === labels.length));
+export const counterBoardSchema = z.object({
+  labels: z.array(z.string().check(z.minLength(1), z.maxLength(20))).check(z.minLength(1), z.maxLength(COUNTERS_MAX)),
+  start: z.int().check(z.gte(0), z.lte(9999)),
+  players: z.array(z.extend(seatSchema, { values: z.array(z.int().check(z.gte(-999), z.lte(9999))).check(z.maxLength(COUNTERS_MAX)) })).check(z.minLength(1), z.maxLength(SEATS_MAX)),
+}).check(z.refine(({ labels, players }) => players.every(({ values }) => values.length === labels.length)));
 export type CounterBoard = z.infer<typeof counterBoardSchema>;
 
 /** The first counter starts with the lives; the rest are resources, from zero. */

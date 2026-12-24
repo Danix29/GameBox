@@ -1,33 +1,33 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { shuffle, type Random } from '../random.ts';
 import { SEATS_MAX, seatSchema, type Seat } from '../table/seats.ts';
 import { WEREWOLF_ROLES, type Secret, type WerewolfRole } from './secrets.ts';
 
-const idSchema = z.string().min(1).max(40);
+const idSchema = z.string().check(z.minLength(1), z.maxLength(40));
 export const NIGHT_STEPS = ['guard', 'seer', 'wolf', 'witch'] as const;
 export type NightStep = (typeof NIGHT_STEPS)[number];
 
 /** Run by whoever narrates, on one phone. It holds every role, so it must never be shared. */
 export const werewolfSchema = z.object({
-  players: z.array(seatSchema.extend({ role: z.enum(WEREWOLF_ROLES), isAlive: z.boolean() })).min(5).max(SEATS_MAX),
+  players: z.array(z.extend(seatSchema, { role: z.enum(WEREWOLF_ROLES), isAlive: z.boolean() })).check(z.minLength(5), z.maxLength(SEATS_MAX)),
   phase: z.enum(['cards', 'night', 'dawn', 'day', 'over']),
-  seen: z.number().int().min(0).max(SEATS_MAX),
-  night: z.number().int().min(0),
-  step: z.enum(NIGHT_STEPS).nullable(),
+  seen: z.int().check(z.gte(0), z.lte(SEATS_MAX)),
+  night: z.int().check(z.gte(0)),
+  step: z.nullable(z.enum(NIGHT_STEPS)),
   /** Choices of this night. */
-  guardedId: idSchema.nullable(),
-  victimId: idSchema.nullable(),
+  guardedId: z.nullable(idSchema),
+  victimId: z.nullable(idSchema),
   /** The guard cannot choose the same person two nights in a row. */
-  lastGuardedId: idSchema.nullable(),
+  lastGuardedId: z.nullable(idSchema),
   hasHeal: z.boolean(),
   hasPoison: z.boolean(),
   isHealed: z.boolean(),
-  poisonedId: idSchema.nullable(),
+  poisonedId: z.nullable(idSchema),
   /** Who the seer looked at last. */
-  watchedId: idSchema.nullable(),
+  watchedId: z.nullable(idSchema),
   /** Who died last night, or was voted out today. */
   fallenIds: z.array(idSchema),
-  winner: z.enum(['wolves', 'village']).nullable(),
+  winner: z.nullable(z.enum(['wolves', 'village'])),
 });
 export type Werewolf = z.infer<typeof werewolfSchema>;
 export type WerewolfAction =

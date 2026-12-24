@@ -8,7 +8,7 @@ import {
   SCAN_PLATFORMS,
   type ShelfScanDetection,
 } from '@gamebox/core/shelf-scan';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { Deps } from '../env.ts';
 import { ProxyError, providerBusy } from '../errors.ts';
 import { callProvider, providerFailure, readLimitedBytes, readProviderJson } from '../upstream.ts';
@@ -39,6 +39,7 @@ export async function readPhoto(request: Request): Promise<Photo> {
   return { type, bytes };
 }
 
+/** `Uint8Array.toBase64` is missing in Node 22, the oldest version this repository supports. */
 function toBase64(bytes: Uint8Array): string {
   let binary = '';
   // In pieces: a function does not take 400,000 arguments.
@@ -82,7 +83,7 @@ const OUTPUT_SCHEMA = {
 
 const interactionSchema = z.object({
   status: z.string(),
-  steps: z.array(z.object({ type: z.string(), content: z.array(z.unknown()).optional().catch(undefined) })).default([]),
+  steps: z._default(z.array(z.object({ type: z.string(), content: z.catch(z.optional(z.array(z.unknown())), undefined) })), []),
 });
 const textSchema = z.object({ type: z.literal('text'), text: z.string() });
 

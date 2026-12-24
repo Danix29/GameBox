@@ -1,5 +1,5 @@
 import { spotifyUrlSchema, type MusicSearchQuery, type MusicSearchResult } from '@gamebox/core/music';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { Deps, Env } from '../env.ts';
 import { logEvent, ProxyError } from '../errors.ts';
 import { TtlCache } from '../ttl-cache.ts';
@@ -9,13 +9,13 @@ const TOKEN_URL = 'https://accounts.spotify.com/api/token';
 const SEARCH_URL = 'https://api.spotify.com/v1/search';
 const CACHE_TTL_MS = 60 * 60_000;
 
-const tokenSchema = z.object({ access_token: z.string().min(1), expires_in: z.number() });
+const tokenSchema = z.object({ access_token: z.string().check(z.minLength(1)), expires_in: z.number() });
 /** Spotify leaves holes in the list where there is something it does not share. */
 const resultSchema = z.object({ playlists: z.object({ items: z.array(z.unknown()) }) });
 const playlistSchema = z.object({
   id: z.string(),
-  name: z.string().trim().min(1),
-  owner: z.object({ display_name: z.string().nullish() }).optional(),
+  name: z.string().check(z.trim(), z.minLength(1)),
+  owner: z.optional(z.object({ display_name: z.nullish(z.string()) })),
 });
 
 type Suggestions = MusicSearchResult['playlists'];
@@ -63,11 +63,12 @@ export function createSpotify(deps: Deps) {
       const { SPOTIFY_CLIENT_ID: id, SPOTIFY_CLIENT_SECRET: secret } = env;
       if (!id || !secret) return [];
       const text = kind === 'video' ? `${q} soundtrack` : q;
-      const cached = results.get(text);
+      const key = text.toLowerCase();
+      const cached = results.get(key);
       if (cached) return cached;
       try {
         const found = await find(text, id, secret);
-        results.set(text, found, CACHE_TTL_MS);
+        results.set(key, found, CACHE_TTL_MS);
         return found;
       } catch (error) {
         if (!(error instanceof ProxyError)) logEvent('spotify_skipped', { reason: 'unexpected' });

@@ -1,15 +1,14 @@
 <script lang="ts">
   import type { Group } from '@gamebox/core';
-  import { z } from 'zod';
-  import * as api from '../../lib/api.ts';
+  import * as z from 'zod/mini';
   import Icon from '../../lib/components/Icon.svelte';
   import LoadFailed from '../../lib/components/LoadFailed.svelte';
   import { wantedGame } from '../../lib/game-link.ts';
   import { toUserMessage } from '../../lib/errors.ts';
   import { session } from '../../lib/session.svelte.ts';
-  import FriendLibraries from './FriendLibraries.svelte';
   import type { Owner } from '../../lib/importer.ts';
   import { library } from '../../lib/library.svelte.ts';
+  import { loadGroups } from '../../lib/people.ts';
   import { recall, remember } from '../../lib/remember.ts';
   import { toasts } from '../../lib/toasts.svelte.ts';
   import LibraryView from './LibraryView.svelte';
@@ -24,7 +23,7 @@
   type Tab = (typeof TABS)[number]['id'];
 
   let tab = $state<Tab>(recall('library-tab', z.enum(['mine', 'group', 'friends']), 'mine'));
-  let groups = $state.raw<Group[] | null>(null);
+  let groups = $state.raw<readonly Group[] | null>(null);
   let groupsError = $state('');
   let groupId = $state(recall('library-group', z.string(), ''));
   let isAdding = $state(false);
@@ -48,17 +47,20 @@
     remember('library-tab', id);
   }
 
-  async function loadGroups() {
+  async function showGroups() {
     groupsError = '';
     try {
-      const list = await api.listGroups();
+      const list = await loadGroups();
       if (!list.some(({ id }) => id === groupId)) groupId = list[0]?.id ?? '';
       groups = list;
     } catch (error) {
       groupsError = toUserMessage(error);
     }
   }
-  void loadGroups();
+  // My own shelf needs none of them.
+  $effect(() => {
+    if (tab === 'group' || isAdding) void showGroups();
+  });
 
   $effect(() => {
     if (!wantedGameId || !library.items) return;
@@ -79,7 +81,7 @@
   const add = () => (isAdding = true);
 </script>
 
-<svelte:window onhashchange={() => (wantedGameId = wantedGame(location.hash))} ononline={() => groupsError && void loadGroups()} />
+<svelte:window onhashchange={() => (wantedGameId = wantedGame(location.hash))} ononline={() => groupsError && void showGroups()} />
 
 <div class="flex flex-wrap items-center justify-between gap-3">
   <h1>Biblioteca</h1>
@@ -103,7 +105,11 @@
       recarga la página.
     </p>
   {:else if tab === 'friends'}
-    <FriendLibraries />
+    {#await import('./FriendLibraries.svelte') then { default: FriendLibraries }}
+      <FriendLibraries />
+    {:catch}
+      <p role="alert">No se ha podido abrir. Comprueba la conexión y vuelve a intentarlo.</p>
+    {/await}
   {:else if library.items === null}
     <p class="sr-only" role="status">Abriendo tu biblioteca…</p>
     <div class="ghosts" aria-hidden="true">{#each { length: 9 }, index (index)}<span></span>{/each}</div>
@@ -120,7 +126,7 @@
   {:else if groupsError}
     <div class="grid justify-items-start gap-3" role="alert">
       <p class="text-danger">{groupsError}</p>
-      <button class="btn btn-quiet" onclick={loadGroups}>Volver a intentarlo</button>
+      <button class="btn btn-quiet" onclick={showGroups}>Volver a intentarlo</button>
     </div>
   {:else if groups === null}
     <p class="text-muted" role="status">Buscando tus grupos…</p>

@@ -6,7 +6,7 @@ import {
   type ParticipantMeta,
   type RecommenderPool,
 } from '@gamebox/core';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { networkFirst, readSnapshot, writeSnapshot } from './cache.ts';
 import { isNetworkError } from './errors.ts';
 import { rpc, supabase, unwrap } from './supabase.ts';
@@ -14,7 +14,7 @@ import { rpc, supabase, unwrap } from './supabase.ts';
 /** Limit of both functions in migration 0006. */
 const PEOPLE_MAX = 50;
 
-const personPoolSchema = recommenderPoolSchema.omit({ overrides: true });
+const personPoolSchema = z.omit(recommenderPoolSchema, { overrides: true });
 export type PersonPool = z.infer<typeof personPoolSchema>;
 
 /** Kept one by one, so any combination of people already seen works without connection. */
@@ -54,15 +54,17 @@ export async function loadPools(profileIds: readonly string[]): Promise<Map<stri
       const answer = await rpc('get_recommender_pool', { profile_ids: batch, group_ids: [] });
       for (const [id, pool] of splitPool(recommenderPoolSchema.parse(answer), batch)) {
         pools.set(id, pool);
-        await writeSnapshot(poolKey(id), pool);
+        // The game chooser does not wait for the copies.
+        void writeSnapshot(poolKey(id), pool);
       }
     }
   } catch (error) {
     if (!isNetworkError(error)) throw error;
-    for (const id of profileIds) {
-      const stored = await readSnapshot(poolKey(id), personPoolSchema);
-      if (stored) pools.set(id, stored);
-    }
+    const stored = await Promise.all(profileIds.map((id) => readSnapshot(poolKey(id), personPoolSchema)));
+    profileIds.forEach((id, index) => {
+      const pool = stored[index];
+      if (pool) pools.set(id, pool);
+    });
   }
   return pools;
 }
@@ -93,7 +95,7 @@ export const loadOverrides = (): Promise<CommunityOverride[]> =>
   networkFirst('community-overrides', z.array(communityOverrideSchema), () =>
     unwrap(
       supabase()
-        .from('game_community_overrides')
+        .rest.from('game_community_overrides')
         .select('group_id, game_id, avg_duration_min, avg_weight, sample_count'),
     ),
   );

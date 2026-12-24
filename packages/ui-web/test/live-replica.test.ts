@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { Logic } from '../src/lib/board.svelte.ts';
 import { GREETING_MS, Replica } from '../src/lib/live/replica.ts';
 

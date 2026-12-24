@@ -1,6 +1,8 @@
 name = "gamebox-proxy"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
+# Half the code to read each time that Cloudflare wakes it up.
+minify = true
 
 # Public configuration only. Secrets go through `wrangler secret put`, or
 # `.dev.vars` locally, which Git ignores.

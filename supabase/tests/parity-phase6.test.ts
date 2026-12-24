@@ -84,7 +84,7 @@ describe('parity of Phase 6 between the database and packages/core', () => {
         await call('public.save_party_pack($1)', [asJson(input)]);
       }
     }
-    expect(partyPackSchema.array().parse(await call('public.list_party_packs()'))).toHaveLength(24);
+    expect(((await call('public.list_party_packs()')) as unknown[]).map((pack) => partyPackSchema.parse(pack))).toHaveLength(24);
     const card = { text: 'Playa', list: ['sol', 'mar', 'agua'] };
     const broken: [BuiltinSlug, unknown][] = [
       ['tabu', [{ text: 'Playa' }]], ['espia', [{ text: 'Playa', list: ['a', 'b'] }]], ['mimica', [{ ...card, more: 1 }]],

@@ -1,11 +1,11 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 
 /** Moments instead of ticks: a phone that sleeps for a while still tells the right time. */
 export const countdownSchema = z.object({
-  totalMs: z.number().int().min(1000).max(3_600_000),
-  remainingMs: z.number().min(0).max(3_600_000),
+  totalMs: z.int().check(z.gte(1000), z.lte(3_600_000)),
+  remainingMs: z.number().check(z.gte(0), z.lte(3_600_000)),
   /** Null while it is stopped. */
-  runningSince: z.number().nullable(),
+  runningSince: z.nullable(z.number()),
 });
 export type Countdown = z.infer<typeof countdownSchema>;
 

@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { canReuseGame, compareNames, customGameInputSchema, libraryStatusSchema, normalizeTitle, type Game } from '@gamebox/core';
-  import { z } from 'zod';
+  import { canReuseGame, compareKeys, customGameInputSchema, libraryStatusSchema, normalizeTitle, type Game } from '@gamebox/core';
+  import Fold from '../../lib/components/Fold.svelte';
+  import * as z from 'zod/mini';
   import { PEGI_RATINGS, type GameKind, type LibraryStatus } from '@gamebox/core/constants';
   import { Action } from '../../lib/action.svelte.ts';
   import { db } from '../../lib/db.ts';
@@ -115,7 +116,7 @@
     [...library.catalog.games.values()]
       .filter((other) =>
         other.id !== draft.id && other.parent_game_id === null && other.kind === draft.kind && canReuseGame(other))
-      .sort((a, b) => compareNames(a.normalized_title, b.normalized_title)),
+      .sort((a, b) => compareKeys(a.normalized_title, b.normalized_title)),
   );
 
   function changeKind(kind: GameKind) {
@@ -266,8 +267,7 @@
     <textarea class="input py-2" rows="3" bind:value={draft.quick_rules_md} maxlength="4000"></textarea>
   </label>
 
-  <details>
-    <summary class="w-fit cursor-pointer py-1 font-semibold">Qué ofrece y cómo se juega</summary>
+  <Fold label="Qué ofrece y cómo se juega">
     <div class="grid grid-cols-1 gap-4 pt-3 sm:grid-cols-2">
       <fieldset class="sm:col-span-2">
         <legend class="mb-2 font-semibold">Qué ofrece</legend>
@@ -329,10 +329,9 @@
         </select>
       </label>
     </div>
-  </details>
+  </Fold>
 
-  <details>
-    <summary class="w-fit cursor-pointer py-1 font-semibold">Enlaces, expansión y juego cruzado</summary>
+  <Fold label="Enlaces, expansión y juego cruzado">
     <div class="grid grid-cols-1 gap-4 pt-3">
       <label class="field">
         Reglas en PDF
@@ -362,7 +361,7 @@
         </fieldset>
       {/if}
     </div>
-  </details>
+  </Fold>
 
   {#if action.error}<p class="text-danger" role="alert">{action.error}</p>{/if}
   <button class="btn justify-self-start" disabled={action.busy || coverAction.busy}>

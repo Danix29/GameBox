@@ -36,7 +36,7 @@ beforeEach(async () => {
   vi.mocked(syncLibrary).mockReset().mockResolvedValue({ rejected: [] });
   vi.mocked(syncPlays).mockReset().mockResolvedValue({ rejected: [], unlocked: [] });
   await librarySync.start('me');
-  await settle();
+  await vi.waitFor(() => expect(librarySync.lastSync).not.toBeNull());
 });
 
 it('reads everything on opening, and not again a moment later', async () => {

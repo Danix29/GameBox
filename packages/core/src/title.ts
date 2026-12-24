@@ -10,5 +10,9 @@ export function normalizeTitle(raw: string): string {
   return key || raw.trim().toLowerCase();
 }
 
-/** Spanish order for names. One collator for the whole app: `localeCompare` builds its own each time. */
-export const compareNames: (a: string, b: string) => number = new Intl.Collator('es').compare;
+/** Order of the keys that normalizeTitle() writes. Without accents nor capitals no language is needed. */
+export const compareKeys = (a: string, b: string): number => (a < b ? -1 : Number(a > b));
+
+let collator: Intl.Collator | undefined;
+/** Spanish order for names. One collator for the whole app, built with the first list that needs it. */
+export const compareNames = (a: string, b: string): number => (collator ??= new Intl.Collator('es')).compare(a, b);
