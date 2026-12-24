@@ -35,7 +35,13 @@
   }
 
   /** The file is already here when the finger lifts. */
-  const warmUp = (section: Route) => void section.load().catch(() => undefined);
+  const warm = new WeakSet<Route>();
+  function warmUp(section: Route) {
+    if (warm.has(section)) return;
+    warm.add(section);
+    // Without connection it deserves another try.
+    section.load().catch(() => warm.delete(section));
+  }
 
   /** Alt and a number, as the tabs of a browser. */
   function onkeydown(event: KeyboardEvent) {

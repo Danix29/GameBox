@@ -45,7 +45,8 @@ export async function syncHangouts(
     }
     const value = await remote.get(scope);
     await database.transaction('rw', hangouts, outbox, async () => {
-      await hangouts.put({ scope, value });
+      // Writing the same would draw the whole screen again.
+      if (JSON.stringify((await hangouts.get(scope))?.value) !== JSON.stringify(value)) await hangouts.put({ scope, value });
       // Results written while the previous ones travelled go on top of those, not of an old version.
       for (const entry of await outbox.where('scope').equals(scope).toArray()) {
         const { change } = entry;

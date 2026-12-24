@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { normalizeTitle, type PlayedGame } from '@gamebox/core';
+  import { compareNames, normalizeTitle, type PlayedGame } from '@gamebox/core';
   import Cover from '../../lib/components/Cover.svelte';
   import { library } from '../../lib/library.svelte.ts';
   import { toPlayedGame } from '../../lib/play-draft.ts';
@@ -18,19 +18,17 @@
       ({ parent_game_id, standalone_playable }) => parent_game_id === null || standalone_playable,
     ),
   );
-  const recent = $derived([...new Set((plays.sessions ?? []).map(({ game_id }) => game_id))]);
+  /** The last played first and the rest by name, once: typing only looks into it. */
+  const ordered = $derived.by(() => {
+    const placeOf = ({ id }: { id: string }) => plays.lastPlayed.get(id) ?? 0;
+    return [...games].sort((a, b) => placeOf(b) - placeOf(a) || compareNames(a.title, b.title));
+  });
   const found = $derived.by(() => {
     const wanted = normalizeTitle(query);
-    if (wanted) {
-      return games
-        .filter(({ normalized_title }) => normalized_title.includes(wanted))
-        .sort((a, b) => a.title.length - b.title.length || a.title.localeCompare(b.title, 'es'));
-    }
-    const last = recent.flatMap((id) => games.find((other) => other.id === id) ?? []);
-    const rest = games
-      .filter(({ id }) => !recent.includes(id))
-      .sort((a, b) => a.title.localeCompare(b.title, 'es'));
-    return [...last, ...rest];
+    if (!wanted) return ordered;
+    return games
+      .filter(({ normalized_title }) => normalized_title.includes(wanted))
+      .sort((a, b) => a.title.length - b.title.length || compareNames(a.title, b.title));
   });
 </script>
 
