@@ -71,16 +71,25 @@ export async function readLimitedBytes(
   maxBytes: number,
   onTooLarge: () => ProxyError,
 ): Promise<Uint8Array> {
-  const bytes = new Uint8Array(maxBytes);
+  // What says that it does not fit is not even read. Whoever lies is stopped while reading.
+  if (Number(message.headers.get('Content-Length')) > maxBytes) throw onTooLarge();
+  const pieces: Uint8Array[] = [];
   let size = 0;
   const keep = (piece: Uint8Array) => {
-    if (size + piece.byteLength > maxBytes) return false;
-    bytes.set(piece, size);
+    pieces.push(piece);
     size += piece.byteLength;
-    return true;
+    return size <= maxBytes;
   };
   await readPieces(message, keep, onTooLarge);
-  return bytes.subarray(0, size);
+  const [only] = pieces;
+  if (only && pieces.length === 1) return only;
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const piece of pieces) {
+    bytes.set(piece, at);
+    at += piece.byteLength;
+  }
+  return bytes;
 }
 
 export const readProviderText = (provider: string, response: Response): Promise<string> =>

@@ -63,11 +63,12 @@ export function createSpotify(deps: Deps) {
       const { SPOTIFY_CLIENT_ID: id, SPOTIFY_CLIENT_SECRET: secret } = env;
       if (!id || !secret) return [];
       const text = kind === 'video' ? `${q} soundtrack` : q;
-      const cached = results.get(text);
+      const key = text.toLowerCase();
+      const cached = results.get(key);
       if (cached) return cached;
       try {
         const found = await find(text, id, secret);
-        results.set(text, found, CACHE_TTL_MS);
+        results.set(key, found, CACHE_TTL_MS);
         return found;
       } catch (error) {
         if (!(error instanceof ProxyError)) logEvent('spotify_skipped', { reason: 'unexpected' });

@@ -27,6 +27,10 @@ const MIN_SECONDS = 45;
 /** «Music», the same number in every country. */
 const MUSIC_CATEGORY = '10';
 
+/** Without this, each answer also brings descriptions, labels and five sizes of thumbnail. */
+const FOUND_FIELDS = 'items/id/videoId';
+const VIDEO_FIELDS = 'items(id,snippet(title,channelTitle),contentDetails/duration,status/embeddable)';
+
 const searchSchema = z.object({ items: z._default(z.array(z.unknown()), []) });
 const foundSchema = z.object({ id: z.object({ videoId: youtubeIdSchema }) });
 const videoSchema = z.object({
@@ -87,23 +91,24 @@ export function createYoutube(deps: Deps) {
   }
 
   const describe = async (ids: readonly string[], apiKey: string): Promise<Track[]> =>
-    (await read('videos', { part: 'snippet,contentDetails,status', id: ids.join(',') }, apiKey)).flatMap(toTrack);
+    (await read('videos', { part: 'snippet,contentDetails,status', fields: VIDEO_FIELDS, id: ids.join(',') }, apiKey)).flatMap(toTrack);
 
   async function find(text: string, apiKey: string): Promise<Track[]> {
-    const cached = cache.get(text);
+    const key = text.toLowerCase();
+    const cached = cache.get(key);
     if (cached) return cached;
     const found = await read(
       'search',
       {
         part: 'snippet', type: 'video', videoCategoryId: MUSIC_CATEGORY, videoEmbeddable: 'true', videoSyndicated: 'true', safeSearch: 'strict',
-        maxResults: String(RESULTS), q: text,
+        maxResults: String(RESULTS), fields: FOUND_FIELDS, q: text,
       },
       apiKey,
     );
     const ids = [...new Set(found.flatMap((row) => foundSchema.safeParse(row).data?.id.videoId ?? []))];
     // The search does not say how long they are.
     const tracks = ids.length > 0 ? await describe(ids, apiKey) : [];
-    cache.set(text, tracks, CACHE_TTL_MS);
+    cache.set(key, tracks, CACHE_TTL_MS);
     return tracks;
   }
 
