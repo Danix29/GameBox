@@ -1,3 +1,4 @@
+import * as z from 'zod/mini';
 import {
   DEFAULT_RECOMMENDER_FILTERS,
   tinderFilterPatchSchema,
@@ -13,7 +14,7 @@ import {
   TEXT_DEPENDENCY_LABELS,
 } from '../../lib/labels.ts';
 
-const PATCH_KEYS = tinderFilterPatchSchema.keyof().options;
+const PATCH_KEYS = z.keyof(tinderFilterPatchSchema).options;
 
 /** What changes from one to the other. `playerCount` never does: a room counts its players. */
 export function diffFilters(

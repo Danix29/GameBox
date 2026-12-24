@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import Dexie, { type Table } from 'dexie';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { sharedChunk } from '../build/native-chunks.ts';
 import { briefly, forgetBrief } from '../src/lib/brief.ts';
 import { db } from '../src/lib/db.ts';

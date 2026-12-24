@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import {
   BIRTH_YEAR_MAX,
   BIRTH_YEAR_MIN,
@@ -19,94 +19,88 @@ export const friendshipStatusSchema = z.enum(FRIENDSHIP_STATUSES);
 export const groupRoleSchema = z.enum(GROUP_ROLES);
 
 /** Normalizes user input before validating, so "  Ana_9 " becomes "ana_9". */
-export const usernameSchema = z
-  .string()
-  .trim()
-  .toLowerCase()
+export const usernameSchema = z.string().check(
+  z.trim(),
+  z.toLowerCase(),
   // It is shown with an at sign, so people copy it with one.
-  .overwrite((name) => name.replace(/^@/, ''))
-  .regex(/^[a-z0-9_]{3,24}$/);
+  z.overwrite((name) => name.replace(/^@/, '')),
+  z.regex(/^[a-z0-9_]{3,24}$/),
+);
 
 /** Keyboards and people put spaces and hyphens into the codes. */
 const joinCode = (code: string) => code.replace(/[\s-]/g, '');
 
 /** Alphabet without 0, O, 1 and I, which are easy to confuse when read aloud. */
-export const inviteCodeSchema = z
-  .string()
-  .trim()
-  .toUpperCase()
-  .overwrite(joinCode)
-  .regex(/^[A-HJ-NP-Z2-9]{10}$/);
+export const inviteCodeSchema = z.string().check(
+  z.trim(),
+  z.toUpperCase(),
+  z.overwrite(joinCode),
+  z.regex(/^[A-HJ-NP-Z2-9]{10}$/),
+);
 
-export const claimCodeSchema = z
-  .string()
-  .trim()
-  .toLowerCase()
+export const claimCodeSchema = z.string().check(
+  z.trim(),
+  z.toLowerCase(),
   // A message cuts it in several lines. Hyphens stay: with them it is the id of something else.
-  .overwrite((code) => code.replace(/\s/g, ''))
-  .regex(/^[0-9a-f]{32}$/);
+  z.overwrite((code) => code.replace(/\s/g, '')),
+  z.regex(/^[0-9a-f]{32}$/),
+);
 
-export const displayNameSchema = z.string().trim().min(1).max(DISPLAY_NAME_MAX);
-export const groupNameSchema = z.string().trim().min(GROUP_NAME_MIN).max(GROUP_NAME_MAX);
-export const birthYearSchema = z.number().int().min(BIRTH_YEAR_MIN).max(BIRTH_YEAR_MAX);
-export const experienceLevelSchema = z.number().int().min(1).max(5);
-export const avatarUrlSchema = z
-  .url({ protocol: /^https$/ })
-  .max(500);
+export const displayNameSchema = z.string().check(z.trim(), z.minLength(1), z.maxLength(DISPLAY_NAME_MAX));
+export const groupNameSchema = z.string().check(z.trim(), z.minLength(GROUP_NAME_MIN), z.maxLength(GROUP_NAME_MAX));
+export const birthYearSchema = z.int().check(z.gte(BIRTH_YEAR_MIN), z.lte(BIRTH_YEAR_MAX));
+export const experienceLevelSchema = z.int().check(z.gte(1), z.lte(5));
+export const avatarUrlSchema = z.url({ protocol: /^https$/ }).check(z.maxLength(500));
 
 const idSchema = z.uuid();
 const timestampSchema = z.iso.datetime({ offset: true });
 
-export const profileSchema = z
-  .object({
-    id: idSchema,
-    auth_user_id: idSchema.nullable(),
-    username: usernameSchema,
-    display_name: displayNameSchema,
-    avatar_url: avatarUrlSchema.nullable(),
-    birth_year: birthYearSchema.nullable(),
-    experience_level: experienceLevelSchema,
-    ui_mode: uiModeSchema,
-    theme: themeModeSchema,
-    parental_filter_default: z.boolean(),
-    is_admin: z.boolean(),
-    is_ghost: z.boolean(),
-    created_by_profile_id: idSchema.nullable(),
-    privacy_default: visibilitySchema,
-    created_at: timestampSchema,
-    updated_at: timestampSchema,
-  })
-  .refine((profile) => profile.is_ghost === (profile.auth_user_id === null), {
-    message: 'A ghost has no account and a regular profile always has one',
-    path: ['is_ghost'],
-  });
+export const profileSchema = z.object({
+  id: idSchema,
+  auth_user_id: z.nullable(idSchema),
+  username: usernameSchema,
+  display_name: displayNameSchema,
+  avatar_url: z.nullable(avatarUrlSchema),
+  birth_year: z.nullable(birthYearSchema),
+  experience_level: experienceLevelSchema,
+  ui_mode: uiModeSchema,
+  theme: themeModeSchema,
+  parental_filter_default: z.boolean(),
+  is_admin: z.boolean(),
+  is_ghost: z.boolean(),
+  created_by_profile_id: z.nullable(idSchema),
+  privacy_default: visibilitySchema,
+  created_at: timestampSchema,
+  updated_at: timestampSchema,
+}).check(z.refine((profile) => profile.is_ghost === (profile.auth_user_id === null), {
+  message: 'A ghost has no account and a regular profile always has one',
+  path: ['is_ghost'],
+}));
 
 /** Fields that owners may change. Mirrors the column grants in the migration. */
 export const profileUpdateSchema = z.strictObject({
-  username: usernameSchema.optional(),
-  display_name: displayNameSchema.optional(),
-  avatar_url: avatarUrlSchema.nullable().optional(),
-  birth_year: birthYearSchema.nullable().optional(),
-  experience_level: experienceLevelSchema.optional(),
-  ui_mode: uiModeSchema.optional(),
-  theme: themeModeSchema.optional(),
-  parental_filter_default: z.boolean().optional(),
-  privacy_default: visibilitySchema.optional(),
+  username: z.optional(usernameSchema),
+  display_name: z.optional(displayNameSchema),
+  avatar_url: z.optional(z.nullable(avatarUrlSchema)),
+  birth_year: z.optional(z.nullable(birthYearSchema)),
+  experience_level: z.optional(experienceLevelSchema),
+  ui_mode: z.optional(uiModeSchema),
+  theme: z.optional(themeModeSchema),
+  parental_filter_default: z.optional(z.boolean()),
+  privacy_default: z.optional(visibilitySchema),
 });
 
-export const friendshipSchema = z
-  .object({
-    id: idSchema,
-    requester_id: idSchema,
-    addressee_id: idSchema,
-    status: friendshipStatusSchema,
-    created_at: timestampSchema,
-    updated_at: timestampSchema,
-  })
-  .refine((friendship) => friendship.requester_id !== friendship.addressee_id, {
-    message: 'A friendship needs two different people',
-    path: ['addressee_id'],
-  });
+export const friendshipSchema = z.object({
+  id: idSchema,
+  requester_id: idSchema,
+  addressee_id: idSchema,
+  status: friendshipStatusSchema,
+  created_at: timestampSchema,
+  updated_at: timestampSchema,
+}).check(z.refine((friendship) => friendship.requester_id !== friendship.addressee_id, {
+  message: 'A friendship needs two different people',
+  path: ['addressee_id'],
+}));
 
 export const groupSchema = z.object({
   id: idSchema,
@@ -129,16 +123,16 @@ export const profileCardSchema = z.object({
   id: idSchema,
   username: usernameSchema,
   display_name: displayNameSchema,
-  avatar_url: avatarUrlSchema.nullable(),
+  avatar_url: z.nullable(avatarUrlSchema),
 });
 
-export const connectionSchema = profileCardSchema.extend({
+export const connectionSchema = z.extend(profileCardSchema, {
   friendship_id: idSchema,
   status: friendshipStatusSchema,
   is_incoming: z.boolean(),
 });
 
-export const groupMemberCardSchema = profileCardSchema.extend({
+export const groupMemberCardSchema = z.extend(profileCardSchema, {
   is_ghost: z.boolean(),
   role: groupRoleSchema,
   is_my_ghost: z.boolean(),

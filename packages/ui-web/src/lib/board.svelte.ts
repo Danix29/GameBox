@@ -1,10 +1,10 @@
-import type { z } from 'zod';
+import type * as z from 'zod/mini';
 import { readTool, writeToolSoon } from './tool-store.ts';
 
 /** The rules of a tool or a game: pure, so every phone reaches the same state. */
 export interface Logic<S, A> {
-  state: z.ZodType<S>;
-  action: z.ZodType<A>;
+  state: z.ZodMiniType<S>;
+  action: z.ZodMiniType<A>;
   /** `by` is whoever acts, in a room; empty with a single phone. */
   play: (state: S, action: A, context: { now: number; by: string }) => S;
   /** Moves the moments of a state written by a phone whose clock differs. */

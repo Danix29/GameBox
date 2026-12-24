@@ -1,6 +1,6 @@
 <script lang="ts">
   import { canReuseGame, compareNames, customGameInputSchema, libraryStatusSchema, normalizeTitle, type Game } from '@gamebox/core';
-  import { z } from 'zod';
+  import * as z from 'zod/mini';
   import { PEGI_RATINGS, type GameKind, type LibraryStatus } from '@gamebox/core/constants';
   import { Action } from '../../lib/action.svelte.ts';
   import { db } from '../../lib/db.ts';

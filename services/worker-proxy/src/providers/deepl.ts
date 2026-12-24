@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { Deps } from '../env.ts';
 import { ProxyError, providerBusy } from '../errors.ts';
 import { callProvider, providerFailure, readProviderJson } from '../upstream.ts';
@@ -6,7 +6,7 @@ import { callProvider, providerFailure, readProviderJson } from '../upstream.ts'
 const API = 'https://api-free.deepl.com/v2/translate';
 const QUOTA_EXCEEDED = 456;
 
-const responseSchema = z.object({ translations: z.tuple([z.object({ text: z.string().min(1) })]) });
+const responseSchema = z.object({ translations: z.tuple([z.object({ text: z.string().check(z.minLength(1)) })]) });
 
 export function createDeepl(deps: Deps) {
   return {

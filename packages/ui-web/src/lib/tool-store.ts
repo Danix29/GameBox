@@ -1,4 +1,4 @@
-import type { z } from 'zod';
+import type * as z from 'zod/mini';
 import { quietly } from './cache.ts';
 import { db } from './db.ts';
 
@@ -27,7 +27,7 @@ if (typeof document !== 'undefined') {
 }
 
 /** What the table tools and the party games leave on this device, with or without an account. */
-export async function readTool<T>(key: string, schema: z.ZodType<T>): Promise<T | undefined> {
+export async function readTool<T>(key: string, schema: z.ZodMiniType<T>): Promise<T | undefined> {
   if (waiting.has(key)) return schema.safeParse(waiting.get(key)).data;
   const row = await quietly(() => db.tools.get(key));
   return schema.safeParse(row?.value).data;

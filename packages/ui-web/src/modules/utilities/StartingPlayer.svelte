@@ -8,7 +8,7 @@
   import { readNames, saveNames } from '../../lib/names.ts';
   import { pickIndex, WHEEL_COLORS } from '../../lib/tiebreak.ts';
   import { FingerPicker, FINGERS_MIN, HOLD_MS, type Finger } from './fingers.ts';
-  import { z } from 'zod';
+  import * as z from 'zod/mini';
   import { recall, remember } from '../../lib/remember.ts';
   import { share } from '../../lib/share.ts';
   import { keepAwake } from '../../lib/wake-lock.ts';

@@ -7,7 +7,7 @@ import {
   type SessionPlayer,
   visibilitySchema,
 } from '@gamebox/core';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { UserError } from '../../lib/errors.ts';
 import type { PlayDraft } from '../../lib/play-draft.ts';
 import { toLocalInput } from '../../lib/dates.ts';
@@ -15,25 +15,25 @@ import { toLocalInput } from '../../lib/dates.ts';
 const playerRowSchema = z.object({
   key: z.string(),
   /** Null for guests, who are only a name. */
-  profileId: z.string().nullable(),
+  profileId: z.nullable(z.string()),
   name: z.string(),
   isWinner: z.boolean(),
-  rank: z.number().nullable(),
-  score: z.number().nullable(),
+  rank: z.nullable(z.number()),
+  score: z.nullable(z.number()),
   role: z.string(),
-  fun: z.number().nullable(),
-  weight: z.number().nullable(),
+  fun: z.nullable(z.number()),
+  weight: z.nullable(z.number()),
 });
 export type PlayerRow = z.infer<typeof playerRowSchema>;
 
 export const playFieldsSchema = z.object({
-  game: playedGameSchema.nullable(),
-  groupId: z.string().nullable(),
+  game: z.nullable(playedGameSchema),
+  groupId: z.nullable(z.string()),
   /** Local time, as the date control wants it. */
   playedAt: z.string(),
-  minutes: z.number().nullable(),
+  minutes: z.nullable(z.number()),
   isCoop: z.boolean(),
-  coopWon: z.boolean().nullable(),
+  coopWon: z.nullable(z.boolean()),
   difficulty: z.string(),
   notes: z.string(),
   visibility: visibilitySchema,

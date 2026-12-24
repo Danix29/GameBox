@@ -1,6 +1,6 @@
 import { translateRequestSchema } from '@gamebox/core';
 import { musicSearchQuerySchema, musicVideoQuerySchema } from '@gamebox/core/music';
-import type { z } from 'zod';
+import type * as z from 'zod/mini';
 import { createAuthenticator } from './auth.ts';
 import type { Handler } from './cors.ts';
 import type { Deps, Env } from './env.ts';
@@ -20,7 +20,7 @@ const MAX_BODY_CHARS = 25_000;
 
 const invalidRequest = () => new ProxyError(400, 'INVALID_REQUEST');
 
-function parse<T>(schema: z.ZodType<T>, value: unknown): T {
+function parse<T>(schema: z.ZodMiniType<T>, value: unknown): T {
   const result = schema.safeParse(value);
   if (!result.success) throw invalidRequest();
   return result.data;

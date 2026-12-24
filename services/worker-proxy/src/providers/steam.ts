@@ -5,7 +5,7 @@ import {
   steamIdSchema,
   type ExternalSyncResult,
 } from '@gamebox/core';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { Deps } from '../env.ts';
 import { ProxyError, providerBusy } from '../errors.ts';
 import { callProvider, providerFailure, readProviderJson } from '../upstream.ts';
@@ -16,8 +16,8 @@ export const ownedQuerySchema = z.strictObject({ steamId: steamIdSchema });
 
 const responseSchema = z.object({
   response: z.object({
-    game_count: z.number().optional(),
-    games: z.array(z.object({ appid: z.number(), name: z.string().default('') })).default([]),
+    game_count: z.optional(z.number()),
+    games: z._default(z.array(z.object({ appid: z.number(), name: z._default(z.string(), '') })), []),
   }),
 });
 

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { BuiltinSlug } from '../constants.ts';
 import type { Seat } from '../table/seats.ts';
 
@@ -11,14 +11,14 @@ export const PACK_BYTES_MAX = 64 * 1024;
 export const CARD_TEXT_MAX = 160;
 export const CARD_LIST_MAX = 12;
 
-const shortTextSchema = z.string().trim().min(1).max(60);
+const shortTextSchema = z.string().check(z.trim(), z.minLength(1), z.maxLength(60));
 /** One word of a pack. What else it needs depends on the game: see problemOfCard(). */
 export const packCardSchema = z.strictObject({
-  text: z.string().trim().min(1).max(CARD_TEXT_MAX),
+  text: z.string().check(z.trim(), z.minLength(1), z.maxLength(CARD_TEXT_MAX)),
   /** A clue, a category or a level. */
-  hint: shortTextSchema.optional(),
+  hint: z.optional(shortTextSchema),
   /** Forbidden words or roles in a place. */
-  list: z.array(shortTextSchema).min(1).max(CARD_LIST_MAX).optional(),
+  list: z.optional(z.array(shortTextSchema).check(z.minLength(1), z.maxLength(CARD_LIST_MAX))),
 });
 export type PackCard = z.infer<typeof packCardSchema>;
 

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { externalIdsSchema, libraryItemSchema, libraryStatusSchema, type ExternalIds } from './catalog.ts';
 import { PLATFORM_IDS, type PlatformId } from './constants.ts';
 import { cleanRomFilename } from './rom-names.ts';
@@ -11,14 +11,14 @@ export const SOURCE_STATES = ['ok', 'not_found', 'in_use', 'needs_export', 'unre
 const confidenceSchema = z.enum(['high', 'medium']);
 const localStatusSchema = z.enum(['installed', 'unofficial_local']);
 const platformIdSchema = z.enum(PLATFORM_IDS);
-const titleSchema = z.string().trim().min(1).max(200);
+const titleSchema = z.string().check(z.trim(), z.minLength(1), z.maxLength(200));
 
 /** A game found on a device, whatever found it. */
 export const detectedLocalGameSchema = z.object({
   source: z.enum(LOCAL_SOURCES),
   platformId: platformIdSchema,
   title: titleSchema,
-  normalizedTitle: z.string().min(1),
+  normalizedTitle: z.string().check(z.minLength(1)),
   externalIds: externalIdsSchema,
   status: localStatusSchema,
   /** Medium: it may not be a game, or not be here. The person decides. */
@@ -145,17 +145,17 @@ export function computeLibraryScanDiff(
 // What the native side sends ---------------------------------------------------
 
 const androidAppSchema = z.object({
-  packageName: externalIdsSchema.shape.android_pkg.unwrap(),
+  packageName: externalIdsSchema.shape.android_pkg.def.innerType,
   label: titleSchema,
   confidence: confidenceSchema,
 });
 
 const desktopGameSchema = z.object({
   platformId: platformIdSchema,
-  title: z.string().max(400),
+  title: z.string().check(z.maxLength(400)),
   /** The title is the name of a file and has to be cleaned. */
   isFileName: z.boolean(),
-  steamAppId: externalIdsSchema.shape.steam_appid.nullable(),
+  steamAppId: z.nullable(externalIdsSchema.shape.steam_appid),
   status: localStatusSchema,
   confidence: confidenceSchema,
 });
@@ -177,7 +177,7 @@ export interface DesktopScan {
 }
 
 /** One strange record must not hide the rest. */
-const readEach = <T>(schema: z.ZodType<T>, records: readonly unknown[]): T[] =>
+const readEach = <T>(schema: z.ZodMiniType<T>, records: readonly unknown[]): T[] =>
   records.flatMap((record) => {
     const parsed = schema.safeParse(record);
     return parsed.success ? [parsed.data] : [];

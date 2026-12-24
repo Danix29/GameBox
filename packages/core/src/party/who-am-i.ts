@@ -1,18 +1,18 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { shuffle, type Random } from '../random.ts';
 import { SEATS_MAX, seatSchema, type Seat } from '../table/seats.ts';
 import type { Secret } from './secrets.ts';
 import type { PackCard } from './types.ts';
 
-const idSchema = z.string().min(1).max(40);
+const idSchema = z.string().check(z.minLength(1), z.maxLength(40));
 export const whoAmISchema = z.object({
-  players: z.array(seatSchema).min(2).max(SEATS_MAX),
+  players: z.array(seatSchema).check(z.minLength(2), z.maxLength(SEATS_MAX)),
   /** `look`: the others look at each character. `ask`: questions of yes or no. */
   phase: z.enum(['look', 'ask', 'over']),
   /** Position in `players` of whoever must not look, or asks. */
-  turn: z.number().int().min(0).max(SEATS_MAX - 1),
+  turn: z.int().check(z.gte(0), z.lte(SEATS_MAX - 1)),
   /** In the order they guessed who they were. */
-  solved: z.array(idSchema).max(SEATS_MAX),
+  solved: z.array(idSchema).check(z.maxLength(SEATS_MAX)),
 });
 export type WhoAmI = z.infer<typeof whoAmISchema>;
 export type WhoAmIAction = { type: 'seen' } | { type: 'pass' } | { type: 'solve' } | { type: 'finish' };

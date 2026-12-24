@@ -9,7 +9,7 @@ import {
   type RecommenderParticipant,
   type TinderRoomView,
 } from '@gamebox/core';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { readSnapshot, writeSnapshot } from '../../lib/cache.ts';
 import type { Person } from '../../lib/people.ts';
 import { describeMe, guestSchema, toggle, type Guest } from '../../lib/players.ts';
@@ -33,12 +33,12 @@ const choicesSchema = z.object({
   filters: savedFiltersSchema,
   thresholdPct: matchThresholdSchema,
   vetoes: vetoesPerPlayerSchema,
-  guests: z.array(guestSchema).max(GUESTS_MAX),
+  guests: z.array(guestSchema).check(z.maxLength(GUESTS_MAX)),
   /** Only on one phone: who plays, besides guests. */
   includesMe: z.boolean(),
   personIds: z.array(z.string()),
   matchTiming: z.enum(['instant', 'round_end']),
-  days: z.number().int().min(1).max(31),
+  days: z.int().check(z.gte(1), z.lte(31)),
 });
 export type Choices = z.infer<typeof choicesSchema>;
 

@@ -13,13 +13,13 @@ import { dealWerewolf, werewolfSchema } from '@gamebox/core/party/werewolf';
 import { createWhoAmI, dealCharacters, whoAmISchema } from '@gamebox/core/party/who-am-i';
 import { pickOne, shuffle, type Random } from '@gamebox/core/random';
 import type { Seat } from '@gamebox/core/table/seats';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { Board, Logic } from '../../lib/board.svelte.ts';
 import { dropTool, readTool, writeToolSoon } from '../../lib/tool-store.ts';
 import type { Choices } from './choices.ts';
 import { teamName } from './team-colors.ts';
 
-const cardsSchema = z.array(packCardSchema).max(500);
+const cardsSchema = z.array(packCardSchema).check(z.maxLength(500));
 
 /** A game on a single phone: what is on the table and what each person hides. */
 export const matchSchema = z.discriminatedUnion('kind', [
@@ -29,7 +29,7 @@ export const matchSchema = z.discriminatedUnion('kind', [
     secrets: z.record(z.string(), secretSchema),
     places: z.array(z.string()),
   }),
-  z.object({ kind: z.literal('cards'), state: cardRoundSchema, deck: cardsSchema.min(1), next: z.number().int().min(0) }),
+  z.object({ kind: z.literal('cards'), state: cardRoundSchema, deck: cardsSchema.check(z.minLength(1)), next: z.int().check(z.gte(0)) }),
   z.object({ kind: z.literal('who'), state: whoAmISchema, characters: z.record(z.string(), z.string()) }),
   z.object({
     kind: z.literal('codenames'),

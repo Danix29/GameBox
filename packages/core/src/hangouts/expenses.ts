@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 
 const idSchema = z.uuid();
 const timestampSchema = z.iso.datetime({ offset: true });
@@ -9,36 +9,30 @@ export const EXPENSE_KINDS = ['expense', 'payment'] as const;
 
 /** Someone with a profile, or only a name typed by hand. */
 export const personRefSchema = z.object({
-  profile_id: idSchema.nullable(),
-  name: z.string().trim().min(1).max(40),
+  profile_id: z.nullable(idSchema),
+  name: z.string().check(z.trim(), z.minLength(1), z.maxLength(40)),
 });
 export type PersonRef = z.infer<typeof personRefSchema>;
 
-const centsSchema = z.number().int().min(0).max(EXPENSE_MAX_CENTS);
-export const expenseSchema = z
-  .object({
-    id: idSchema,
-    title: z.string().trim().min(1).max(80),
-    category: z.enum(EXPENSE_CATEGORIES),
-    /** A payment is money that one person gives another to settle up. */
-    kind: z.enum(EXPENSE_KINDS),
-    amount_cents: centsSchema.min(1),
-    paid_by: personRefSchema,
-    split: z.enum(['equal', 'custom']),
-    shares: z
-      .array(personRefSchema.extend({ amount_cents: centsSchema, settled_at: timestampSchema.nullable() }))
-      .min(1)
-      .max(EXPENSE_PEOPLE_MAX),
-    spent_at: timestampSchema,
-  })
-  .refine(({ amount_cents, shares }) => sumCents(shares) === amount_cents, {
-    message: 'The shares do not add up',
-    path: ['shares'],
-  })
-  .refine(({ shares }) => new Set(shares.map(personKey)).size === shares.length, {
-    message: 'Someone appears twice',
-    path: ['shares'],
-  });
+const centsSchema = z.int().check(z.gte(0), z.lte(EXPENSE_MAX_CENTS));
+export const expenseSchema = z.object({
+  id: idSchema,
+  title: z.string().check(z.trim(), z.minLength(1), z.maxLength(80)),
+  category: z.enum(EXPENSE_CATEGORIES),
+  /** A payment is money that one person gives another to settle up. */
+  kind: z.enum(EXPENSE_KINDS),
+  amount_cents: centsSchema.check(z.gte(1)),
+  paid_by: personRefSchema,
+  split: z.enum(['equal', 'custom']),
+  shares: z.array(z.extend(personRefSchema, { amount_cents: centsSchema, settled_at: z.nullable(timestampSchema) })).check(z.minLength(1), z.maxLength(EXPENSE_PEOPLE_MAX)),
+  spent_at: timestampSchema,
+}).check(z.refine(({ amount_cents, shares }) => sumCents(shares) === amount_cents, {
+  message: 'The shares do not add up',
+  path: ['shares'],
+}), z.refine(({ shares }) => new Set(shares.map(personKey)).size === shares.length, {
+  message: 'Someone appears twice',
+  path: ['shares'],
+}));
 export type Expense = z.infer<typeof expenseSchema>;
 export type ExpenseShare = Expense['shares'][number];
 

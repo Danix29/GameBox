@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 
 /** The only place updates come from. Kotlin and Rust hold the same constant on their side. */
 export const RELEASES_URL = 'https://github.com/Danix29/GameBox/releases';
@@ -7,13 +7,13 @@ const VERSION = /^(0|[1-9]\d{0,3})\.(0|[1-9]\d?)\.(0|[1-9]\d?)$/;
 const DOWNLOAD_URL =
   /^https:\/\/github\.com\/Danix29\/GameBox\/releases\/download\/v(\d+\.\d+\.\d+)\/[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 
-export const versionSchema = z.string().regex(VERSION);
+export const versionSchema = z.string().check(z.regex(VERSION));
 /** 64 hexadecimal digits, in lower case to compare with what the device computes. */
-export const sha256Schema = z.string().regex(/^[0-9a-f]{64}$/i).transform((hash) => hash.toLowerCase());
+export const sha256Schema = z.pipe(z.string().check(z.regex(/^[0-9a-f]{64}$/i)), z.transform((hash) => hash.toLowerCase()));
 
 /** Compared as written, never through URL(): what is checked is exactly what gets downloaded. */
 export const isReleaseDownloadUrl = (url: string): boolean => DOWNLOAD_URL.test(url);
-export const releaseDownloadUrlSchema = z.string().refine(isReleaseDownloadUrl);
+export const releaseDownloadUrlSchema = z.string().check(z.refine(isReleaseDownloadUrl));
 
 /** Android only installs over a lower number, so versions map to integers in order. */
 export function toVersionCode(version: string): number {
@@ -28,7 +28,7 @@ export interface Downloads {
 }
 
 const publishedReleaseSchema = z.object({
-  tag_name: z.string().regex(/^v/),
+  tag_name: z.string().check(z.regex(/^v/)),
   assets: z.array(z.object({ browser_download_url: z.string() })),
 });
 
@@ -44,46 +44,43 @@ export function findDownloads(release: unknown): Downloads | null {
   return { version, android: find('.apk'), windows: find('.exe') };
 }
 
-const versionCodeSchema = z.number().int().min(1).max(2_100_000_000);
+const versionCodeSchema = z.int().check(z.gte(1), z.lte(2_100_000_000));
 
-export const releaseManifestSchema = z
-  .strictObject({
-    schemaVersion: z.literal(1),
-    version: versionSchema,
-    publishedAt: z.iso.datetime(),
-    /** The same interface for every device. */
-    web: z.strictObject({ url: releaseDownloadUrlSchema, sha256: sha256Schema }),
-    /** Oldest Android app able to run this interface. */
-    minNativeVersionCode: versionCodeSchema,
-    /** Null when a release carries no signed APK. */
-    android: z
-      .strictObject({
-        versionCode: versionCodeSchema,
-        versionName: versionSchema,
-        url: releaseDownloadUrlSchema,
-        sha256: sha256Schema,
-      })
-      .nullable(),
-    desktop: z.strictObject({ url: releaseDownloadUrlSchema, sha256: sha256Schema }).nullable(),
-  })
-  .superRefine((manifest, context) => {
-    const files = [
-      ['web', manifest.web.url, /\.zip$/],
-      ['android', manifest.android?.url, /\.apk$/],
-      ['desktop', manifest.desktop?.url, /\.(exe|msi)$/],
-    ] as const;
-    for (const [path, url, extension] of files) {
-      if (url === undefined) continue;
-      if (!extension.test(url)) context.addIssue({ code: 'custom', path: [path], message: 'Wrong kind of file' });
-      // A manifest cannot send people to the files of an older, vulnerable release.
-      if (DOWNLOAD_URL.exec(url)?.[1] !== manifest.version) {
-        context.addIssue({ code: 'custom', path: [path], message: 'File of another release' });
-      }
+export const releaseManifestSchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  version: versionSchema,
+  publishedAt: z.iso.datetime(),
+  /** The same interface for every device. */
+  web: z.strictObject({ url: releaseDownloadUrlSchema, sha256: sha256Schema }),
+  /** Oldest Android app able to run this interface. */
+  minNativeVersionCode: versionCodeSchema,
+  /** Null when a release carries no signed APK. */
+  android: z.nullable(z.strictObject({
+    versionCode: versionCodeSchema,
+    versionName: versionSchema,
+    url: releaseDownloadUrlSchema,
+    sha256: sha256Schema,
+  })),
+  desktop: z.nullable(z.strictObject({ url: releaseDownloadUrlSchema, sha256: sha256Schema })),
+})
+.check(z.superRefine((manifest, context) => {
+  const files = [
+    ['web', manifest.web.url, /\.zip$/],
+    ['android', manifest.android?.url, /\.apk$/],
+    ['desktop', manifest.desktop?.url, /\.(exe|msi)$/],
+  ] as const;
+  for (const [path, url, extension] of files) {
+    if (url === undefined) continue;
+    if (!extension.test(url)) context.addIssue({ code: 'custom', path: [path], message: 'Wrong kind of file' });
+    // A manifest cannot send people to the files of an older, vulnerable release.
+    if (DOWNLOAD_URL.exec(url)?.[1] !== manifest.version) {
+      context.addIssue({ code: 'custom', path: [path], message: 'File of another release' });
     }
-    if (manifest.android && manifest.android.versionCode < manifest.minNativeVersionCode) {
-      context.addIssue({ code: 'custom', path: ['android'], message: 'The APK is older than its own minimum' });
-    }
-  });
+  }
+  if (manifest.android && manifest.android.versionCode < manifest.minNativeVersionCode) {
+    context.addIssue({ code: 'custom', path: ['android'], message: 'The APK is older than its own minimum' });
+  }
+}));
 export type ReleaseManifest = z.infer<typeof releaseManifestSchema>;
 
 interface Download {

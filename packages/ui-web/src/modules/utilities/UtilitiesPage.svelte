@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { z } from 'zod';
+  import * as z from 'zod/mini';
   import Tabs from '../../lib/components/Tabs.svelte';
   import {
     AREA_LABELS,
@@ -22,7 +22,7 @@
   const view = $derived(parseToolbox(hash));
 
   // The last ones opened, first in the menu. Rooms are not kept: they end.
-  let recent = $state.raw(recall('recent-tools', z.array(z.string().max(80)).max(RECENT_MAX), []));
+  let recent = $state.raw(recall('recent-tools', z.array(z.string().check(z.maxLength(80))).check(z.maxLength(RECENT_MAX)), []));
   $effect(() => {
     if (view.name === 'menu' || view.name === 'packs') return;
     const href = toolboxHash(view.name === 'hangout' ? view : { ...view, roomId: null });

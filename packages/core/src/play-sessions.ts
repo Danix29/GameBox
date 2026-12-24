@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { coverUrlSchema, gameKindSchema, motivationSchema } from './catalog.ts';
 import type { GamePlaySummary, IndexedPlays } from './recommender-types.ts';
 import { visibilitySchema } from './schemas.ts';
@@ -9,68 +9,59 @@ export const SESSION_MINUTES_MAX = 1440;
 
 const idSchema = z.uuid();
 const timestampSchema = z.iso.datetime({ offset: true });
-const shortTextSchema = z.string().trim().min(1).max(60);
-const minutesSchema = z.number().int().min(1).max(SESSION_MINUTES_MAX);
+const shortTextSchema = z.string().check(z.trim(), z.minLength(1), z.maxLength(60));
+const minutesSchema = z.int().check(z.gte(1), z.lte(SESSION_MINUTES_MAX));
 
-export const funRatingSchema = z.number().int().min(1).max(5);
-export const perceivedWeightSchema = z.number().min(1).max(5);
+export const funRatingSchema = z.int().check(z.gte(1), z.lte(5));
+export const perceivedWeightSchema = z.number().check(z.gte(1), z.lte(5));
 
 const resultFields = {
-  profile_id: idSchema.nullable(),
-  rank: z.number().int().min(1).max(32_767).nullable(),
-  score: z.number().min(-9_999_999_999).max(9_999_999_999).nullable(),
+  profile_id: z.nullable(idSchema),
+  rank: z.nullable(z.int().check(z.gte(1), z.lte(32_767))),
+  score: z.nullable(z.number().check(z.gte(-9_999_999_999), z.lte(9_999_999_999))),
   is_winner: z.boolean(),
-  faction_or_role: shortTextSchema.nullable(),
-  fun_rating: funRatingSchema.nullable(),
-  perceived_weight: perceivedWeightSchema.nullable(),
+  faction_or_role: z.nullable(shortTextSchema),
+  fun_rating: z.nullable(funRatingSchema),
+  perceived_weight: z.nullable(perceivedWeightSchema),
 };
 
 const sessionFields = {
   game_id: idSchema,
-  group_id: idSchema.nullable(),
+  group_id: z.nullable(idSchema),
   played_at: timestampSchema,
-  duration_actual_min: minutesSchema.nullable(),
-  difficulty_level: shortTextSchema.nullable(),
+  duration_actual_min: z.nullable(minutesSchema),
+  difficulty_level: z.nullable(shortTextSchema),
   is_coop: z.boolean(),
-  coop_won: z.boolean().nullable(),
-  notes: z.string().max(SESSION_NOTES_MAX).nullable(),
+  coop_won: z.nullable(z.boolean()),
+  notes: z.nullable(z.string().check(z.maxLength(SESSION_NOTES_MAX))),
   visibility: visibilitySchema,
 };
 
-export const sessionPlayerInputSchema = z
-  .strictObject({ ...resultFields, guest_name: z.string().trim().min(1).max(40).nullable() })
-  .refine((player) => (player.profile_id === null) !== (player.guest_name === null), {
-    message: 'A player is a profile or a guest',
-    path: ['guest_name'],
-  });
+export const sessionPlayerInputSchema = z.strictObject({ ...resultFields, guest_name: z.nullable(z.string().check(z.trim(), z.minLength(1), z.maxLength(40))) }).check(z.refine((player) => (player.profile_id === null) !== (player.guest_name === null), {
+  message: 'A player is a profile or a guest',
+  path: ['guest_name'],
+}));
 
 /** What log_play_session() and update_play_session() accept. */
-export const playSessionInputSchema = z
-  .strictObject({
-    /** Made on the device, so sending it twice records one match. */
-    client_id: idSchema,
-    ...sessionFields,
-    participants: z.array(sessionPlayerInputSchema).min(1).max(SESSION_PLAYERS_MAX),
-  })
-  .refine(({ is_coop, coop_won }) => is_coop || coop_won === null, { path: ['coop_won'] })
-  .refine(({ visibility, group_id }) => visibility !== 'group' || group_id !== null, {
-    path: ['group_id'],
-  })
-  .refine(
-    ({ participants }) => {
-      const ids = participants.flatMap(({ profile_id }) => profile_id ?? []);
-      return new Set(ids).size === ids.length;
-    },
-    { message: 'Nobody plays twice in the same match', path: ['participants'] },
-  );
+export const playSessionInputSchema = z.strictObject({
+  /** Made on the device, so sending it twice records one match. */
+  client_id: idSchema,
+  ...sessionFields,
+  participants: z.array(sessionPlayerInputSchema).check(z.minLength(1), z.maxLength(SESSION_PLAYERS_MAX)),
+}).check(z.refine(({ is_coop, coop_won }) => is_coop || coop_won === null, { path: ['coop_won'] }), z.refine(({ visibility, group_id }) => visibility !== 'group' || group_id !== null, {
+  path: ['group_id'],
+}), z.refine(({ participants }) => {
+    const ids = participants.flatMap(({ profile_id }) => profile_id ?? []);
+    return new Set(ids).size === ids.length;
+  }, { message: 'Nobody plays twice in the same match', path: ['participants'] }));
 
 /** The little that a match needs to say about its game. */
 export const playedGameSchema = z.object({
   id: idSchema,
   title: z.string(),
   kind: gameKindSchema,
-  cover_url: coverUrlSchema.nullable(),
-  weight: z.number().nullable(),
+  cover_url: z.nullable(coverUrlSchema),
+  weight: z.nullable(z.number()),
   motivations: z.array(motivationSchema),
 });
 
@@ -78,27 +69,27 @@ export const sessionPlayerSchema = z.object({
   id: idSchema,
   name: z.string(),
   ...resultFields,
-  elo_before: z.number().int().nullable(),
-  elo_after: z.number().int().nullable(),
+  elo_before: z.nullable(z.int()),
+  elo_after: z.nullable(z.int()),
 });
 
 export const playSessionSchema = z.object({
   id: idSchema,
   /** Only in the ones I wrote down. */
-  client_id: idSchema.nullable(),
+  client_id: z.nullable(idSchema),
   created_by_profile_id: idSchema,
   updated_at: timestampSchema,
   ...sessionFields,
   /** Null when I may not see that game, like a private one of a friend. */
-  game: playedGameSchema.nullable(),
+  game: z.nullable(playedGameSchema),
   participants: z.array(sessionPlayerSchema),
 });
 
 /** Result of get_play_history(). */
 export const playHistorySchema = z.object({
   cursor: timestampSchema,
-  total: z.number().int().min(0),
-  checksum: z.number().int().min(0),
+  total: z.int().check(z.gte(0)),
+  checksum: z.int().check(z.gte(0)),
   sessions: z.array(playSessionSchema),
 });
 
@@ -112,9 +103,9 @@ export const loggedSessionSchema = z.object({
 /** Row of get_play_summaries(). */
 export const playSummaryRowSchema = z.object({
   game_id: idSchema,
-  play_count: z.number().int().min(0),
-  avg_fun_rating: z.number().min(1).max(5).nullable(),
-  last_played_at: timestampSchema.nullable(),
+  play_count: z.int().check(z.gte(0)),
+  avg_fun_rating: z.nullable(z.number().check(z.gte(1), z.lte(5))),
+  last_played_at: z.nullable(timestampSchema),
 });
 
 export type SessionPlayerInput = z.infer<typeof sessionPlayerInputSchema>;

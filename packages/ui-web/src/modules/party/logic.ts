@@ -11,10 +11,10 @@ import { CODENAMES_COLORS } from '@gamebox/core/party/secrets';
 import { playSecretRound, secretRoundSchema, type SecretRound } from '@gamebox/core/party/secret-round';
 import { playWerewolf, werewolfSchema, type Werewolf } from '@gamebox/core/party/werewolf';
 import { playWhoAmI, whoAmISchema, type WhoAmI } from '@gamebox/core/party/who-am-i';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { Logic } from '../../lib/board.svelte.ts';
 
-const idSchema = z.string().min(1).max(40);
+const idSchema = z.string().check(z.minLength(1), z.maxLength(40));
 
 const shiftTimer = (timer: Countdown, ms: number): Countdown =>
   timer.runningSince === null ? timer : { ...timer, runningSince: timer.runningSince + ms };
@@ -39,9 +39,9 @@ export const SECRET: Logic<SecretRound, SecretAction> = {
 
 const cardActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('start') }),
-  z.object({ type: z.literal('mark'), text: z.string().max(160), outcome: z.enum(CARD_OUTCOMES) }),
+  z.object({ type: z.literal('mark'), text: z.string().check(z.maxLength(160)), outcome: z.enum(CARD_OUTCOMES) }),
   z.object({ type: z.literal('stop') }),
-  z.object({ type: z.literal('correct'), index: z.number().int().min(0).max(100) }),
+  z.object({ type: z.literal('correct'), index: z.int().check(z.gte(0), z.lte(100)) }),
   z.object({ type: z.literal('next') }),
 ]);
 export type CardAction = z.infer<typeof cardActionSchema>;
@@ -63,8 +63,8 @@ export type WhoAction = z.infer<typeof whoActionSchema>;
 export const WHO: Logic<WhoAmI, WhoAction> = { state: whoAmISchema, action: whoActionSchema, play: playWhoAmI };
 
 const boardActionSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('clue'), text: z.string().trim().min(1).max(40), count: z.number().int().min(0).max(9) }),
-  z.object({ type: z.literal('reveal'), index: z.number().int().min(0).max(24), color: z.enum(CODENAMES_COLORS) }),
+  z.object({ type: z.literal('clue'), text: z.string().check(z.trim(), z.minLength(1), z.maxLength(40)), count: z.int().check(z.gte(0), z.lte(9)) }),
+  z.object({ type: z.literal('reveal'), index: z.int().check(z.gte(0), z.lte(24)), color: z.enum(CODENAMES_COLORS) }),
   z.object({ type: z.literal('pass') }),
 ]);
 export type BoardAction = z.infer<typeof boardActionSchema>;
@@ -77,9 +77,9 @@ export const CODENAMES: Logic<CodenamesBoard, BoardAction> = {
 const wolfActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('seen') }),
   z.object({ type: z.literal('choose'), playerId: idSchema }),
-  z.object({ type: z.literal('witch'), heals: z.boolean(), poisonId: idSchema.nullable() }),
+  z.object({ type: z.literal('witch'), heals: z.boolean(), poisonId: z.nullable(idSchema) }),
   z.object({ type: z.literal('wake') }),
-  z.object({ type: z.literal('lynch'), playerId: idSchema.nullable() }),
+  z.object({ type: z.literal('lynch'), playerId: z.nullable(idSchema) }),
 ]);
 export type WolfAction = z.infer<typeof wolfActionSchema>;
 /** Holds every role: only for the phone of whoever narrates. */
@@ -87,8 +87,8 @@ export const WOLVES: Logic<Werewolf, WolfAction> = { state: werewolfSchema, acti
 
 const villageSchema = z.object({
   phase: z.enum(['night', 'day', 'over']),
-  outIds: z.array(idSchema).max(20),
-  winner: z.enum(['wolves', 'village']).nullable(),
+  outIds: z.array(idSchema).check(z.maxLength(20)),
+  winner: z.nullable(z.enum(['wolves', 'village'])),
 });
 export type Village = z.infer<typeof villageSchema>;
 /** What the narrator tells the other phones: who is out, never what anyone is. */

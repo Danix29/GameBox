@@ -1,6 +1,6 @@
 import { compactChanges, type HangoutChange } from '@gamebox/core/hangouts/changes';
 import { hangoutResultsSchema, hangoutsSchema, type Hangouts } from '@gamebox/core/hangouts/plans';
-import type { z } from 'zod';
+import type * as z from 'zod/mini';
 import type { GameBoxDatabase } from './db.ts';
 import { errorCode, isNetworkError } from './errors.ts';
 import { rpc } from './supabase.ts';

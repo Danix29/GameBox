@@ -22,10 +22,11 @@ describe('names of the bottom navigation', () => {
     let width = 50;
     let onResize = () => {};
     const disconnect = vi.fn();
-    vi.stubGlobal('document', { fonts: { ready: Promise.resolve() } });
+    vi.stubGlobal('document', { fonts: { status: 'loading', ready: Promise.resolve() } });
     vi.stubGlobal('ResizeObserver', class {
       constructor(callback: () => void) { onResize = callback; }
-      observe = vi.fn();
+      observe = vi.fn(() => onResize());
+      unobserve = vi.fn();
       disconnect = disconnect;
     });
     vi.stubGlobal('requestAnimationFrame', (callback: () => void) => (callback(), 7));
@@ -34,6 +35,7 @@ describe('names of the bottom navigation', () => {
     let fit = '';
     const set = vi.fn((_: string, value: string) => (fit = value));
     const row = {
+      isConnected: true,
       style: { setProperty: set, getPropertyValue: () => fit },
       querySelector: () => ({ clientWidth: 59 }),
       // What the browser measures already carries the size of the letters.
