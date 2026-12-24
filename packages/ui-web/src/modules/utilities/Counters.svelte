@@ -6,6 +6,7 @@
   import { effects } from '../../lib/effects.svelte.ts';
   import { readNames, saveNames } from '../../lib/names.ts';
   import { WHEEL_COLORS } from '../../lib/tiebreak.ts';
+  import type { Board } from '../../lib/board.svelte.ts';
   import { COUNTERS } from './counters.ts';
   import Stepper from '../../lib/components/Stepper.svelte';
   import ToolShell from './ToolShell.svelte';
@@ -19,6 +20,27 @@
   let draft = $state.raw<{ names: string[]; start: number; extras: string[] } | null>(null);
   let known = $state.raw<string[]>([]);
   const ready = readNames().then((names) => (known = names));
+
+  type Change = { playerId: string; counter: number; delta: number };
+  const UNDO_MAX = 50;
+  /** What was done on this phone. Undoing does the opposite, so it never erases what others did. */
+  let done = $state.raw<readonly Change[]>([]);
+
+  function count(board: Board<CounterBoard, Parameters<typeof COUNTERS.play>[1]>, change: Change) {
+    const valueOf = ({ players }: CounterBoard) => players.find(({ id }) => id === change.playerId)?.values[change.counter] ?? 0;
+    const before = valueOf(board.state);
+    board.play({ type: 'change', ...change });
+    // The limits may have cut the change short.
+    const delta = valueOf(board.state) - before;
+    if (delta !== 0) done = [...done, { ...change, delta }].slice(-UNDO_MAX);
+    effects.play('tap');
+  }
+  function undo(board: Board<CounterBoard, Parameters<typeof COUNTERS.play>[1]>) {
+    const last = done.at(-1);
+    if (!last) return;
+    done = done.slice(0, -1);
+    board.play({ type: 'change', ...last, delta: -last.delta });
+  }
 
   const edit = (board: CounterBoard, names: readonly string[] | null) =>
     (draft = {
@@ -40,13 +62,14 @@
       {/if}
       <div class="mats">
         {#each board.state.players as player, index (player.id)}
-          {@render mat(board.state, player, index, (delta) => {
-            board.play({ type: 'change', playerId: player.id, counter: Math.min(shown, board.state.labels.length - 1), delta });
-            effects.play('tap');
-          })}
+          {@render mat(board.state, player, index, (delta) =>
+            count(board, { playerId: player.id, counter: Math.min(shown, board.state.labels.length - 1), delta }))}
         {/each}
       </div>
-      <button type="button" class="btn btn-quiet mt-4" onclick={() => edit(board.state, names)}>Jugadores y contadores</button>
+      <div class="mt-4 flex flex-wrap gap-3">
+        <button type="button" class="btn btn-quiet" disabled={done.length === 0} onclick={() => undo(board)}>Deshacer</button>
+        <button type="button" class="btn btn-quiet" onclick={() => edit(board.state, names)}>Jugadores y contadores</button>
+      </div>
 
       {#if draft}
         <Modal title="Nuevos contadores" onclose={() => (draft = null)}>
@@ -58,7 +81,7 @@
               const next = createCounterBoard(draft.names, ['Vidas', ...draft.extras], draft.start);
               void saveNames(next.players.map(({ name }) => name));
               board.play({ type: 'start', board: next });
-              [draft, shown] = [null, 0];
+              [draft, shown, done] = [null, 0, []];
             }}
           >
             <Stepper label="Vidas al empezar" value={draft.start} min={0} max={9999} onchange={(start) => draft && (draft = { ...draft, start })} />

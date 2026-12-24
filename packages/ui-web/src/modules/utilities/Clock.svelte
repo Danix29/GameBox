@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createClock, formatClock, hasTimedOut, remainingAt, type ClockState } from '@gamebox/core/table/clock';
+  import { createClock, formatClock, hasTimedOut, pauseClock, remainingAt, type ClockState } from '@gamebox/core/table/clock';
   import type { Board } from '../../lib/board.svelte.ts';
   import Chip from '../../lib/components/Chip.svelte';
   import Modal from '../../lib/components/Modal.svelte';
@@ -7,6 +7,7 @@
   import { effects } from '../../lib/effects.svelte.ts';
   import { readNames, saveNames } from '../../lib/names.ts';
   import { WHEEL_COLORS } from '../../lib/tiebreak.ts';
+  import { toasts } from '../../lib/toasts.svelte.ts';
   import { CLOCK } from './clock.ts';
   import Stepper from '../../lib/components/Stepper.svelte';
   import ToolShell from './ToolShell.svelte';
@@ -23,6 +24,7 @@
 
   let now = $state(Date.now());
   let warned = $state('');
+  let hurried = $state('');
   let draft = $state.raw<{ names: string[]; minutes: number; increment: number } | null>(null);
   let known = $state.raw<string[]>([]);
   const ready = readNames().then((names) => (known = names.slice(0, 2)));
@@ -35,8 +37,21 @@
     return () => clearInterval(timer);
   }
 
+  function reset(board: Board<ClockState, Parameters<typeof CLOCK.play>[1]>) {
+    // Paused, so that the turn that was running keeps what it had already spent.
+    const clock = pauseClock(board.state, now);
+    board.play({ type: 'reset' });
+    toasts.show('Reloj a cero.', { label: 'Deshacer', run: () => board.play({ type: 'start', clock }) });
+  }
+
   function warn(clock: ClockState) {
     const key = `${clock.turns}:${clock.runningSince}`;
+    const left = remainingAt(clock, clock.active, now);
+    // Whoever thinks looks at the table, not at the phone.
+    if (clock.runningSince !== null && left > 0 && left < LOW_MS && hurried !== key) {
+      hurried = key;
+      effects.play('handoff');
+    }
     if (clock.runningSince === null || !hasTimedOut(clock, now) || warned === key) return;
     warned = key;
     effects.play('alarm');
@@ -89,7 +104,7 @@
             {board.state.turns === 0 ? 'Empezar' : 'Seguir'}
           </button>
         {/if}
-        <button type="button" class="btn btn-quiet" onclick={() => board.play({ type: 'reset' })}>Reiniciar</button>
+        <button type="button" class="btn btn-quiet" onclick={() => reset(board)}>Reiniciar</button>
         <button type="button" class="btn btn-quiet" onclick={() => edit(board.state, names)}>Tiempo y jugadores</button>
       </div>
 

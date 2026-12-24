@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { cycleMark, deductionSheetSchema, markOf, type DeductionMark, type DeductionSheet } from '@gamebox/core/table/deduction';
+  import { addDeductionLine, cycleMark, deductionSheetSchema, markOf, type DeductionMark, type DeductionSheet } from '@gamebox/core/table/deduction';
   import ConfirmDialog from '../../lib/components/ConfirmDialog.svelte';
   import ToolHeader from '../../lib/components/ToolHeader.svelte';
   import { readNames } from '../../lib/names.ts';
+  import { toasts } from '../../lib/toasts.svelte.ts';
   import { readTool, writeTool } from '../../lib/tool-store.ts';
 
   const KEY = 'notas';
@@ -43,6 +44,17 @@
   $effect(() => () => {
     if (timer !== undefined) save();
   });
+
+  /** The marks stay in the sheet, so putting the line back brings them too. */
+  function dropLast(side: 'rows' | 'columns') {
+    const label = sheet[side].at(-1);
+    if (label === undefined) return;
+    change({ ...sheet, [side]: sheet[side].slice(0, -1) });
+    toasts.show(`Has quitado «${label}».`, {
+      label: 'Deshacer',
+      run: () => change({ ...sheet, [side]: [...sheet[side], label] }),
+    });
+  }
 
   const replaceAt = (list: readonly string[], index: number, value: string) =>
     list.map((item, position) => (position === index ? value : item));
@@ -100,10 +112,10 @@
       </div>
     </section>
     <div class="flex flex-wrap gap-3">
-      <button type="button" class="btn btn-quiet" disabled={sheet.rows.length >= 60} onclick={() => change({ ...sheet, rows: [...sheet.rows, `Pista ${sheet.rows.length + 1}`] })}>Añadir fila</button>
-      <button type="button" class="btn btn-quiet" disabled={sheet.rows.length === 0} onclick={() => change({ ...sheet, rows: sheet.rows.slice(0, -1) })}>Quitar fila</button>
-      <button type="button" class="btn btn-quiet" disabled={sheet.columns.length >= 12} onclick={() => change({ ...sheet, columns: [...sheet.columns, `Jugador ${sheet.columns.length + 1}`] })}>Añadir columna</button>
-      <button type="button" class="btn btn-quiet" disabled={sheet.columns.length === 0} onclick={() => change({ ...sheet, columns: sheet.columns.slice(0, -1) })}>Quitar columna</button>
+      <button type="button" class="btn btn-quiet" disabled={sheet.rows.length >= 60} onclick={() => change(addDeductionLine(sheet, 'rows', `Pista ${sheet.rows.length + 1}`))}>Añadir fila</button>
+      <button type="button" class="btn btn-quiet" disabled={sheet.rows.length === 0} onclick={() => dropLast('rows')}>Quitar fila</button>
+      <button type="button" class="btn btn-quiet" disabled={sheet.columns.length >= 12} onclick={() => change(addDeductionLine(sheet, 'columns', `Jugador ${sheet.columns.length + 1}`))}>Añadir columna</button>
+      <button type="button" class="btn btn-quiet" disabled={sheet.columns.length === 0} onclick={() => dropLast('columns')}>Quitar columna</button>
     </div>
     <label class="field">
       Apuntes

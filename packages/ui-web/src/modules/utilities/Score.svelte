@@ -13,6 +13,11 @@
   import { effects } from '../../lib/effects.svelte.ts';
   import { readNames, saveNames } from '../../lib/names.ts';
   import { WHEEL_COLORS } from '../../lib/tiebreak.ts';
+  import type { Board } from '../../lib/board.svelte.ts';
+  import { openPlayForm } from '../../lib/play-draft.ts';
+  import { session } from '../../lib/session.svelte.ts';
+  import { share } from '../../lib/share.ts';
+  import { toasts } from '../../lib/toasts.svelte.ts';
   import { SCORE } from './score.ts';
   import ToolShell from './ToolShell.svelte';
 
@@ -25,6 +30,45 @@
   let draft = $state.raw<{ template: ScoreTemplateId; names: string[]; goal: string; lowestWins: boolean } | null>(null);
   let known = $state.raw<string[]>([]);
   const ready = readNames().then((names) => (known = names));
+
+  type ScoreBoard = Board<ScoreSheet, Parameters<typeof SCORE.play>[1]>;
+  const UNDO_MAX = 50;
+  /** Points changed on this phone, with what each cell said before. */
+  let done = $state.raw<readonly { row: number; player: number; value: number }[]>([]);
+
+  function change(board: ScoreBoard, type: 'add' | 'set', value: number) {
+    if (!picked) return;
+    const before = board.state.cells[picked.row]?.[picked.player] ?? 0;
+    board.play({ type, ...picked, value });
+    if ((board.state.cells[picked.row]?.[picked.player] ?? 0) !== before) done = [...done, { ...picked, value: before }].slice(-UNDO_MAX);
+    effects.play('tap');
+  }
+  function undo(board: ScoreBoard) {
+    const last = done.at(-1);
+    if (!last) return;
+    done = done.slice(0, -1);
+    board.play({ type: 'set', ...last });
+  }
+  function clear(board: ScoreBoard) {
+    const sheet = board.state;
+    board.play({ type: 'clear' });
+    [done, picked] = [[], null];
+    toasts.show('Marcador a cero.', { label: 'Deshacer', run: () => board.play({ type: 'start', sheet }) });
+  }
+
+  const shareScore = (sheet: ScoreSheet) =>
+    void share({
+      title: 'Marcador',
+      text: rankScores(sheet).map(({ player, total, place }) => `${place}.º ${player.name}: ${total.toLocaleString('es')}`).join('\n'),
+    });
+  /** The rest of the table goes in as guests: here they are only names. */
+  const writeMatch = (sheet: ScoreSheet) =>
+    void openPlayForm({
+      players: rankScores(sheet).map(({ player: { id, name }, total, place }) => {
+        const isMe = session.myId !== null && name.trim().toLowerCase() === session.myName?.trim().toLowerCase();
+        return { id: isMe && session.myId ? session.myId : id, name, isGuest: !isMe, result: { rank: place, score: total } };
+      }),
+    });
 
   const edit = (sheet: ScoreSheet, names: readonly string[] | null) =>
     (draft = {
@@ -47,13 +91,10 @@
   <ToolShell title="Marcador" tool="marcador" game="score" {roomId} logic={SCORE} seed={() => createScoreSheet('free', known)}>
     {#snippet children(board, { names })}
       {@render sheetView(board.state, {
-        change: (type, value) => {
-          if (!picked) return;
-          board.play({ type, ...picked, value });
-          effects.play('tap');
-        },
+        change: (type, value) => change(board, type, value),
+        undo: () => undo(board),
         addRound: () => board.play({ type: 'round' }),
-        clear: () => board.play({ type: 'clear' }),
+        clear: () => clear(board),
         setup: () => edit(board.state, names),
       })}
       {#if draft}
@@ -64,7 +105,7 @@
               event.preventDefault();
               const sheet = build();
               if (sheet) board.play({ type: 'start', sheet });
-              [draft, picked] = [null, null];
+              [draft, picked, done] = [null, null, []];
             }}
           >
             <div class="flex flex-wrap gap-2" role="group" aria-label="Plantilla">
@@ -88,7 +129,7 @@
 
 {#snippet sheetView(
   sheet: ScoreSheet,
-  on: { change: (type: 'add' | 'set', value: number) => void; addRound: () => void; clear: () => void; setup: () => void },
+  on: { change: (type: 'add' | 'set', value: number) => void; undo: () => void; addRound: () => void; clear: () => void; setup: () => void },
 )}
   {const standings = $derived(rankScores(sheet))}
   <ol class="podium" aria-label="Clasificación">
@@ -137,6 +178,9 @@
     {#if SCORE_TEMPLATES[sheet.template].hasRounds}
       <button type="button" class="btn" onclick={on.addRound}>Otra ronda</button>
     {/if}
+    <button type="button" class="btn btn-quiet" disabled={done.length === 0} onclick={on.undo}>Deshacer</button>
+    <button type="button" class="btn btn-quiet" onclick={() => shareScore(sheet)}>Compartir</button>
+    {#if session.myId}<button type="button" class="btn btn-quiet" onclick={() => writeMatch(sheet)}>Apuntar partida</button>{/if}
     <button type="button" class="btn btn-quiet" onclick={on.setup}>Jugadores y plantilla</button>
     <button type="button" class="btn btn-quiet" onclick={on.clear}>Poner a cero</button>
   </div>

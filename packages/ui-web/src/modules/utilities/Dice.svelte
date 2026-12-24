@@ -3,6 +3,7 @@
     DICE_COUNT_MAX,
     DICE_MODIFIER_MAX,
     DICE_SIDES,
+    diceSpecSchema,
     formatDice,
     parseDice,
     ROLL_MODES,
@@ -13,6 +14,7 @@
   } from '@gamebox/core/table/dice';
   import Chip from '../../lib/components/Chip.svelte';
   import { effects } from '../../lib/effects.svelte.ts';
+  import { recall, remember } from '../../lib/remember.ts';
   import { DICE } from './dice.ts';
   import Die from './Die.svelte';
   import Stepper from '../../lib/components/Stepper.svelte';
@@ -20,15 +22,22 @@
 
   const MODES: Readonly<Record<RollMode, string>> = { normal: 'Normal', advantage: 'Ventaja', disadvantage: 'Desventaja' };
   const DICE_SHOWN = 24;
+  const USUAL = ['1d20', '2d6', '1d6', '4d6', '1d100'];
 
   const { roomId }: { roomId: string | null } = $props();
 
-  let spec = $state.raw<DiceSpec>({ count: 2, sides: 6, modifier: 0 });
+  let spec = $state.raw<DiceSpec>(recall('dice', diceSpecSchema, { count: 2, sides: 6, modifier: 0 }));
   let mode = $state<RollMode>('normal');
   let text = $state('');
   const typed = $derived(text.trim() === '' ? null : parseDice(text));
   const isWrong = $derived(text.trim() !== '' && typed === null);
   const current = $derived(typed ?? spec);
+
+  /** What a table of role-playing shouts about. */
+  function verdict({ sides, kept }: DiceRoll): string {
+    if (sides !== 20 || kept.length !== 1) return '';
+    return kept[0] === 20 ? '¡Crítico!' : kept[0] === 1 ? '¡Pifia!' : '';
+  }
 
   function describe(roll: DiceRoll): string {
     const values = roll.kept.join(' + ');
@@ -52,6 +61,11 @@
       </section>
 
       <section class="panel grid content-start gap-5" aria-label="Qué dados">
+        <div class="flex flex-wrap gap-2" role="group" aria-label="Tiradas habituales">
+          {#each USUAL as usual (usual)}
+            <Chip pressed={formatDice(current) === formatDice(parseDice(usual) ?? current)} onclick={() => ((spec = parseDice(usual) ?? spec), (text = ''))}>{usual}</Chip>
+          {/each}
+        </div>
         <div class="flex flex-wrap gap-2" role="group" aria-label="Tipo de dado">
           {#each DICE_SIDES as sides (sides)}
             <Chip pressed={current.sides === sides} onclick={() => ((spec = { ...current, sides }), (text = ''))}>d{sides}</Chip>
@@ -77,6 +91,7 @@
           disabled={isWrong}
           onclick={() => {
             board.play({ type: 'roll', roll: rollDice(current, mode, Math.random, me) });
+            remember('dice', current);
             effects.play('roll');
           }}
         >
@@ -111,6 +126,7 @@
     {#each roll.dropped.slice(0, DICE_SHOWN) as value, index (index)}<Die {value} sides={roll.sides} {index} isDropped />{/each}
   </div>
   <p class="text-6xl leading-none font-bold tabular-nums">{roll.total}</p>
+  {#if verdict(roll)}<p class="text-2xl font-bold">{verdict(roll)}</p>{/if}
   <p class="hint">{describe(roll)}</p>
 {/snippet}
 

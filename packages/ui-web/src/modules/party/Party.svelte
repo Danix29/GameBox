@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { BuiltinSlug } from '@gamebox/core/constants';
   import { BUILTIN_PARTY_GAMES, builtinSlugOf } from '@gamebox/core/party/games';
+  import LoadFailed from '../../lib/components/LoadFailed.svelte';
+  import { keepAwake } from '../../lib/wake-lock.ts';
   import SoundButton from '../../lib/components/SoundButton.svelte';
   import ToolHeader from '../../lib/components/ToolHeader.svelte';
   import { isUnderAge } from '../../lib/players.ts';
@@ -23,6 +25,7 @@
   let isMusicOpen = $state(false);
 
   $effect(() => packs.connect());
+  $effect(keepAwake);
   $effect(() => {
     if (session.myId) void packs.refresh();
   });
@@ -51,6 +54,8 @@
     {#if isMusicOpen}
       {#await import('../../lib/music/Soundtrack.svelte') then { default: Soundtrack }}
         <Soundtrack game={sheet} />
+      {:catch}
+        <p role="alert">No se ha podido abrir la música. Comprueba la conexión.</p>
       {/await}
     {/if}
   </details>
@@ -59,5 +64,7 @@
 {#if isSharing}
   {#await import('../../lib/live/LiveDoor.svelte') then { default: LiveDoor }}
     <LiveDoor {game} onclose={() => (isSharing = false)} />
+  {:catch}
+    <LoadFailed onclose={() => (isSharing = false)} />
   {/await}
 {/if}

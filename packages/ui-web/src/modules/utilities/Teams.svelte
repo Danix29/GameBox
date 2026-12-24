@@ -11,6 +11,7 @@
   import { toggle } from '../../lib/players.ts';
   import { session } from '../../lib/session.svelte.ts';
   import { WHEEL_COLORS } from '../../lib/tiebreak.ts';
+  import { share } from '../../lib/share.ts';
   import { averageElo } from './elo.ts';
   import Stepper from '../../lib/components/Stepper.svelte';
 
@@ -39,6 +40,12 @@
     ...names.map((name, index) => ({ id: `s${index}`, name: name.trim() || `Jugador ${index + 1}`, elo: null })),
   ]);
   const most = $derived(Math.max(2, Math.min(8, players.length)));
+
+  const shareTeams = ({ teams }: TeamSplit) =>
+    void share({
+      title: 'Equipos',
+      text: teams.map(({ players: team }, index) => `Equipo ${index + 1}: ${team.map(({ name }) => name).join(', ')}`).join('\n'),
+    });
 
   function deal() {
     split = balanceTeams(players, Math.min(teamCount, most), usesElo ? 'elo' : 'random', Math.random);
@@ -94,6 +101,7 @@
               </article>
             {/each}
           </div>
+          <button type="button" class="btn btn-quiet mt-4" onclick={() => split && shareTeams(split)}>Compartir los equipos</button>
           {#if usesElo}<p class="hint mt-3">Diferencia entre equipos: {split.difference} puntos.</p>{/if}
         {/if}
       {/key}
