@@ -14,18 +14,26 @@
 
   const person = $derived(people?.find(({ id }) => id === personId));
 
-  loadPeople(session.profile?.id ?? '').then(
-    (list) => {
-      people = list.filter(({ isGhost }) => !isGhost);
-      personId = people[0]?.id ?? '';
-    },
-    (reason: unknown) => {
+  let attempt = $state(0);
+
+  async function load() {
+    error = '';
+    try {
+      const list = (await loadPeople(session.profile?.id ?? '')).filter(({ isGhost }) => !isGhost);
+      if (!list.some(({ id }) => id === personId)) personId = list[0]?.id ?? '';
+      people = list;
+    } catch (reason) {
       error = toUserMessage(reason);
-    },
-  );
+    }
+  }
+  void load();
+
+  const retry = () => (people ? (attempt += 1) : void load());
 
   $effect(() => {
     const id = personId;
+    // Asking again for the same person is a new attempt.
+    void attempt;
     if (!id) return;
     shelf = null;
     error = '';
@@ -44,6 +52,8 @@
   });
 </script>
 
+<svelte:window ononline={() => error && retry()} />
+
 {#if people?.length === 0}
   <div class="grid justify-items-start gap-3">
     <p>Aquí verás los juegos de tus amigos y de la gente de tus grupos.</p>
@@ -59,7 +69,10 @@
 {/if}
 
 {#if error}
-  <p class="text-danger" role="alert">{error}</p>
+  <div class="grid justify-items-start gap-3" role="alert">
+    <p class="text-danger">{error}</p>
+    <button class="btn btn-quiet" onclick={retry}>Volver a intentarlo</button>
+  </div>
 {:else if shelf && person}
   {#key personId}
     <LibraryView

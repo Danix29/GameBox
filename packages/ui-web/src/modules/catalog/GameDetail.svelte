@@ -19,6 +19,8 @@
   import BorrowPanel from './BorrowPanel.svelte';
   import ItemForm from './ItemForm.svelte';
   import {
+    countLabel,
+    formatMinutes,
     KINDS,
     MODES,
     MOTIVATION_LABELS,
@@ -31,7 +33,10 @@
   } from '../../lib/labels.ts';
   import { library } from '../../lib/library.svelte.ts';
   import Modal from '../../lib/components/Modal.svelte';
+  import LoadFailed from '../../lib/components/LoadFailed.svelte';
   import { openPlayForm, toPlayedGame } from '../../lib/play-draft.ts';
+  import { plays } from '../../lib/plays.svelte.ts';
+  import { share } from '../../lib/share.ts';
   import { session } from '../../lib/session.svelte.ts';
   import { pickDescription, translateDescription } from './translation.ts';
 
@@ -52,6 +57,7 @@
   } = $props();
 
   let isEditing = $state(false);
+  let isDirty = $state(false);
   let translated = $state('');
   let translationNote = $state('');
   let newMatrix = $state.raw<Omit<CrossplayEntry, 'game_id'>[]>([]);
@@ -77,9 +83,32 @@
   const isAdvanced = $derived(preferences.uiMode === 'advanced');
   const isBorrowable = $derived(item.owner_user_id !== session.profile?.id);
 
+  const parentItem = $derived(
+    items.find((other) => other.game_id === game?.parent_game_id && other.deleted_at === null),
+  );
+
   /** An expansion that cannot be played alone is a match of its base game. */
+  const played = $derived(game && !game.standalone_playable && parent ? parent : game);
+  const day = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long', year: 'numeric' });
+  $effect(() => plays.connect());
+  const matches = $derived((plays.sessions ?? []).filter(({ game_id }) => game_id === played?.id));
+
+  function shareGame() {
+    if (!game || !specs) return;
+    const about = [
+      playersLabel(specs.min_players, specs.max_players),
+      specs.duration_min && formatMinutes(specs.duration_min),
+      specs.weight && `dificultad ${specs.weight.toLocaleString('es')} de 5`,
+    ].filter(Boolean);
+    const url = links.find(([, href]) => /boardgamegeek|steampowered/.test(href))?.[1];
+    void share({
+      title: game.title,
+      text: `¿Jugamos a ${game.title}?${about.length > 0 ? ` ${about.join(', ')}.` : ''}`,
+      ...(url && { url }),
+    });
+  }
+
   function writeMatch() {
-    const played = game && !game.standalone_playable && parent ? parent : game;
     if (played) void openPlayForm({ game: toPlayedGame(played), groupId: item.owner_group_id });
   }
 
@@ -88,8 +117,8 @@
     const all: [string, string | null | undefined, boolean][] = [
       ['Jugadores', playersLabel(specs.min_players, specs.max_players), true],
       ['Mejor con', game.best_players?.join(', '), true],
-      ['Duración', specs.duration_min && `${specs.duration_min} minutos`, true],
-      ['Preparación', game.setup_min && `${game.setup_min} minutos`, isAdvanced],
+      ['Duración', specs.duration_min && formatMinutes(specs.duration_min), true],
+      ['Preparación', game.setup_min && formatMinutes(game.setup_min), isAdvanced],
       ['Dificultad', specs.weight && `${specs.weight.toLocaleString('es')} de 5`, true],
       ['Edad', game.min_age === null ? null : `Desde ${game.min_age} años`, true],
       ['PEGI', game.pegi_rating && String(game.pegi_rating), true],
@@ -164,24 +193,38 @@
       await librarySync.request();
     });
 
-  const closeEditor = () => (isEditing = false);
+  function closeEditor() {
+    isEditing = false;
+    isDirty = false;
+  }
 </script>
 
 {#if game && isEditing}
   {#await import('./GameEditor.svelte') then { default: GameEditor }}
-    <Modal title="Editar {game.title}" onclose={closeEditor}>
-      <GameEditor {game} ondone={closeEditor} />
+    <Modal title="Editar {game.title}" {isDirty} onclose={closeEditor}>
+      <GameEditor {game} ondirty={(value) => (isDirty = value)} ondone={closeEditor} />
     </Modal>
+  {:catch}
+    <LoadFailed onclose={closeEditor} />
   {/await}
 {:else if game}
-  <Modal title={game.title} {onclose}>
+  <Modal title={game.title} {isDirty} {onclose}>
     <div class="grid grid-cols-1 gap-6">
       <div class="grid grid-cols-1 items-start gap-5 sm:grid-cols-[11rem_1fr]">
         <div class="w-36 sm:w-full"><Cover {game} /></div>
         <div class="grid grid-cols-1 gap-3">
-          <p class="text-muted">
-            {parent ? `Expansión de ${parent.title}` : KINDS[game.kind]}
-          </p>
+          {#if parent}
+            <p class="text-muted">
+              Expansión de
+              {#if parentItem}
+                <button type="button" class="cursor-pointer font-semibold text-ink underline underline-offset-4" onclick={() => onopen(parentItem.id)}>
+                  {parent.title}
+                </button>
+              {:else}{parent.title}{/if}
+            </p>
+          {:else}
+            <p class="text-muted">{KINDS[game.kind]}</p>
+          {/if}
           <dl class="facts">
             {#each facts as [label, value] (label)}
               <div><dt>{label}</dt><dd>{value}</dd></div>
@@ -194,7 +237,18 @@
               {/each}
             </ul>
           {/if}
-          <button type="button" class="btn justify-self-start" onclick={writeMatch}>Apuntar partida</button>
+          <div class="flex flex-wrap gap-3">
+            <button type="button" class="btn" onclick={writeMatch}>Apuntar partida</button>
+            <button type="button" class="btn btn-quiet" onclick={shareGame}>Compartir</button>
+          </div>
+          <p class="hint">
+            {#if matches[0]}
+              {countLabel(matches.length, 'partida apuntada', 'partidas apuntadas')}, la última el {day.format(new Date(matches[0].played_at))}.
+              <a class="font-semibold text-ink underline underline-offset-4" href="#/partidas?ver=historial&juego={played?.id}">Verlas</a>
+            {:else if plays.sessions}
+              Todavía no has apuntado ninguna partida{played === game ? '' : ` de ${played?.title}`}.
+            {/if}
+          </p>
           {#if game.is_mine && game.is_custom && canEdit}
             <button class="btn btn-quiet justify-self-start" onclick={() => (isEditing = true)}>
               Editar ficha
@@ -289,7 +343,7 @@
         <h3 class="mb-3">{canEdit ? 'Tu copia' : 'Su copia'}</h3>
         {#if isBorrowable}<div class="mb-4"><BorrowPanel {item} /></div>{/if}
         {#if canEdit}
-          <ItemForm {item} ondone={onclose} />
+          <ItemForm {item} title={game.title} ondirty={(value) => (isDirty = value)} ondone={onclose} />
         {:else}
           <dl class="facts">
             <div><dt>Estado</dt><dd>{STATUSES[item.status]}</dd></div>

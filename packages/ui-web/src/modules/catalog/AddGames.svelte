@@ -26,6 +26,10 @@
   } from '../../lib/importer.ts';
   import { library } from '../../lib/library.svelte.ts';
   import Modal from '../../lib/components/Modal.svelte';
+  import { downloadText } from '../../lib/download.ts';
+  import { recall, remember } from '../../lib/remember.ts';
+  import { toasts } from '../../lib/toasts.svelte.ts';
+  import { z } from 'zod';
 
   const { owner, groups, onclose }: { owner: Owner; groups: readonly Group[]; onclose: () => void } =
     $props();
@@ -46,17 +50,30 @@
     empty: 'El archivo está vacío.',
   };
 
-  let source = $state<(typeof SOURCES)[number]['id']>('manual');
+  type Source = (typeof SOURCES)[number]['id'];
+  const sourceSchema = z.enum(['manual', 'photo', 'search', 'steam', 'bgg', 'file'] satisfies Source[]);
+  const TEMPLATE = '\ufeffNombre;Tipo;Plataforma;Estado;Jugadores mín;Jugadores máx;Duración;Idioma;Notas\r\n' +
+    'Catan;Juego de mesa;Mesa (físico);Lo tengo en físico;3;4;75;Español;Falta un dado\r\n';
+
+  let source = $state<Source>(recall('add-source', sourceSchema, 'manual'));
   // svelte-ignore state_referenced_locally
   let shelf = $state(owner.owner_group_id ?? '');
   let steamId = $state('');
   let bggUser = $state('');
   let searchText = $state('');
-  let searchPlatform = $state('steam');
+  let searchPlatform = $state(recall('add-platform', z.string(), 'steam'));
   let results = $state.raw<ExternalGame[] | null>(null);
   let progress = $state('');
   let notice = $state('');
   let editorKey = $state(0);
+  let isDirty = $state(false);
+  /** Results already added, by their place in IGDB. */
+  let added = $state.raw<ReadonlySet<string>>(new Set());
+  let isDragging = $state(false);
+  let isOpen = true;
+  $effect(() => () => {
+    isOpen = false;
+  });
   const action = new Action();
 
   const destination = $derived<Destination>({
@@ -85,6 +102,8 @@
         const message = await task();
         void librarySync.request();
         notice = message;
+        // A long import goes on after closing, and its result still matters.
+        if (!isOpen && message) toasts.show(message);
       } finally {
         progress = '';
       }
@@ -127,6 +146,9 @@
 
   function search(event: SubmitEvent) {
     event.preventDefault();
+    results = null;
+    added = new Set();
+    remember('add-platform', searchPlatform);
     void run(async () => {
       results = await searchIgdb(searchText);
       return '';
@@ -136,8 +158,9 @@
   const addResult = (game: ExternalGame) =>
     run(async () => {
       const item = { platform_id: searchPlatform, status: 'owned_digital' as const };
-      const { added } = await importEntries([{ game, item }], destination);
-      return added > 0 ? `${game.title} ya está en la biblioteca.` : `${game.title} ya estaba.`;
+      const summary = await importEntries([{ game, item }], destination);
+      added = new Set([...added, game.external_ids.igdb_id ?? '']);
+      return summary.added > 0 ? `${game.title} ya está en la biblioteca.` : `${game.title} ya estaba.`;
     });
 
   const importFile = (file: File | undefined) =>
@@ -155,7 +178,7 @@
     });
 </script>
 
-<Modal title="Añadir juegos" {onclose}>
+<Modal title="Añadir juegos" isDirty={isDirty && source === 'manual'} {onclose}>
   <div class="grid grid-cols-1 gap-5">
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <label class="field">
@@ -165,6 +188,7 @@
           bind:value={source}
           disabled={action.busy}
           onchange={() => {
+            remember('add-source', source);
             notice = '';
             action.error = '';
           }}
@@ -190,6 +214,8 @@
       {#key editorKey}
         <GameEditor
           {destination}
+          focusesTitle={editorKey > 0}
+          ondirty={(value) => (isDirty = value)}
           ondone={(title) => {
             notice = `${title} ya está en la biblioteca.`;
             editorKey += 1;
@@ -240,18 +266,19 @@
             {/each}
           </select>
         </label>
-        <button class="btn justify-self-start" disabled={action.busy}>Buscar</button>
+        <button class="btn justify-self-start" disabled={action.busy}>{action.busy ? 'Buscando…' : 'Buscar'}</button>
       </form>
       {#if results?.length === 0}
         <p>No hay resultados. Puedes escribirlo tú eligiendo «Escribirlo yo».</p>
       {:else if results}
         <ul class="grid grid-cols-1 gap-3">
           {#each results as game (game.external_ids.igdb_id)}
+            {const isAdded = $derived(added.has(game.external_ids.igdb_id ?? ''))}
             <li class="grid grid-cols-[4rem_1fr_auto] items-center gap-3">
               <Cover {game} />
               <span class="min-w-0 font-semibold break-words">{game.title}</span>
-              <button class="btn btn-quiet" disabled={action.busy} aria-label="Añadir {game.title}" onclick={() => addResult(game)}>
-                Añadir
+              <button class="btn btn-quiet" disabled={action.busy || isAdded} aria-label="{isAdded ? 'Añadido' : 'Añadir'} {game.title}" onclick={() => addResult(game)}>
+                {isAdded ? 'Añadido' : 'Añadir'}
               </button>
             </li>
           {/each}
@@ -259,9 +286,24 @@
         <p class="hint">Datos de IGDB.</p>
       {/if}
     {:else}
-      <div class="grid grid-cols-1 gap-3">
+      <!-- The button inside does the same without dragging. -->
+      <div
+        class={['drop', { 'is-over': isDragging }]}
+        role="group"
+        aria-label="Importar un archivo"
+        ondragover={(event) => {
+          event.preventDefault();
+          isDragging = true;
+        }}
+        ondragleave={() => (isDragging = false)}
+        ondrop={(event) => {
+          event.preventDefault();
+          isDragging = false;
+          void importFile(event.dataTransfer?.files[0]);
+        }}
+      >
         <label class="field">
-          Elige el archivo
+          Elige el archivo o arrástralo aquí
           <input
             type="file"
             accept=".csv,.json,.txt,.tsv"
@@ -279,8 +321,31 @@
           CSV con una columna «Nombre». También entiende Plataforma, Estado, Idioma, Notas, y mínimo y
           máximo de jugadores. Con una columna «BGG ID», completamos portada, edad y dificultad.
         </p>
+        <button
+          type="button"
+          class="btn btn-quiet justify-self-start"
+          onclick={() => downloadText('gamebox-plantilla.csv', TEMPLATE, 'text/csv')}
+        >
+          Descargar una plantilla
+        </button>
         <BggCredit />
       </div>
     {/if}
   </div>
 </Modal>
+
+<style>
+  .drop {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 1rem;
+    border: 1px dashed var(--edge);
+    border-radius: var(--radius);
+  }
+
+  .is-over {
+    background: var(--soft);
+    color: var(--on-soft);
+  }
+</style>

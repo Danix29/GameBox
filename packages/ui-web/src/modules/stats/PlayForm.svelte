@@ -26,6 +26,8 @@
   import { FUN_LABELS, WEIGHT_LABELS } from './labels.ts';
   import PlayersEditor from './PlayersEditor.svelte';
   import Rating from './Rating.svelte';
+  import { toasts } from '../../lib/toasts.svelte.ts';
+  import { keepUnfinished, readUnfinished } from './unfinished.ts';
   import { openView, viewHash } from './view.ts';
 
   const MINUTES = [30, 45, 60, 90, 120];
@@ -53,11 +55,39 @@
   const mine = $derived(fields.players.find(({ profileId }) => profileId === me.id));
   const hasScores = $derived(fields.players.filter(({ score }) => score !== null).length > 1);
 
+  let wasRecovered = $state(false);
+  /** What the form looked like before anyone touched it. Null until it is known. */
+  let untouched = $state<string | null>(null);
+
+  function start(next: PlayFields) {
+    fields = next;
+    if (circle) adoptCircle(circle);
+    untouched = JSON.stringify(fields);
+  }
+
   if (!original) {
     void takePlayDraft().then((draft) => {
-      if (draft) fields = fromDraft(draft, me, new Date());
-      if (circle) adoptCircle(circle);
+      const unfinished = draft ? null : readUnfinished(sessionStorage, me.id);
+      start(unfinished ?? fromDraft(draft, me, new Date()));
+      if (fields.players.some(({ score }) => score !== null)) chosenDetail = true;
+      wasRecovered = unfinished !== null;
     });
+    $effect(() => {
+      const current = JSON.stringify(fields);
+      if (untouched !== null && current !== untouched) keepUnfinished(sessionStorage, me.id, $state.snapshot(fields));
+    });
+  }
+
+  function forget() {
+    if (original) return;
+    // Also stops the effect above from keeping it again.
+    untouched = null;
+    keepUnfinished(sessionStorage, me.id, null);
+  }
+  function startOver() {
+    forget();
+    wasRecovered = false;
+    start(fromDraft(null, me, new Date()));
   }
   loadCircle(me.id).then(adoptCircle, (error: unknown) => console.warn('No people', error));
 
@@ -99,12 +129,21 @@
         await playsRemote.update(original.id, payload);
         await librarySync.request();
       }
+      forget();
+      toasts.show(navigator.onLine ? 'Partida guardada.' : 'Partida guardada. Se enviará cuando haya conexión.');
       openView({ name: 'tab', tab: 'historial' });
     });
   };
 </script>
 
 <h1 class="mb-5">{original ? 'Editar partida' : 'Apuntar partida'}</h1>
+
+{#if wasRecovered}
+  <div class="notice-box mb-4 flex max-w-3xl flex-wrap items-center justify-between gap-3" role="status">
+    <p>Hemos recuperado la partida que dejaste a medias.</p>
+    <button type="button" class="btn btn-quiet" onclick={startOver}>Empezar de cero</button>
+  </div>
+{/if}
 
 <form class="grid max-w-3xl gap-4" onsubmit={save}>
   <section class="panel grid gap-4" aria-label="Juego">
@@ -254,11 +293,11 @@
 
   {#if saving.error}<p class="text-danger" role="alert">{saving.error}</p>{/if}
   <div class="flex flex-wrap gap-3">
-    <button class="btn" disabled={saving.busy}>Guardar partida</button>
+    <button class="btn" disabled={saving.busy}>{saving.busy ? 'Guardando…' : 'Guardar partida'}</button>
     <button type="button" class="btn btn-quiet" aria-expanded={isAdvanced} onclick={() => (chosenDetail = !isAdvanced)}>
       {isAdvanced ? 'Menos detalle' : 'Puestos, puntos y facciones'}
     </button>
-    <a class="btn btn-quiet" href={viewHash({ name: 'tab', tab: 'historial' })}>Cancelar</a>
+    <a class="btn btn-quiet" href={viewHash({ name: 'tab', tab: 'historial' })} onclick={forget}>Cancelar</a>
   </div>
 </form>
 

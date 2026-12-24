@@ -4,16 +4,21 @@
   import { plays } from '../../lib/plays.svelte.ts';
   import { preferences } from '../../lib/preferences.svelte.ts';
   import { session as account } from '../../lib/session.svelte.ts';
+  import { wantedGame } from '../../lib/game-link.ts';
+  import { countLabel } from '../../lib/labels.ts';
   import GameCard from './GameCard.svelte';
   import SessionCard from './SessionCard.svelte';
-  import { filterSessions, listPlayedGames, listPlayers, NO_FILTER } from './summary.ts';
+  import { filterSessions, groupByMonth, listPlayedGames, listPlayers, NO_FILTER } from './summary.ts';
   import { viewHash } from './view.ts';
 
   const PAGE = 20;
 
   const { myId }: { myId: string } = $props();
 
-  let filter = $state({ ...NO_FILTER });
+  /** The sheet of a game leads here with it already chosen. */
+  let filter = $state({ ...NO_FILTER, gameId: wantedGame(location.hash) });
+  const month = new Intl.DateTimeFormat('es', { month: 'long', year: 'numeric' });
+  const isFiltered = $derived(Object.values(filter).some((value) => value !== ''));
   let limit = $state(PAGE);
   let groups = $state.raw<readonly { id: string; name: string }[]>([]);
 
@@ -41,6 +46,18 @@
     <a class="btn" href={viewHash({ name: 'new' })}>Apuntar partida</a>
   </div>
 {:else}
+  <label class="mb-3 block">
+    <span class="sr-only">Buscar en el historial</span>
+    <input
+      class="input"
+      type="search"
+      placeholder="Juego, persona o notas"
+      bind:value={filter.text}
+      oninput={() => (limit = PAGE)}
+      autocomplete="off"
+      spellcheck="false"
+    />
+  </label>
   <form
     class="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4"
     aria-label="Filtrar el historial"
@@ -84,12 +101,23 @@
 
   <div class="grid gap-3">
     {#if game}<GameCard {game} {sessions} ratings={activity.ratings} />{/if}
-    <p class="hint" role="status">{found.length === 1 ? '1 partida' : `${found.length} partidas`}</p>
-    <ol class="grid gap-3 lg:grid-cols-2 lg:items-start">
-      {#each found.slice(0, limit) as session (session.client_id ?? session.id)}
-        <li><SessionCard {session} {myId} isDetailed={isAdvanced} /></li>
-      {/each}
-    </ol>
+    <div class="flex min-h-11 flex-wrap items-center justify-between gap-3">
+      <p class="hint" role="status">{countLabel(found.length, 'partida', 'partidas')}</p>
+      {#if isFiltered}
+        <button type="button" class="btn btn-quiet" onclick={() => (filter = { ...NO_FILTER })}>Quitar filtros</button>
+      {/if}
+    </div>
+    {#if found.length === 0}<p>Ninguna partida encaja con esta búsqueda.</p>{/if}
+    {#each groupByMonth(found.slice(0, limit)) as group (group.key)}
+      <section class="grid gap-3" aria-labelledby="month-{group.key}">
+        <h2 id="month-{group.key}" class="mt-2 first-letter:uppercase">{month.format(group.month)}</h2>
+        <ol class="grid gap-3 lg:grid-cols-2 lg:items-start">
+          {#each group.sessions as session (session.client_id ?? session.id)}
+            <li><SessionCard {session} {myId} isDetailed={isAdvanced} /></li>
+          {/each}
+        </ol>
+      </section>
+    {/each}
     {#if found.length > limit}
       <button type="button" class="btn btn-quiet justify-self-start" onclick={() => (limit += PAGE)}>
         Ver más ({found.length - limit})

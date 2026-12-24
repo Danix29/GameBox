@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { PlayedGame, PlayerRating, PlaySession } from '@gamebox/core';
   import { WEIGHT_LABELS } from './labels.ts';
-  import { formatMinutes, summarizeGame } from './summary.ts';
+  import { formatMinutes } from '../../lib/labels.ts';
+  import { summarizeGame } from './summary.ts';
 
   const {
     game,

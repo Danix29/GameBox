@@ -9,7 +9,12 @@
   import { discardPlay, isPendingPlay } from '../../lib/plays-db.ts';
   import { FUN_LABELS, WEIGHT_LABELS } from './labels.ts';
   import Rating from './Rating.svelte';
-  import { formatMinutes } from './summary.ts';
+  import { formatMinutes } from '../../lib/labels.ts';
+  import { gameHash } from '../../lib/game-link.ts';
+  import { library } from '../../lib/library.svelte.ts';
+  import { openPlayForm } from '../../lib/play-draft.ts';
+  import { share } from '../../lib/share.ts';
+  import { toasts } from '../../lib/toasts.svelte.ts';
   import { viewHash } from './view.ts';
 
   const {
@@ -54,6 +59,28 @@
     ].filter(Boolean),
   );
 
+  /** The same people around the same box: only the result is missing. */
+  const repeat = () =>
+    openPlayForm({
+      game,
+      groupId: session.group_id,
+      players: session.participants.map(({ id, profile_id, name }) => ({
+        id: profile_id ?? id,
+        name,
+        isGuest: profile_id === null,
+      })),
+    });
+
+  function shareResult() {
+    const winners = players.filter(({ is_winner }) => is_winner).map(({ name }) => name);
+    const lines = [
+      `${title}, ${facts.join(', ')}.`,
+      !session.is_coop && winners.length > 0 && `Gana ${new Intl.ListFormat('es').format(winners)}.`,
+      ...players.map((player) => player.score !== null && `${player.name}: ${player.score.toLocaleString('es')}`),
+    ];
+    void share({ title, text: lines.filter(Boolean).join('\n') });
+  }
+
   function describe({ score, faction_or_role, elo_before, elo_after }: SessionPlayer): string {
     const delta = elo_before !== null && elo_after !== null ? elo_after - elo_before : null;
     return [
@@ -69,6 +96,7 @@
     if (isPending && session.client_id) await discardPlay(db, session.client_id);
     else await deletePlay(session.id);
     await librarySync.request();
+    toasts.show('Partida borrada.');
   }
 
   const rate = (fun: number | null, weight: number | null) =>
@@ -84,7 +112,9 @@
   </div>
   <div class="grid min-w-0 content-start gap-2">
     <div>
-      <h3 class="break-words">{title}</h3>
+      <h3 class="break-words">
+        {#if library.shelved.has(session.game_id)}<a class="hover:underline" href={gameHash(session.game_id)}>{title}</a>{:else}{title}{/if}
+      </h3>
       <p class="hint">{facts.join(', ')}</p>
       {#if isPending}<p class="hint font-semibold">Se enviará cuando haya conexión</p>{/if}
     </div>
@@ -107,12 +137,16 @@
         {#if rating.error}<p class="text-danger" role="alert">{rating.error}</p>{/if}
       </div>
     {/if}
-    {#if isAuthor || (mine && !isPending)}
+    {#if game || isAuthor || (mine && !isPending)}
       <div class="flex flex-wrap gap-x-4 text-sm font-semibold">
         {#if mine && !isPending}
           <button type="button" class="action" aria-expanded={isRating} onclick={() => (isRating = !isRating)}>
             {isRating ? 'Cerrar' : mine.fun_rating === null ? 'Valorar' : 'Mi opinión'}
           </button>
+        {/if}
+        {#if game}
+          <button type="button" class="action" onclick={repeat}>Repetir</button>
+          <button type="button" class="action" onclick={shareResult}>Compartir</button>
         {/if}
         {#if isAuthor}
           <a class="action" href={viewHash({ name: 'edit', id: session.id })}>Editar</a>

@@ -1,76 +1,156 @@
 <script lang="ts">
-  import { buildLibraryEntries, type LibraryFilters, type LibraryItem } from '@gamebox/core';
+  import {
+    buildLibraryEntries,
+    EMPTY_LIBRARY_FILTERS,
+    isPlayableNow,
+    LIBRARY_SORTS,
+    type LibraryFilters,
+    type LibraryItem,
+    type LibrarySort,
+  } from '@gamebox/core';
+  import { z } from 'zod';
   import { preferences } from '../../lib/preferences.svelte.ts';
   import type { Catalog } from '../../lib/catalog-index.ts';
+  import Icon from '../../lib/components/Icon.svelte';
+  import LoadFailed from '../../lib/components/LoadFailed.svelte';
+  import Switch from '../../lib/components/Switch.svelte';
   import GameCard from './GameCard.svelte';
-  import { KINDS, options, STATUSES, SUBSCRIPTIONS } from '../../lib/labels.ts';
+  import { countLabel, formatMinutes, KINDS, options, STATUSES, SUBSCRIPTIONS } from '../../lib/labels.ts';
   import { library } from '../../lib/library.svelte.ts';
+  import { downloadLibrary } from '../../lib/library-export.ts';
+  import { plays } from '../../lib/plays.svelte.ts';
+  import { recall, remember } from '../../lib/remember.ts';
+  import { pickIndex } from '../../lib/tiebreak.ts';
 
   const PAGE = 60;
   /** With fewer games, a big one would leave holes. */
   const BIG_FROM = 4;
+  const TABLE_SIZES = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12];
+  const DURATIONS = [15, 30, 45, 60, 90, 120, 180];
+  const RATINGS = [5, 4, 3, 2];
+  const SORTS: Record<LibrarySort, string> = {
+    title: 'Por nombre',
+    added: 'Los últimos añadidos',
+    played: 'Los últimos jugados',
+    shortest: 'Los más cortos',
+    easiest: 'Los más fáciles',
+    rating: 'Los mejor puntuados',
+  };
 
   const {
     items,
     catalog,
     canEdit,
     emptyMessage,
+    wantedId = '',
+    onwanted,
+    onadd,
   }: {
     items: readonly LibraryItem[];
     catalog: Catalog;
     canEdit: boolean;
     emptyMessage: string;
+    /** A copy to open at once, because the address asked for its game. */
+    wantedId?: string;
+    onwanted?: () => void;
+    onadd?: () => void;
   } = $props();
 
-  let filters = $state<Omit<LibraryFilters, 'hideMature'>>({
-    text: '',
-    kind: null,
-    platformId: null,
-    status: null,
-    subscription: null,
-  });
+  let filters = $state<LibraryFilters>({ ...EMPTY_LIBRARY_FILTERS });
+  let sort = $state(recall('library-sort', z.enum(LIBRARY_SORTS), 'title'));
   let limit = $state(PAGE);
   let openItemId = $state('');
+  let surpriseId = '';
+  let searchBox = $state<HTMLInputElement>();
   /** On a phone they would push the shelf off the screen. */
   let showFilters = $state(preferences.uiMode === 'advanced' && matchMedia('(min-width: 768px)').matches);
 
+  $effect(() => plays.connect());
+  $effect(() => {
+    if (!wantedId) return;
+    openItemId = wantedId;
+    onwanted?.();
+  });
+
   const entries = $derived(
-    buildLibraryEntries(items, catalog.games, { ...filters, hideMature: preferences.parentalFilter }),
+    buildLibraryEntries(
+      items,
+      catalog.games,
+      { ...filters, hideMature: preferences.parentalFilter },
+      { sort, platformName: (id) => library.platformName(id), lastPlayed: plays.lastPlayed },
+    ),
   );
+  const expansions = $derived(entries.reduce((total, entry) => total + entry.expansions.length, 0));
+  const playable = $derived(entries.filter(({ item }) => isPlayableNow(item)));
   /** Only the platforms that this library uses, in catalog order. */
   const platforms = $derived.by(() => {
     const used = new Set(items.map((item) => item.platform_id));
     return library.platforms.filter((platform) => used.has(platform.id));
   });
-  const activeFilters = $derived(
-    [filters.kind, filters.platformId, filters.status, filters.subscription].filter(Boolean).length,
-  );
+  const active = $derived.by(() => {
+    const { kind, platformId, status, subscription, players, maxDuration, minRating } = filters;
+    const all: [string | null | false, Partial<LibraryFilters>][] = [
+      [kind && KINDS[kind], { kind: null }],
+      [platformId && library.platformName(platformId), { platformId: null }],
+      [status && STATUSES[status], { status: null }],
+      [subscription && SUBSCRIPTIONS[subscription], { subscription: null }],
+      [players !== null && countLabel(players, 'jugador', 'jugadores'), { players: null }],
+      [maxDuration !== null && `Hasta ${formatMinutes(maxDuration)}`, { maxDuration: null }],
+      [minRating !== null && ratingLabel(minRating), { minRating: null }],
+      [filters.onlyKnownRules && RULES, { onlyKnownRules: false }],
+      [filters.onlyUnplayed && 'Sin estrenar', { onlyUnplayed: false }],
+    ];
+    return all.flatMap(([label, off]) => (label ? [{ label, off }] : []));
+  });
   const openItem = $derived(items.find((item) => item.id === openItemId && item.deleted_at === null));
 
-  function clearFilters() {
-    filters = { text: '', kind: null, platformId: null, status: null, subscription: null };
+  const RULES = $derived(canEdit ? 'Me sé las reglas' : 'Se sabe las reglas');
+  const ratingLabel = (rating: number) => (rating === 5 ? 'Nota 5' : `Nota ${rating} o más`);
+
+  function filter(patch: Partial<LibraryFilters>) {
+    filters = { ...filters, ...patch };
+    limit = PAGE;
+  }
+
+  const clearFilters = () => filter(EMPTY_LIBRARY_FILTERS);
+
+  /** One that can be on the table tonight, and never the same twice in a row. */
+  function surprise() {
+    const others = playable.filter(({ item }) => item.id !== surpriseId);
+    surpriseId = others[pickIndex(others.length)]?.item.id ?? '';
+    openItemId = surpriseId;
+  }
+
+  /** The key that searches in most websites. */
+  function onkeydown(event: KeyboardEvent) {
+    const isTyping = event.target instanceof Element && event.target.closest('input, textarea, select, dialog');
+    if (event.key !== '/' || event.ctrlKey || event.altKey || event.metaKey || isTyping) return;
+    event.preventDefault();
+    searchBox?.focus();
   }
 </script>
 
-{#snippet select<T extends string>(
+<svelte:window {onkeydown} />
+
+{#snippet select<T extends string | number>(
   label: string,
   value: T | null,
   choices: readonly (readonly [T, string])[],
+  anyLabel: string,
   onchange: (value: T | null) => void,
 )}
   <label class="field">
     {label}
     <select
       class="input"
-      value={value ?? ''}
+      value={value === null ? '' : String(value)}
       onchange={(event) => {
         const chosen = event.currentTarget.value;
-        onchange(choices.find(([key]) => key === chosen)?.[0] ?? null);
-        limit = PAGE;
+        onchange(choices.find(([key]) => String(key) === chosen)?.[0] ?? null);
       }}
     >
-      <option value="">Todos</option>
-      {#each choices as [key, text] (key)}<option value={key}>{text}</option>{/each}
+      <option value="">{anyLabel}</option>
+      {#each choices as [key, text] (key)}<option value={String(key)}>{text}</option>{/each}
     </select>
   </label>
 {/snippet}
@@ -80,11 +160,14 @@
     <label>
       <span class="sr-only">Buscar</span>
       <input
+        bind:this={searchBox}
         class="input"
         type="search"
-        placeholder="Buscar en la biblioteca"
-        bind:value={filters.text}
-        oninput={() => (limit = PAGE)}
+        placeholder="Nombre, plataforma o notas"
+        aria-keyshortcuts="/"
+        enterkeyhint="search"
+        value={filters.text}
+        oninput={(event) => filter({ text: event.currentTarget.value })}
         autocomplete="off"
         spellcheck="false"
       />
@@ -92,44 +175,106 @@
     <details bind:open={showFilters}>
       <summary class="w-fit cursor-pointer py-2 font-semibold">
         Filtros
-        {#if activeFilters > 0}
-          <span class="count data" aria-hidden="true">{activeFilters}</span>
-          <span class="sr-only">{activeFilters === 1 ? '1 activo' : `${activeFilters} activos`}</span>
+        {#if active.length > 0}
+          <span class="count data" aria-hidden="true">{active.length}</span>
+          <span class="sr-only">{countLabel(active.length, 'activo', 'activos')}</span>
         {/if}
       </summary>
       <div class="grid grid-cols-2 gap-3 pt-1 lg:grid-cols-4">
-        {@render select('Tipo', filters.kind, options(KINDS), (kind) => (filters.kind = kind))}
+        {@render select(
+          'Cuántos sois',
+          filters.players,
+          TABLE_SIZES.map((size) => [size, countLabel(size, 'jugador', 'jugadores')] as const),
+          'Da igual',
+          (players) => filter({ players }),
+        )}
+        {@render select(
+          'Cuánto dura',
+          filters.maxDuration,
+          DURATIONS.map((minutes) => [minutes, `Hasta ${formatMinutes(minutes)}`] as const),
+          'Da igual',
+          (maxDuration) => filter({ maxDuration }),
+        )}
+        {@render select('Tipo', filters.kind, options(KINDS), 'Todos', (kind) => filter({ kind }))}
+        {@render select('Estado', filters.status, options(STATUSES), 'Todos', (status) => filter({ status }))}
         {@render select(
           'Plataforma',
           filters.platformId,
           platforms.map((platform) => [platform.id, platform.name] as const),
-          (platformId) => (filters.platformId = platformId),
+          'Todas',
+          (platformId) => filter({ platformId }),
         )}
-        {@render select('Estado', filters.status, options(STATUSES), (status) => (filters.status = status))}
         {@render select(
           'Suscripción',
           filters.subscription,
           options(SUBSCRIPTIONS),
-          (subscription) => (filters.subscription = subscription),
+          'Todas',
+          (subscription) => filter({ subscription }),
         )}
+        {#if canEdit}
+          {@render select(
+            'Tu nota',
+            filters.minRating,
+            RATINGS.map((rating) => [rating, ratingLabel(rating)] as const),
+            'Cualquiera',
+            (minRating) => filter({ minRating }),
+          )}
+        {/if}
+      </div>
+      <div class="flex flex-wrap gap-x-8 pt-2">
+        <Switch label={RULES} checked={filters.onlyKnownRules} onchange={(onlyKnownRules) => filter({ onlyKnownRules })} />
+        {#if canEdit}
+          <Switch
+            label="Sin estrenar"
+            checked={filters.onlyUnplayed}
+            onchange={(onlyUnplayed) => filter({ onlyUnplayed })}
+          />
+        {/if}
       </div>
     </details>
   </search>
 
-  <p class="hint mt-1 mb-3" role="status">
-    {entries.length === 1 ? '1 juego' : `${entries.length} juegos`}
-    {#if preferences.parentalFilter}
-      <span class="block">
-        El filtro parental oculta los juegos para mayores de 16. Los que no tienen edad indicada se
-        muestran.
-      </span>
-    {/if}
-  </p>
+  {#if active.length > 0}
+    <ul class="mb-2 flex flex-wrap gap-2" aria-label="Filtros puestos">
+      {#each active as { label, off } (label)}
+        <li>
+          <button type="button" class="off" onclick={() => filter(off)}>
+            <span class="sr-only">Quitar</span>{label}<Icon name="close" size={11} />
+          </button>
+        </li>
+      {/each}
+      <li><button type="button" class="off border-transparent underline underline-offset-4" onclick={clearFilters}>Quitar todos</button></li>
+    </ul>
+  {/if}
+
+  <div class="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+    <p class="hint" role="status">
+      {countLabel(entries.length, 'juego', 'juegos')}{expansions > 0 ? ` y ${countLabel(expansions, 'expansión', 'expansiones')}` : ''}
+    </p>
+    <div class="flex min-w-0 gap-2">
+      {#if canEdit && playable.length > 1}
+        <button type="button" class="btn btn-quiet px-3" onclick={surprise}>
+          <Icon name="die" size={18} />Sorpréndeme
+        </button>
+      {/if}
+      <label class="min-w-0">
+        <span class="sr-only">Orden</span>
+        <select class="input font-semibold" bind:value={sort} onchange={() => remember('library-sort', sort)}>
+          {#each options(SORTS) as [key, text] (key)}<option value={key}>{text}</option>{/each}
+        </select>
+      </label>
+    </div>
+  </div>
+  {#if preferences.parentalFilter}
+    <p class="hint mb-3">
+      El filtro parental oculta los juegos para mayores de 16. Los que no tienen edad indicada se muestran.
+    </p>
+  {/if}
 
   {#if entries.length === 0}
     <div class="grid justify-items-start gap-3">
       <p>Ningún juego encaja con esta búsqueda.</p>
-      <button class="btn btn-quiet" onclick={clearFilters}>Quitar filtros</button>
+      <button class="btn btn-quiet" onclick={clearFilters}>Ver todos los juegos</button>
     </div>
   {:else}
     <ul class={['grid-games', { 'is-wide': entries.length >= BIG_FROM }]}>
@@ -137,14 +282,22 @@
         <li><GameCard {entry} onopen={() => (openItemId = entry.item.id)} /></li>
       {/each}
     </ul>
-    {#if entries.length > limit}
-      <button class="btn btn-quiet mt-6" onclick={() => (limit += PAGE)}>
-        Ver más ({entries.length - limit})
-      </button>
-    {/if}
+    <div class="mt-8 flex flex-wrap gap-3">
+      {#if entries.length > limit}
+        <button class="btn btn-quiet" onclick={() => (limit += PAGE)}>Ver más ({entries.length - limit})</button>
+      {/if}
+      {#if canEdit}
+        <button class="btn btn-quiet" onclick={() => downloadLibrary(entries, (id) => library.platformName(id))}>
+          Descargar esta lista
+        </button>
+      {/if}
+    </div>
   {/if}
 {:else}
-  <p class="text-muted">{emptyMessage}</p>
+  <div class="grid max-w-xl justify-items-start gap-4">
+    <p class="text-muted">{emptyMessage}</p>
+    {#if onadd}<button class="btn" onclick={onadd}><Icon name="plus" size={16} />Añadir el primero</button>{/if}
+  </div>
 {/if}
 
 {#if openItem}
@@ -159,6 +312,8 @@
         onclose={() => (openItemId = '')}
       />
     {/key}
+  {:catch}
+    <LoadFailed onclose={() => (openItemId = '')} />
   {/await}
 {/if}
 
@@ -171,6 +326,19 @@
     background: var(--accent);
     color: var(--on-accent);
     text-align: center;
+  }
+
+  .off {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+    padding-inline: 0.75rem;
+    border: 1px solid var(--edge);
+    border-radius: var(--radius);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    cursor: pointer;
   }
 
   .grid-games {

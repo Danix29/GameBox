@@ -1,4 +1,4 @@
-import type { PlayedGame, PlayerRating, PlaySession } from '@gamebox/core';
+import { normalizeTitle, type PlayedGame, type PlayerRating, type PlaySession } from '@gamebox/core';
 
 export interface SessionFilter {
   gameId: string;
@@ -6,20 +6,84 @@ export interface SessionFilter {
   personId: string;
   groupId: string;
   mode: '' | 'versus' | 'coop';
+  /** In the name of the game, in the people or in the notes. */
+  text: string;
 }
-export const NO_FILTER: SessionFilter = { gameId: '', personId: '', groupId: '', mode: '' };
+export const NO_FILTER: SessionFilter = { gameId: '', personId: '', groupId: '', mode: '', text: '' };
+
+const textOf = ({ game, participants, notes }: PlaySession): string =>
+  normalizeTitle([game?.title ?? '', ...participants.map(({ name }) => name), notes ?? ''].join(' '));
 
 export const filterSessions = (
   sessions: readonly PlaySession[],
-  { gameId, personId, groupId, mode }: SessionFilter,
-): PlaySession[] =>
-  sessions.filter(
+  { gameId, personId, groupId, mode, text }: SessionFilter,
+): PlaySession[] => {
+  const words = text.trim() ? normalizeTitle(text).split(' ') : [];
+  return sessions.filter(
     (session) =>
       (!gameId || session.game_id === gameId) &&
       (!groupId || session.group_id === groupId) &&
       (!mode || session.is_coop === (mode === 'coop')) &&
-      (!personId || session.participants.some(({ profile_id }) => profile_id === personId)),
+      (!personId || session.participants.some(({ profile_id }) => profile_id === personId)) &&
+      (words.length === 0 || words.every((word) => textOf(session).includes(word))),
   );
+};
+
+const played = (session: PlaySession, personId: string) =>
+  session.participants.some(({ profile_id }) => profile_id === personId);
+
+/** Matches of the last months of someone, oldest first, with the empty ones included. */
+export function playsByMonth(
+  sessions: readonly PlaySession[],
+  personId: string,
+  now: Date,
+  months = 12,
+): { month: Date; plays: number }[] {
+  const result = Array.from({ length: months }, (_, index) => ({
+    month: new Date(now.getFullYear(), now.getMonth() - (months - 1 - index), 1),
+    plays: 0,
+  }));
+  for (const session of sessions) {
+    if (!played(session, personId)) continue;
+    const at = new Date(session.played_at);
+    const age = (now.getFullYear() - at.getFullYear()) * 12 + now.getMonth() - at.getMonth();
+    const place = result[months - 1 - age];
+    if (place) place.plays += 1;
+  }
+  return result;
+}
+
+/** Who has shared the most matches with someone. */
+export function listCompanions(
+  sessions: readonly PlaySession[],
+  personId: string,
+): { id: string; name: string; plays: number }[] {
+  const people = new Map<string, { id: string; name: string; plays: number }>();
+  for (const session of sessions) {
+    if (!played(session, personId)) continue;
+    for (const { profile_id: id, name } of session.participants) {
+      if (!id || id === personId) continue;
+      // They come newest first, so the first name is the current one.
+      const known = people.get(id) ?? { id, name, plays: 0 };
+      known.plays += 1;
+      people.set(id, known);
+    }
+  }
+  return [...people.values()].sort((a, b) => b.plays - a.plays || a.name.localeCompare(b.name, 'es'));
+}
+
+/** Consecutive matches of the same month, to put a heading over them. */
+export function groupByMonth(sessions: readonly PlaySession[]): { key: string; month: Date; sessions: PlaySession[] }[] {
+  const groups: { key: string; month: Date; sessions: PlaySession[] }[] = [];
+  for (const session of sessions) {
+    const at = new Date(session.played_at);
+    const key = `${at.getFullYear()}-${at.getMonth()}`;
+    const last = groups.at(-1);
+    if (last?.key === key) last.sessions.push(session);
+    else groups.push({ key, month: new Date(at.getFullYear(), at.getMonth(), 1), sessions: [session] });
+  }
+  return groups;
+}
 
 /** Title of each game played, by name. Games I may no longer see have none. */
 export function listPlayedGames(sessions: readonly PlaySession[]): PlayedGame[] {
@@ -82,10 +146,4 @@ export function summarizeGame(
       })
       .sort((a, b) => b.elo - a.elo || b.gamesPlayed - a.gamesPlayed),
   };
-}
-
-export function formatMinutes(minutes: number): string {
-  if (minutes < 60) return `${minutes}\u00a0min`;
-  const rest = minutes % 60;
-  return `${Math.floor(minutes / 60)}\u00a0h${rest ? ` ${rest}\u00a0min` : ''}`;
 }

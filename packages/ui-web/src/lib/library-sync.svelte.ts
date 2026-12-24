@@ -9,6 +9,8 @@ import { syncPlays } from './plays-db.ts';
 class LibrarySync {
   status = $state<'idle' | 'syncing' | 'offline' | 'error'>('idle');
   error = $state('');
+  /** When this device and the account last agreed, since the app was opened. */
+  lastSync = $state.raw<Date | null>(null);
   /** Edits the server refused in this session. They were undone here. */
   rejected = $state(0);
   /** Why the last match was refused, in words. */
@@ -40,6 +42,7 @@ class LibrarySync {
     this.status = 'idle';
     this.error = '';
     this.unlocked = [];
+    this.lastSync = null;
     this.forgetRejected();
   }
 
@@ -94,6 +97,7 @@ class LibrarySync {
       if (report.unlocked.length > 0) this.unlocked = [...this.unlocked, ...report.unlocked];
       this.error = '';
       this.status = 'idle';
+      this.lastSync = new Date();
     } catch (error) {
       if (this.#owner !== owner) return;
       const isOffline = isNetworkError(error);

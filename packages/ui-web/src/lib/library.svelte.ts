@@ -8,6 +8,10 @@ class Library {
   items = $state.raw<LibraryItem[] | null>(null);
   catalog = $state.raw<Catalog>(indexCatalog({ games: [], crossplay: [], translations: [] }));
   platforms = $state.raw<Platform[]>([]);
+  /** Games with a copy of mine or of my groups: those with a sheet to open. */
+  readonly shelved = $derived(
+    new Set((this.items ?? []).filter(({ deleted_at }) => deleted_at === null).map(({ game_id }) => game_id)),
+  );
   pending = $state(0);
   failed = $state(false);
 

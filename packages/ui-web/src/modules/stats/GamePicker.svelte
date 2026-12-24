@@ -5,7 +5,8 @@
   import { toPlayedGame } from '../../lib/play-draft.ts';
   import { plays } from '../../lib/plays.svelte.ts';
 
-  const SHOWN = 6;
+  const PAGE = 6;
+  let shown = $state(PAGE);
 
   const { game, onpick }: { game: PlayedGame | null; onpick: (game: PlayedGame | null) => void } =
     $props();
@@ -23,14 +24,13 @@
     if (wanted) {
       return games
         .filter(({ normalized_title }) => normalized_title.includes(wanted))
-        .sort((a, b) => a.title.length - b.title.length || a.title.localeCompare(b.title, 'es'))
-        .slice(0, SHOWN);
+        .sort((a, b) => a.title.length - b.title.length || a.title.localeCompare(b.title, 'es'));
     }
     const last = recent.flatMap((id) => games.find((other) => other.id === id) ?? []);
     const rest = games
       .filter(({ id }) => !recent.includes(id))
       .sort((a, b) => a.title.localeCompare(b.title, 'es'));
-    return [...last, ...rest].slice(0, SHOWN);
+    return [...last, ...rest];
   });
 </script>
 
@@ -51,6 +51,7 @@
       class="input"
       type="search"
       bind:value={query}
+      oninput={() => (shown = PAGE)}
       placeholder="Busca entre tus juegos"
       autocomplete="off"
       onkeydown={(event) => {
@@ -63,19 +64,24 @@
   </label>
   {#if found.length > 0}
     <ul class="grid grid-cols-3 gap-3 sm:grid-cols-6" aria-label="Juegos">
-      {#each found as option (option.id)}
+      {#each found.slice(0, shown) as option (option.id)}
         <li>
           <button
             type="button"
             class="block w-full cursor-pointer text-[0.625rem]"
-            aria-label={option.title}
             onclick={() => onpick(toPlayedGame(option))}
           >
             <Cover game={option} />
+            <span class="mt-1.5 line-clamp-2 text-left text-sm leading-tight font-semibold break-words">{option.title}</span>
           </button>
         </li>
       {/each}
     </ul>
+    {#if found.length > shown}
+      <button type="button" class="btn btn-quiet justify-self-start" onclick={() => (shown += PAGE * 2)}>
+        Ver más juegos
+      </button>
+    {/if}
   {:else}
     <p class="hint">
       {games.length === 0 ? 'Todavía no hay juegos en tu biblioteca.' : 'Ninguno de tus juegos se llama así.'}

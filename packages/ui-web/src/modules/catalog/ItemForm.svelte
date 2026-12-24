@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { LibraryItem } from '@gamebox/core';
   import { Action } from '../../lib/action.svelte.ts';
+  import { toasts } from '../../lib/toasts.svelte.ts';
   import { db } from '../../lib/db.ts';
   import { deleteItem, saveItems } from '../../lib/library-db.ts';
   import { librarySync } from '../../lib/library-sync.svelte.ts';
@@ -9,14 +10,24 @@
   import { library } from '../../lib/library.svelte.ts';
   import { loadPeople, type Person } from '../../lib/people.ts';
 
-  const { item, ondone }: { item: LibraryItem; ondone: () => void } = $props();
+  const {
+    item,
+    title,
+    ondone,
+    ondirty,
+  }: { item: LibraryItem; title: string; ondone: () => void; ondirty: (isDirty: boolean) => void } = $props();
+
+  const NOTES_MAX = 2000;
+  const LANGUAGES = ['Español', 'Inglés', 'Francés', 'Alemán', 'Italiano', 'Portugués', 'Catalán', 'Japonés', 'Multilingüe'];
+  const id = $props.id();
 
   // The parent remounts this form for each item, so a copy of the first value is enough.
   // svelte-ignore state_referenced_locally
   let draft = $state({ ...item });
   let people = $state.raw<Person[]>([]);
-  let isRemoving = $state(false);
   const action = new Action();
+  const original = JSON.stringify($state.snapshot(draft));
+  $effect(() => ondirty(JSON.stringify(draft) !== original));
 
   // Without connection the free text field still works.
   loadPeople(session.profile?.id ?? '').then((list) => (people = list), () => undefined);
@@ -39,14 +50,22 @@
         },
       ]);
       void librarySync.request();
+      toasts.show('Cambios guardados.');
       ondone();
     });
   }
 
+  /** Nothing is asked: for a few seconds it can be undone, with everything as it was. */
   const remove = () =>
     action.run(async () => {
-      await deleteItem(db, item);
+      const latest = (await db.user_library_items.get(item.id)) ?? item;
+      await deleteItem(db, latest);
       void librarySync.request();
+      const restore = async () => {
+        await saveItems(db, [{ ...latest, client_updated_at: new Date().toISOString(), deleted_at: null }]);
+        void librarySync.request();
+      };
+      toasts.show(`Has quitado ${title}.`, { label: 'Deshacer', run: () => void restore() });
       ondone();
     });
 </script>
@@ -109,7 +128,8 @@
     <div class="grid grid-cols-1 gap-4 pt-3 sm:grid-cols-2">
       <label class="field">
         Idioma de tu edición
-        <input class="input" bind:value={draft.edition_language} maxlength="40" autocomplete="off" />
+        <input class="input" bind:value={draft.edition_language} maxlength="40" list="{id}-languages" autocomplete="off" />
+        <datalist id="{id}-languages">{#each LANGUAGES as language (language)}<option value={language}></option>{/each}</datalist>
       </label>
       <label class="field">
         Cuánto hay que leer
@@ -127,9 +147,10 @@
       </label>
       <label class="field sm:col-span-2">
         Notas
-        <textarea class="input py-2" rows="3" bind:value={draft.notes} maxlength="2000"></textarea>
+        <textarea class="input py-2" rows="3" bind:value={draft.notes} maxlength={NOTES_MAX}></textarea>
         <span class="hint">
           {item.owner_user_id ? 'Solo las ves tú.' : 'Las ve todo el grupo.'}
+          {#if (draft.notes?.length ?? 0) > NOTES_MAX * 0.8}Quedan {NOTES_MAX - (draft.notes?.length ?? 0)} letras.{/if}
         </span>
       </label>
     </div>
@@ -137,16 +158,9 @@
 
   {#if action.error}<p class="text-danger" role="alert">{action.error}</p>{/if}
   <div class="flex flex-wrap gap-3">
-    <button class="btn" disabled={action.busy}>Guardar cambios</button>
-    {#if isRemoving}
-      <button type="button" class="btn btn-danger" disabled={action.busy} onclick={remove}>
-        Sí, quitarlo
-      </button>
-      <button type="button" class="btn btn-quiet" onclick={() => (isRemoving = false)}>Cancelar</button>
-    {:else}
-      <button type="button" class="btn btn-quiet" onclick={() => (isRemoving = true)}>
-        Quitar de la biblioteca
-      </button>
-    {/if}
+    <button class="btn" disabled={action.busy}>{action.busy ? 'Guardando…' : 'Guardar cambios'}</button>
+    <button type="button" class="btn btn-quiet" disabled={action.busy} onclick={remove}>
+      Quitar de la biblioteca
+    </button>
   </div>
 </form>

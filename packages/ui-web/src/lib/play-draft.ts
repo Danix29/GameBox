@@ -10,7 +10,17 @@ const playDraftSchema = z.object({
   game: playedGameSchema.nullable(),
   groupId: z.string().nullable(),
   /** Everyone, me included. Null means just me. */
-  players: z.array(z.object({ id: z.string(), name: z.string(), isGuest: z.boolean() })).nullable(),
+  players: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        isGuest: z.boolean(),
+        /** From the score sheet, when the match was counted there. */
+        result: z.object({ rank: z.number().int().min(1), score: z.number() }).optional(),
+      }),
+    )
+    .nullable(),
 });
 export type PlayDraft = z.infer<typeof playDraftSchema>;
 
