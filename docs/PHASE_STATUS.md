@@ -57,6 +57,10 @@ La lista completa está en [MEJORAS_1.1.0.md](MEJORAS_1.1.0.md). No toca la base
 - **`connect-src` de la web** admite además `https://api.github.com/repos/Danix29/GameBox/releases/latest`, para saber cuál es la última versión. Solo se ofrecen archivos cuya dirección pasa la misma regla que las actualizaciones (`findDownloads`). Si GitHub no responde, el enlace lleva a la página de la versión.
 - **La partida a medio apuntar** se guarda en `sessionStorage`, por cuenta, y se borra al guardarla o al cerrar la pestaña.
 - **`check:bundle`** falla si una página de la web acaba en la carpeta de código nativo, porque no se podría abrir sin conexión.
+- **Volver a la app** solo pide datos si hace más de un minuto de la última vez (`library-sync.svelte.ts`). Los avisos siguen llegando al momento por el canal en vivo. Lo cambiado en otro aparato propio puede no verse si se mira antes de ese minuto; «Sincronizar ahora» lo trae.
+- **El enlace de amistad** (`#/grupos?amigo=usuario`) solo escribe el usuario en el campo, y solo si tiene forma de usuario. Enviar la solicitud sigue siendo cosa de quien lo abre.
+- **«Borrar las portadas guardadas»** vacía las cachés de imágenes. No toca la base local ni la cuenta.
+- **Los CSV** protegen las celdas que una hoja de cálculo leería como fórmula.
 
 ## Versión 1.0.1
 

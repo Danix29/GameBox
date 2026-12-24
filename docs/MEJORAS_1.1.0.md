@@ -1,6 +1,6 @@
 # Mejoras de la versión 1.1.0
 
-Sin cambios en la base de datos ni en el Worker. Dependencia nueva: `uqr` (MIT, sin dependencias), que solo se descarga al abrir un código QR.
+214 mejoras en dos tandas. Sin cambios en la base de datos ni en el Worker. Dependencia nueva: `uqr` (MIT, sin dependencias), que solo se descarga al abrir un código QR.
 
 ## Pasar GameBox a los amigos
 
@@ -136,3 +136,158 @@ Sin cambios en la base de datos ni en el Worker. Dependencia nueva: `uqr` (MIT, 
 106. Accesos directos en el icono de la web instalada: apuntar, elegir, dados y marcador.
 107. Más contraste para quien lo pide en su sistema, y compatible con los colores forzados de Windows.
 108. Los botones responden al pasar el ratón, sin quedarse marcados en el móvil.
+
+# Segunda tanda
+
+## Biblioteca y fichas
+
+109. Ver la biblioteca como lista o como portadas, y se recuerda.
+110. Filtro por dificultad.
+111. Filtro por la edad del más pequeño.
+112. Filtro por lo que ofrece: risas, estrategia, creatividad…
+113. Orden «Más tiempo sin jugar».
+114. Orden «Para más gente».
+115. Al volver de otra sección, los filtros siguen puestos.
+116. «Compartir esta lista» con los juegos que ves.
+117. «Anterior» y «Siguiente» en la ficha, sin volver a la lista. No salen con cambios sin guardar.
+118. En la ficha, las flechas `←` y `→` del teclado hacen lo mismo.
+119. La ficha dice cuánto os dura de media, según vuestras partidas.
+120. La ficha dice quién gana más.
+121. La ficha dice en qué otras plataformas tienes el mismo juego.
+122. En la biblioteca de un amigo, cuántos juegos tenéis los dos.
+123. En la biblioteca de un amigo, «Solo los que no tengo».
+124. En la app de Android ya no salen los botones de descargar, que ahí no funcionaban.
+
+## Partidas y préstamos
+
+125. «Los de la última vez» pone a la gente de un toque.
+126. «Gana quien tiene menos» para los juegos de puntuación baja.
+127. La duración normal del juego, a un toque.
+128. «Ahora» y «Ayer» para la fecha.
+129. Filtro por año en el historial.
+130. Tiempo total jugado, de todo o de lo filtrado.
+131. Descargar el historial en un CSV para hojas de cálculo.
+132. Cuánto hace de tu última partida.
+133. Semanas seguidas jugando.
+134. Tu día favorito.
+135. «Tal día como hoy»: lo que jugabais otros años.
+136. Cada juego enseña su última fecha.
+137. Cada juego enseña su récord y de quién es.
+138. «Recordárselo» a quien tiene un juego tuyo.
+139. Plazos habituales al prestar.
+140. Los juegos prestados se ven desde la biblioteca.
+
+## Utilitarios
+
+141. Pantalla completa en la web.
+142. Dados: moneda.
+143. Dados: d3.
+144. Dados: dice entre qué números sale y qué es lo normal.
+145. Dados: media, mejor y peor de las tiradas.
+146. Dados: compartir la tirada.
+147. Dados: volver a usar los dados de una tirada anterior.
+148. Dados: borrar las tiradas se puede deshacer.
+149. Contadores: mantener pulsado sigue sumando o restando.
+150. Contadores: «Todos +1» y «Todos −1».
+151. Contadores: contar algo con nombre propio.
+152. Contadores: quien llega a cero sale como «fuera».
+153. Contadores: «Como al empezar», que se puede deshacer.
+154. Contadores: compartir cómo va la mesa.
+155. Marcador: a cuántos puntos está cada uno del primero.
+156. Marcador: «Siguiente» pasa a la casilla de al lado, y una ronda nueva empieza en la primera.
+157. Marcador: quitar la última ronda, con deshacer.
+158. Equipos: cambiar a dos personas tocándolas.
+159. Equipos: «Llevar al marcador».
+160. ¿Quién empieza?: recuerda si usas los dedos o la lista.
+161. ¿Quién empieza?: «Siguiente ronda» rota el orden.
+162. ¿Quién empieza?: compartir el orden.
+163. Reloj: número de turno.
+164. El menú enseña los últimos que abriste.
+165. «Elige uno por nosotros» en los juegos de fiesta.
+166. En las listas de nombres, Intro pasa al siguiente o añade otro.
+167. «Mezclar el orden» en las listas de nombres.
+168. La pestaña del navegador dice qué utilitario tienes abierto.
+
+## Quedadas, elegir juego y Tinder
+
+169. Las votaciones dicen quién falta por votar.
+170. «Avisar a quien falta».
+171. Las fechas propuestas son las del próximo fin de semana, con su día.
+172. Descargar los gastos en un CSV.
+173. Sorteo: quitar del sombrero a quien ya ha salido.
+174. Compartir las opciones que propone el recomendador.
+175. Recuperar los juegos descartados con «Hoy no».
+176. «Ver ficha» del juego elegido en el Tinder.
+
+## Amistades y preferencias
+
+177. Código QR con tu usuario, para que te añadan.
+178. Enlace para que te añadan, con tu usuario ya escrito.
+179. Buscar entre tus amigos cuando son más de ocho.
+180. Sonido desde Preferencias.
+181. Apagar la vibración.
+182. Cuánto ocupa GameBox en el dispositivo.
+183. Borrar las portadas guardadas sin tocar tus juegos ni partidas.
+184. Lista de atajos de teclado.
+185. «Qué hay de nuevo» junto a la versión.
+
+# Menos recursos
+
+Con 600 juegos y 600 partidas, en Chromium con el procesador cuatro veces más lento, para parecerse a un móvil. Las dos versiones se midieron seguidas en el mismo ordenador, con las novedades de uso incluidas en la nueva:
+
+| | Antes | Ahora |
+|---|---|---|
+| Abrir la app: trabajo del procesador | 2267 ms | 1621 ms |
+| Abrir la app: archivos y peticiones | 69 | 53 |
+| Abrir la app: consultas al servidor | 7 | 4 |
+| Ver la primera portada | 1135 ms | 1033 ms |
+| Volver a la app cinco veces | 950 ms, 859 KB y 15 consultas | 9 ms y ninguna |
+| Buscar escribiendo | 244 ms | 180 ms |
+| Abrir Partidas | 271 ms | 205 ms |
+| Abrir el recomendador | 375 ms | 217 ms |
+| Volver a la biblioteca | 249 ms | 122 ms |
+| Memoria tras recorrerlo todo | 9,9 MB | 8,7 MB |
+| Elementos en pantalla tras recorrerlo todo | 5478 | 4218 |
+
+Son medianas de tres pasadas y cambian algo de una vez a otra. No se ha medido en un móvil real.
+
+## Datos
+
+186. La biblioteca se cruza con el catálogo una vez. Buscar y filtrar ya no la recorre entera de nuevo.
+187. Los nombres se ordenan con un comparador compartido.
+188. Las estadísticas leen cada fecha una sola vez.
+189. Las listas guardadas no se reescriben si no han cambiado.
+190. Las quedadas tampoco.
+191. Las consultas a la base local se comparten entre pantallas y se conservan un minuto.
+192. Las traducciones ya no están todas en memoria.
+193. Los utilitarios juntan sus escrituras cada 250 ms.
+194. Los juegos de cada persona se separan en una sola pasada al preparar el recomendador.
+195. Elegir un juego al apuntar una partida ordena una vez, no por cada juego.
+
+## Red
+
+196. Volver a la app no vuelve a pedirlo todo si hace menos de un minuto.
+197. Un cambio en la biblioteca ya no pide también las partidas.
+198. Las peticiones del arranque van en paralelo.
+199. Varias conexiones seguidas cuentan como una.
+200. Los logros se revisan cada diez minutos como mucho.
+201. Las secciones se precargan una vez, no cada vez que pasa el ratón.
+
+## Pantalla y batería
+
+202. La biblioteca y el historial pintan los juegos según bajas.
+203. Reloj y temporizador comparten un solo pulso.
+204. El audio se suspende a los dos segundos de callarse.
+205. El dibujo mide el lienzo una vez por trazo.
+206. El dibujo usa como mucho nitidez doble.
+207. Las portadas ya no crean un efecto cada una.
+208. Las estadísticas calculan solo lo que se ve.
+209. Los formatos de fecha y número se crean una vez.
+210. «Reducir movimiento» se consulta con un solo observador.
+211. Las mesas en vivo guardan su última copia en lugar de rehacerla.
+
+## Descarga
+
+212. El código compartido va agrupado: abrir la Biblioteca pide 21 archivos en lugar de 36, y Dados 12 en lugar de 21.
+213. Los alfabetos que no se usan se descargan solo si hacen falta.
+214. El icono grande no se descarga por adelantado.
