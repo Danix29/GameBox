@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { countLabel } from '../../lib/labels.ts';
+  import { share } from '../../lib/share.ts';
+  import Icon from '../../lib/components/Icon.svelte';
   import { personKey, type PersonRef } from '@gamebox/core/hangouts/expenses';
   import { countPoll, POLL_OPTIONS_MAX, POLL_TOPICS, pollSchema, toggleVote, type Hangouts, type Poll } from '@gamebox/core/hangouts/plans';
   import { Action } from '../../lib/action.svelte.ts';
@@ -27,6 +30,19 @@
   const saving = new Action();
   const polls = $derived(store.value?.polls ?? []);
   const votesOf = (poll: Row) => poll.votes.find((vote) => personKey(vote.voter) === personKey(voter))?.option_ids ?? [];
+
+  const isDirty = $derived(
+    draft !== null && (draft.question !== TOPICS[draft.topic].question || draft.options.join('|') !== TOPICS[draft.topic].options.join('|')),
+  );
+
+  const shareResult = (poll: Row) =>
+    void share({
+      title: poll.question,
+      text: [
+        poll.question,
+        ...countPoll(poll).map(({ option, count, isWinner }) => `- ${option.text}: ${countLabel(count, 'voto', 'votos')}${isWinner ? ' (va ganando)' : ''}`),
+      ].join('\n'),
+    });
 
   const begin = (topic: Poll['topic']) =>
     (draft = { topic, question: TOPICS[topic].question, options: [...TOPICS[topic].options], isMultiple: topic === 'date' });
@@ -86,20 +102,23 @@
           </li>
         {/each}
       </ul>
-      {#if poll.can_manage}
-        <div class="flex gap-2">
+      <div class="flex flex-wrap gap-2">
+        {#if poll.votes.length > 0}
+          <button type="button" class="btn btn-quiet" aria-label="Compartir el resultado de {poll.question}" onclick={() => shareResult(poll)}>Compartir</button>
+        {/if}
+        {#if poll.can_manage}
           <button type="button" class="btn btn-quiet" onclick={() => void store.change({ type: 'close_poll', id: poll.id, is_closed: poll.closed_at === null })}>
             {poll.closed_at ? 'Volver a abrir' : 'Cerrar votación'}
           </button>
           <button type="button" class="btn btn-quiet" aria-label="Borrar {poll.question}" onclick={() => (deleting = poll)}>Borrar</button>
-        </div>
-      {/if}
+        {/if}
+      </div>
     </section>
   {/each}
 </div>
 
 {#if draft}
-  <Modal title="Nueva votación" onclose={() => (draft = null)}>
+  <Modal title="Nueva votación" {isDirty} onclose={() => (draft = null)}>
     <form class="grid gap-5" onsubmit={create}>
       <div class="flex flex-wrap gap-2" role="group" aria-label="Tema">
         {#each POLL_TOPICS as topic (topic)}<Chip pressed={draft.topic === topic} onclick={() => begin(topic)}>{TOPICS[topic].label}</Chip>{/each}
@@ -108,7 +127,12 @@
       <fieldset class="grid gap-2">
         <legend class="mb-2 font-semibold">Opciones</legend>
         {#each { length: draft.options.length }, index (index)}
-          <input class="input" bind:value={draft.options[index]} maxlength="80" aria-label="Opción {index + 1}" autocomplete="off" />
+          <div class="flex gap-2">
+            <input class="input" bind:value={draft.options[index]} maxlength="80" aria-label="Opción {index + 1}" autocomplete="off" />
+            {#if draft.options.length > 2}
+              <button type="button" class="btn btn-quiet px-3" aria-label="Quitar la opción {index + 1}" onclick={() => draft?.options.splice(index, 1)}><Icon name="close" size={14} /></button>
+            {/if}
+          </div>
         {/each}
         <button type="button" class="btn btn-quiet justify-self-start" disabled={draft.options.length >= POLL_OPTIONS_MAX} onclick={() => draft?.options.push('')}>Añadir opción</button>
       </fieldset>

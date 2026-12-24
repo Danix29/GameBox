@@ -4,11 +4,15 @@
   import { Action } from '../../lib/action.svelte.ts';
   import * as api from '../../lib/api.ts';
   import ConfirmDialog from '../../lib/components/ConfirmDialog.svelte';
+  import CopyCode from '../../lib/components/CopyCode.svelte';
+  import { session } from '../../lib/session.svelte.ts';
+  import { toasts } from '../../lib/toasts.svelte.ts';
 
   let connections = $state.raw<Connection[] | null>(null);
   let username = $state('');
   let notice = $state('');
   let blocking = $state.raw<Connection | null>(null);
+  let removing = $state.raw<Connection | null>(null);
   const loading = new Action();
   const action = new Action();
 
@@ -36,7 +40,7 @@
     event.preventDefault();
     void act(async () => {
       const status = await api.requestFriendship(username);
-      notice = status === 'accepted' ? 'Ya sois amigos' : 'Solicitud enviada';
+      notice = status === 'accepted' ? 'Ya sois amigos.' : 'Solicitud enviada. La verá al abrir GameBox.';
       username = '';
     });
   }
@@ -74,7 +78,11 @@
   <button
     class="btn"
     disabled={action.busy}
-    onclick={() => act(() => api.acceptFriendship(connection.friendship_id))}
+    onclick={() =>
+      act(async () => {
+        await api.acceptFriendship(connection.friendship_id);
+        toasts.show(`Ya sois amigos ${connection.display_name} y tú.`);
+      })}
   >
     Aceptar
   </button>
@@ -83,7 +91,7 @@
 {/snippet}
 
 {#snippet friendButtons(connection: Connection)}
-  {@render removeButton(connection, 'Eliminar')}
+  <button class="btn btn-quiet" onclick={() => (removing = connection)}>Eliminar</button>
   {@render blockButton(connection)}
 {/snippet}
 
@@ -96,7 +104,14 @@
 {/snippet}
 
 <section class="panel grid gap-5" aria-labelledby="friends-title">
-  <h2 id="friends-title">Amigos</h2>
+  <h2 id="friends-title">Amigos{friends.length > 0 ? ` (${friends.length})` : ''}</h2>
+
+  {#if session.profile}
+    <div class="grid gap-1">
+      <p class="hint">Tu usuario, para que te añadan</p>
+      <CopyCode code={session.profile.username} label="Copiar" />
+    </div>
+  {/if}
 
   <form class="grid gap-2" onsubmit={add}>
     <label class="field" for="friend-username">Añadir por usuario</label>
@@ -110,7 +125,7 @@
         spellcheck="false"
         required
       />
-      <button class="btn" disabled={action.busy}>Añadir</button>
+      <button class="btn" disabled={action.busy}>{action.busy ? 'Buscando…' : 'Añadir'}</button>
     </div>
     <p role="status" class="hint">{notice}</p>
     {#if action.error}<p class="text-danger" role="alert">{action.error}</p>{/if}
@@ -153,6 +168,19 @@
     {/if}
   {/if}
 </section>
+
+{#each removing ? [removing] : [] as target (target.id)}
+  <ConfirmDialog
+    title="Eliminar a {target.display_name} de tus amigos"
+    body="Dejaréis de ver vuestras bibliotecas. Para volver a ser amigos hará falta otra solicitud."
+    confirmLabel="Eliminar"
+    onconfirm={async () => {
+      await api.removeFriendship(target.friendship_id);
+      await reload();
+    }}
+    onclose={() => (removing = null)}
+  />
+{/each}
 
 {#each blocking ? [blocking] : [] as target (target.id)}
   <ConfirmDialog

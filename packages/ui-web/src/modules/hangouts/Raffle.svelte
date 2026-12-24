@@ -4,6 +4,7 @@
   import Stepper from '../../lib/components/Stepper.svelte';
   import Switch from '../../lib/components/Switch.svelte';
   import { effects } from '../../lib/effects.svelte.ts';
+  import { share } from '../../lib/share.ts';
   import { pickIndex } from '../../lib/tiebreak.ts';
   import type { HangoutStore } from './store.svelte.ts';
 
@@ -45,6 +46,15 @@
         {/each}
       </ol>
     {/key}
+    {#if winners.length > 0}
+      <button
+        type="button"
+        class="btn btn-quiet mt-4"
+        onclick={() => void share({ title: 'Sorteo', text: winners.length === 1 ? `Ha salido ${winners[0]}.` : ['Han salido:', ...winners.map((name, index) => `${index + 1}. ${name}`)].join('\n') })}
+      >
+        Compartir el resultado
+      </button>
+    {/if}
   </section>
 </div>
 

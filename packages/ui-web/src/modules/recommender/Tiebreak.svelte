@@ -11,8 +11,9 @@
   const {
     games,
     names,
+    onaccept,
     onclose,
-  }: { games: readonly Game[]; names: readonly string[]; onclose: () => void } = $props();
+  }: { games: readonly Game[]; names: readonly string[]; onaccept: (winner: Game) => void; onclose: () => void } = $props();
 
   const most = $derived(Math.min(TIEBREAK_MAX, games.length));
   let wanted = $state(5);
@@ -24,9 +25,9 @@
 
 <Modal title="¿No os decidís?" {onclose}>
   {#if mode === 'roulette'}
-    <Roulette games={finalists} onaccept={onclose} />
+    <Roulette games={finalists} {onaccept} />
   {:else if mode === 'elimination'}
-    <Elimination games={finalists} {names} {onclose} />
+    <Elimination games={finalists} {names} {onaccept} />
   {:else}
     {#if most > COUNT_MIN}
       <fieldset class="mb-5">

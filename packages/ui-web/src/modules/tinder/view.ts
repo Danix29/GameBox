@@ -1,4 +1,5 @@
 import { roomCodeSchema } from '@gamebox/core';
+import { webLink } from '../../lib/web-link.ts';
 
 export const NEW_ROOM_MODES = ['live', 'async', 'local'] as const;
 export type NewRoomMode = (typeof NEW_ROOM_MODES)[number];
@@ -41,4 +42,4 @@ export function openView(view: TinderView): void {
 
 /** Opens the app with the code already typed. Joining still takes a tap. */
 export const inviteLink = (code: string): string =>
-  `${location.origin}${location.pathname}${viewHash({ name: 'home', code })}`;
+  webLink(viewHash({ name: 'home', code }));

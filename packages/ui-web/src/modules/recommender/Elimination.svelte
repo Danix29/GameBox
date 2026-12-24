@@ -7,8 +7,8 @@
   const {
     games,
     names,
-    onclose,
-  }: { games: readonly Game[]; names: readonly string[]; onclose: () => void } = $props();
+    onaccept,
+  }: { games: readonly Game[]; names: readonly string[]; onaccept: (winner: Game) => void } = $props();
 
   let discarded = $state.raw<readonly string[]>([]);
 
@@ -47,7 +47,7 @@
 {/if}
 
 <div class="mt-5 flex flex-wrap gap-3">
-  {#if winner}<button type="button" class="btn" onclick={onclose}>¡A jugar!</button>{/if}
+  {#if winner}<button type="button" class="btn" onclick={() => onaccept(winner)}>¡A jugar!</button>{/if}
   {#if discarded.length > 0}
     <button type="button" class="btn btn-quiet" onclick={() => (discarded = discarded.slice(0, -1))}>
       Deshacer

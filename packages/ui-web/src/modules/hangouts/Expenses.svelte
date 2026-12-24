@@ -9,6 +9,7 @@
     type Transfer,
   } from '@gamebox/core/hangouts/expenses';
   import type { Hangouts } from '@gamebox/core/hangouts/plans';
+  import { share } from '../../lib/share.ts';
   import ConfirmDialog from '../../lib/components/ConfirmDialog.svelte';
   import Modal from '../../lib/components/Modal.svelte';
   import ExpenseForm from './ExpenseForm.svelte';
@@ -18,6 +19,7 @@
 
   type Row = Hangouts['expenses'][number];
   let editing = $state.raw<Row | 'new' | null>(null);
+  let isDirty = $state(false);
   let deleting = $state.raw<Row | null>(null);
   let paying = $state.raw<Transfer | null>(null);
   const expenses = $derived(store.value?.expenses ?? []);
@@ -25,6 +27,27 @@
   const balances = $derived(computeBalances(expenses).filter(({ cents }) => cents !== 0));
   const most = $derived(Math.max(1, ...balances.map(({ cents }) => Math.abs(cents))));
   const day = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' });
+
+  const total = $derived(
+    expenses.reduce((sum, { kind, amount_cents }) => sum + (kind === 'expense' ? amount_cents : 0), 0),
+  );
+  /** What each one has consumed, whoever put the money. */
+  const spent = $derived.by(() => {
+    const parts: Record<string, { name: string; cents: number }> = {};
+    for (const { kind, shares } of expenses) {
+      if (kind !== 'expense') continue;
+      for (const part of shares) (parts[personKey(part)] ??= { name: part.name, cents: 0 }).cents += part.amount_cents;
+    }
+    return Object.entries(parts).sort(([, a], [, b]) => b.cents - a.cents);
+  });
+  const shareDebts = () =>
+    void share({
+      title: 'Cuentas',
+      text: [
+        `Gastos: ${formatEuros(total)}`,
+        ...transfers.map(({ from, to, cents }) => `- ${from.name} paga ${formatEuros(cents)} a ${to.name}`),
+      ].join('\n'),
+    });
 
   const pay = ({ from, to, cents }: Transfer): Expense => ({
     id: crypto.randomUUID(),
@@ -41,7 +64,10 @@
 
 <div class="grid gap-5 lg:grid-cols-2 lg:items-start">
   <section class="grid gap-3" aria-labelledby="debts">
-    <h2 id="debts">Quién paga a quién</h2>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 id="debts">Quién paga a quién</h2>
+      {#if transfers.length > 0}<button type="button" class="btn btn-quiet" onclick={shareDebts}>Compartir</button>{/if}
+    </div>
     {#if transfers.length === 0}
       <p class="panel">{expenses.length === 0 ? 'Apunta el primer gasto y aquí saldrán las cuentas.' : 'Estáis en paz: nadie debe nada.'}</p>
     {:else}
@@ -74,6 +100,16 @@
       <h2 id="expenses">Gastos</h2>
       <button type="button" class="btn" onclick={() => (editing = 'new')}>Añadir gasto</button>
     </div>
+    {#if total > 0}
+      <details class="panel py-3">
+        <summary class="cursor-pointer font-semibold">En total, <span class="tabular-nums">{formatEuros(total)}</span></summary>
+        <dl class="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1">
+          {#each spent as [key, { name, cents }] (key)}
+            <dt class="truncate">{name}</dt><dd class="text-right tabular-nums">{formatEuros(cents)}</dd>
+          {/each}
+        </dl>
+      </details>
+    {/if}
     <ul class="grid gap-2">
       {#each expenses as expense (expense.id)}
         <li class="panel grid gap-1 py-3">
@@ -101,11 +137,12 @@
 </div>
 
 {#if editing}
-  <Modal title={editing === 'new' ? 'Nuevo gasto' : 'Editar gasto'} onclose={() => (editing = null)}>
+  <Modal title={editing === 'new' ? 'Nuevo gasto' : 'Editar gasto'} {isDirty} onclose={() => (editing = null)}>
     <ExpenseForm
       {crowd}
       me={store.isShared ? store.me : (crowd[0] ?? store.me)}
       expense={editing === 'new' ? null : editing}
+      ondirty={(value) => (isDirty = value)}
       onsave={async (data) => {
         await store.change({ type: 'expense', data });
         editing = null;

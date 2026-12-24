@@ -3,6 +3,11 @@
   import { MOTIVATION_LABELS } from '@gamebox/core/constants';
   import { library } from '../../lib/library.svelte.ts';
   import { plays } from '../../lib/plays.svelte.ts';
+  import LoadFailed from '../../lib/components/LoadFailed.svelte';
+  import { formatMinutes } from '../../lib/labels.ts';
+  import { toasts } from '../../lib/toasts.svelte.ts';
+  import { openPlayForm, toPlayedGame } from '../../lib/play-draft.ts';
+  import type { Game } from '@gamebox/core';
   import AdvancedFilters from '../../lib/components/AdvancedFilters.svelte';
   import Modal from '../../lib/components/Modal.svelte';
   import FilterPanel from './FilterPanel.svelte';
@@ -46,10 +51,24 @@
     const { motivations, maxDurationMin } = night.filters;
     return [
       night.players === 1 ? '1 jugador' : `${night.players} jugadores`,
-      maxDurationMin === null ? 'sin prisa' : `hasta ${maxDurationMin} min`,
+      maxDurationMin === null ? 'sin prisa' : `hasta ${formatMinutes(maxDurationMin)}`,
       ...motivations.map((motivation) => MOTIVATION_LABELS[motivation].toLowerCase()),
     ].join(', ');
   });
+
+  /** Deciding is the beginning: what comes next is one tap away. */
+  function accept(game: Game) {
+    isDeciding = false;
+    toasts.show(`Hoy toca ${game.title}.`, {
+      label: 'Apuntar partida',
+      run: () => void openPlayForm({ game: toPlayedGame(game), players: people }),
+    });
+  }
+
+  function skip({ id, title }: Game) {
+    night.skip(id);
+    toasts.show(`${title} no saldrá hoy.`, { label: 'Deshacer', run: () => night.unskip(id) });
+  }
 
   $effect(() => library.connect());
   $effect(() => plays.connect());
@@ -124,6 +143,7 @@
             isDetailed={night.isAdvanced}
             canDecide={finalists.length >= TIEBREAK_MIN}
             ondecide={() => (isDeciding = true)}
+            onskip={() => skip(best.game)}
             onpeople={isWide.current ? undefined : () => (isAsking = true)}
           />
           {#if others.length > 0}
@@ -131,7 +151,7 @@
               <h2 class="mb-2">También encajan</h2>
               <ol class="rows">
                 {#each others as result (result.game.id)}
-                  <li><ResultRow {result} isDetailed={night.isAdvanced} /></li>
+                  <li><ResultRow {result} {people} isDetailed={night.isAdvanced} onskip={() => skip(result.game)} /></li>
                 {/each}
               </ol>
             </div>
@@ -158,7 +178,9 @@
 
 {#if isDeciding}
   {#await import('./Tiebreak.svelte') then { default: Tiebreak }}
-    <Tiebreak games={finalists} {names} onclose={() => (isDeciding = false)} />
+    <Tiebreak games={finalists} {names} onaccept={accept} onclose={() => (isDeciding = false)} />
+  {:catch}
+    <LoadFailed onclose={() => (isDeciding = false)} />
   {/await}
 {/if}
 

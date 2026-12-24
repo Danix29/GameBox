@@ -84,7 +84,7 @@
     </select>
   </label>
 {:else if session.profile}
-  <p class="hint mb-4">Se guarda en este dispositivo. Para compartirlo, crea un grupo en Social.</p>
+  <p class="hint mb-4">Se guarda en este dispositivo. Para compartirlo, <a class="font-semibold text-ink underline underline-offset-4" href="#/grupos">crea un grupo</a>.</p>
 {:else if !isLoading}
   <p class="hint mb-4">Se guarda en este dispositivo. Con cuenta y un grupo, cada persona lo ve en su móvil.</p>
 {/if}
