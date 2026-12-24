@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { SEATS_MAX, seatSchema, type Seat } from '../table/seats.ts';
 import { countdownSchema, createCountdown, runCountdown, stopCountdown, timeLeft } from './countdown.ts';
 
@@ -13,27 +13,22 @@ const POINTS: Readonly<Record<CardOutcome, number>> = { hit: 1, skip: 0, foul: -
  * rest guess. The words are never here: only whoever performs may see the next one.
  */
 export const cardRoundSchema = z.object({
-  teams: z
-    .array(
-      z.object({
-        name: z.string().min(1).max(40),
-        players: z.array(seatSchema).min(1).max(SEATS_MAX),
-        score: z.number().int(),
-      }),
-    )
-    .min(2)
-    .max(TEAMS_MAX),
+  teams: z.array(
+    z.object({
+      name: z.string().check(z.minLength(1), z.maxLength(40)),
+      players: z.array(seatSchema).check(z.minLength(1), z.maxLength(SEATS_MAX)),
+      score: z.int(),
+    }),
+  ).check(z.minLength(2), z.maxLength(TEAMS_MAX)),
   phase: z.enum(['ready', 'playing', 'summary', 'over']),
-  turn: z.number().int().min(0),
+  turn: z.int().check(z.gte(0)),
   /** How many times each team plays. */
-  rounds: z.number().int().min(1).max(20),
+  rounds: z.int().check(z.gte(1), z.lte(20)),
   /** Null when skipping is free. */
-  maxSkips: z.number().int().min(0).max(20).nullable(),
+  maxSkips: z.nullable(z.int().check(z.gte(0), z.lte(20))),
   timer: countdownSchema,
   /** Cards of this turn. They only count when it is over, so mistakes can be put right. */
-  results: z
-    .array(z.object({ text: z.string().max(160), outcome: z.enum(CARD_OUTCOMES) }))
-    .max(TURN_CARDS_MAX),
+  results: z.array(z.object({ text: z.string().check(z.maxLength(160)), outcome: z.enum(CARD_OUTCOMES) })).check(z.maxLength(TURN_CARDS_MAX)),
 });
 export type CardRound = z.infer<typeof cardRoundSchema>;
 export type CardRoundAction =

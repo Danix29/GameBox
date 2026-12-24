@@ -1,27 +1,27 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { personRefSchema, type PersonRef } from './expenses.ts';
 
 export const KNOCKOUT_MAX = 64;
 export const LEAGUE_MAX = 20;
 const SCORE_LIMIT = 9999;
-const playerIdSchema = z.string().regex(/^p\d{1,2}$/);
-const scoreSchema = z.number().int().min(0).max(SCORE_LIMIT).nullable();
+const playerIdSchema = z.string().check(z.regex(/^p\d{1,2}$/));
+const scoreSchema = z.nullable(z.int().check(z.gte(0), z.lte(SCORE_LIMIT)));
 
 export const tournamentMatchSchema = z.object({
-  id: z.string().regex(/^r\d{1,2}m\d{1,2}$/),
-  round: z.number().int().min(1).max(40),
+  id: z.string().check(z.regex(/^r\d{1,2}m\d{1,2}$/)),
+  round: z.int().check(z.gte(1), z.lte(40)),
   /** Null: still to be known, or a bye in the first round of a knockout. */
-  home: playerIdSchema.nullable(),
-  away: playerIdSchema.nullable(),
+  home: z.nullable(playerIdSchema),
+  away: z.nullable(playerIdSchema),
   home_score: scoreSchema,
   away_score: scoreSchema,
-  winner: playerIdSchema.nullable(),
+  winner: z.nullable(playerIdSchema),
 });
 /** What is stored in bracket_json. */
 export const bracketSchema = z.object({
   format: z.enum(['knockout', 'league']),
-  players: z.array(personRefSchema.extend({ id: playerIdSchema })).min(2).max(KNOCKOUT_MAX),
-  matches: z.array(tournamentMatchSchema).min(1).max((LEAGUE_MAX * (LEAGUE_MAX - 1)) / 2),
+  players: z.array(z.extend(personRefSchema, { id: playerIdSchema })).check(z.minLength(2), z.maxLength(KNOCKOUT_MAX)),
+  matches: z.array(tournamentMatchSchema).check(z.minLength(1), z.maxLength((LEAGUE_MAX * (LEAGUE_MAX - 1)) / 2)),
 });
 export type Bracket = z.infer<typeof bracketSchema>;
 export type TournamentMatch = z.infer<typeof tournamentMatchSchema>;
@@ -29,7 +29,7 @@ export type TournamentPlayer = Bracket['players'][number];
 
 export const tournamentSchema = z.object({
   id: z.uuid(),
-  title: z.string().trim().min(1).max(80),
+  title: z.string().check(z.trim(), z.minLength(1), z.maxLength(80)),
   bracket: bracketSchema,
 });
 export type Tournament = z.infer<typeof tournamentSchema>;

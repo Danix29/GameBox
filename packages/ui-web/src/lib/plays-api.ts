@@ -5,7 +5,7 @@ import {
   type AchievementInput,
   type BorrowStatus,
 } from '@gamebox/core';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { PlaysRemote } from './plays-db.ts';
 import { rpc } from './supabase.ts';
 

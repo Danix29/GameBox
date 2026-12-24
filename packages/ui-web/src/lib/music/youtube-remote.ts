@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 
 export const YOUTUBE_ORIGIN = 'https://www.youtube-nocookie.com';
 /** States that YouTube gives to its player. */
@@ -9,7 +9,7 @@ const GREETINGS = 40;
 
 const messageSchema = z.discriminatedUnion('event', [
   z.object({ event: z.literal('onReady') }),
-  z.object({ event: z.enum(['initialDelivery', 'infoDelivery']), info: z.object({ playerState: z.number().optional() }).nullish() }),
+  z.object({ event: z.enum(['initialDelivery', 'infoDelivery']), info: z.nullish(z.object({ playerState: z.optional(z.number()) })) }),
   z.object({ event: z.literal('onStateChange'), info: z.number() }),
   z.object({ event: z.literal('onError'), info: z.number() }),
 ]);

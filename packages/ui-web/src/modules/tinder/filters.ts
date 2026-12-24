@@ -1,9 +1,11 @@
+import * as z from 'zod/mini';
 import {
   DEFAULT_RECOMMENDER_FILTERS,
   tinderFilterPatchSchema,
   type RecommenderFilters,
   type TinderFilterPatch,
 } from '@gamebox/core';
+import { joinWords } from '../../lib/formats.ts';
 import {
   EXPERIENCE_LABELS,
   KINDS,
@@ -13,7 +15,7 @@ import {
   TEXT_DEPENDENCY_LABELS,
 } from '../../lib/labels.ts';
 
-const PATCH_KEYS = tinderFilterPatchSchema.keyof().options;
+const PATCH_KEYS = z.keyof(tinderFilterPatchSchema).options;
 
 /** What changes from one to the other. `playerCount` never does: a room counts its players. */
 export function diffFilters(
@@ -36,7 +38,6 @@ type Describers = {
   [Key in keyof TinderFilterPatch]-?: (value: Exclude<TinderFilterPatch[Key], undefined>) => string;
 };
 
-const list = new Intl.ListFormat('es', { type: 'conjunction' });
 const onOff = (on: string, off: string) => (value: boolean) => (value ? on : off);
 
 const DESCRIBERS: Describers = {
@@ -46,11 +47,11 @@ const DESCRIBERS: Describers = {
   motivations: (value) =>
     value.length === 0
       ? 'Para cualquier ánimo'
-      : `Para ${list.format(value.map((motivation) => MOTIVATION_LABELS[motivation].toLowerCase()))}`,
+      : `Para ${joinWords(value.map((motivation) => MOTIVATION_LABELS[motivation].toLowerCase()))}`,
   kinds: (value) =>
     value.length === 0
       ? 'Cualquier tipo de juego'
-      : `Solo de tipo ${list.format(value.map((kind) => KINDS[kind].toLowerCase()))}`,
+      : `Solo de tipo ${joinWords(value.map((kind) => KINDS[kind].toLowerCase()))}`,
   parentalFilter: (value) =>
     value === null
       ? 'Filtro parental solo si juega un menor'

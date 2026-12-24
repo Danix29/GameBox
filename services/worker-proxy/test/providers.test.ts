@@ -170,6 +170,22 @@ describe('BGG', () => {
     await app.call('/api/bgg/thing?ids=325,13,13');
     expect(app.calls).toHaveLength(1);
   });
+  it('asks only for the games that it does not know, and gives them all in order', async () => {
+    const app = setup([xml(thingXml), xml('<items/>')]);
+    await app.call(THING);
+    const { games } = externalGamesSchema.parse(await (await app.call('/api/bgg/thing?ids=13,325,999')).json());
+    expect(app.calls[1]?.url).toBe('https://boardgamegeek.com/xmlapi2/thing?id=999&stats=1');
+    expect(games.map(({ external_ids }) => external_ids.bgg_id)).toEqual(['13', '325']);
+    // Also that a number belongs to nobody.
+    await app.call('/api/bgg/thing?ids=999');
+    expect(app.calls).toHaveLength(2);
+  });
+  it('gives the same collection however the name is written', async () => {
+    const app = setup([xml(collectionXml)]);
+    const first: unknown = await (await app.call(COLLECTION)).json();
+    expect(await (await app.call(COLLECTION.replace('ana', 'ANA'))).json()).toEqual(first);
+    expect(app.calls).toHaveLength(1);
+  });
   it('explains an unknown user and accepts an empty collection', async () => {
     const unknown = await setup([xml('<errors><error><message>Invalid username specified</message></error></errors>')]).call(COLLECTION);
     expect(unknown.status).toBe(404);
@@ -188,7 +204,7 @@ describe('BGG', () => {
     expect(await response.text()).not.toContain('passwd');
   });
   it('skips a broken entry instead of failing', async () => {
-    const body = '<items><item type="boardgame" id="1"/><item type="boardgame" id="2"><name type="primary" value="Go"/></item></items>';
+    const body = '<items><item type="boardgame" id="13"/><item type="boardgame" id="325"><name type="primary" value="Go"/></item></items>';
     const { games } = externalGamesSchema.parse(await (await setup([xml(body)]).call(THING)).json());
     expect(games.map((game) => game.title)).toEqual(['Go']);
   });
@@ -218,6 +234,15 @@ describe('Steam', () => {
     expect(hidden.status).toBe(422);
     expect(await hidden.json()).toEqual({ code: 'ACCOUNT_PRIVATE', provider: 'steam' });
     expect((await setup([Response.json({ response: { game_count: 0 } })]).call(OWNED)).status).toBe(200);
+  });
+  it('serves whoever tries again at once, and nothing older than a minute', async () => {
+    const app = setup([Response.json({ response: { game_count: 0 } })]);
+    await app.call(OWNED);
+    await app.call(OWNED);
+    expect(app.calls).toHaveLength(1);
+    app.advance(60_001);
+    await app.call(OWNED);
+    expect(app.calls).toHaveLength(2);
   });
   it('reports a rate limit', async () => {
     expect((await setup([new Response('', { status: 429 })]).call(OWNED)).headers.get('Retry-After')).toBe('60');
@@ -319,6 +344,12 @@ describe('DeepL', () => {
     expect(app.calls[0]?.url).toBe('https://api-free.deepl.com/v2/translate');
     expect(app.calls[0]?.init.headers).toMatchObject({ Authorization: 'DeepL-Auth-Key deepl-secret' });
     expect(JSON.parse(String(app.calls[0]?.init.body))).toEqual({ text: ['Hello'], source_lang: 'EN', target_lang: 'ES' });
+  });
+  it('spends the letters of a text once', async () => {
+    const app = setup([Response.json({ translations: [{ text: 'Hola' }] })]);
+    await app.call('/api/translate', translate('Hello'));
+    expect(await (await app.call('/api/translate', translate('Hello'))).json()).toEqual({ text: 'Hola' });
+    expect(app.calls).toHaveLength(1);
   });
   it('accepts the longest text even fully escaped', async () => {
     const app = setup([Response.json({ translations: [{ text: 'x' }] })]);

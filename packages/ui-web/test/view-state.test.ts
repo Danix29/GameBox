@@ -1,6 +1,6 @@
 import { buildLibraryEntries, EMPTY_LIBRARY_FILTERS, parseLibraryFile } from '@gamebox/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { gameHash, wantedGame } from '../src/lib/game-link.ts';
 import { whenLabel } from '../src/lib/labels.ts';
 import { libraryToCsv } from '../src/lib/library-export.ts';

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import {
   crossplayEntrySchema,
   gameKindSchema,
@@ -15,7 +15,7 @@ import type { GameSpecs } from './specs.ts';
 
 /** The longest that a filter accepts, here and in the database. */
 export const FILTER_MINUTES_MAX = 10_000;
-const minutesSchema = z.number().int().min(0).max(FILTER_MINUTES_MAX);
+const minutesSchema = z.int().check(z.gte(0), z.lte(FILTER_MINUTES_MAX));
 
 export const ageTierSchema = z.enum(AGE_TIERS);
 
@@ -29,9 +29,9 @@ export const participantMetaSchema = z.object({
 export const communityOverrideSchema = z.object({
   group_id: z.uuid(),
   game_id: z.uuid(),
-  avg_duration_min: z.number().int().min(1).nullable(),
-  avg_weight: z.number().min(1).max(5).nullable(),
-  sample_count: z.number().int().min(0),
+  avg_duration_min: z.nullable(z.int().check(z.gte(1))),
+  avg_weight: z.nullable(z.number().check(z.gte(1), z.lte(5))),
+  sample_count: z.int().check(z.gte(0)),
 });
 
 /** Result of get_recommender_pool(). */
@@ -44,39 +44,39 @@ export const recommenderPoolSchema = z.object({
 
 /** Someone who plays today: with an account, a ghost or a guest typed by hand. */
 export const recommenderParticipantSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
+  id: z.string().check(z.minLength(1)),
+  name: z.string().check(z.minLength(1)),
   ageTier: ageTierSchema,
   /** Exact age when someone typed it. Wins over the tier. */
-  age: z.number().int().min(0).max(120).nullable(),
-  experienceLevel: experienceLevelSchema.nullable(),
+  age: z.nullable(z.int().check(z.gte(0), z.lte(120))),
+  experienceLevel: z.nullable(experienceLevelSchema),
   /** Whether their library is part of the pool, so a missing copy means something. */
   hasLibrary: z.boolean(),
 });
 
 export const recommenderFiltersSchema = z.object({
   /** Players at the table. Null counts the participants. */
-  playerCount: z.number().int().min(1).max(999).nullable(),
+  playerCount: z.nullable(z.int().check(z.gte(1), z.lte(999))),
   motivations: z.array(motivationSchema),
   /** Null turns it on when a minor plays. */
-  parentalFilter: z.boolean().nullable(),
+  parentalFilter: z.nullable(z.boolean()),
   /** Empty means any kind. */
   kinds: z.array(gameKindSchema),
-  maxDurationMin: minutesSchema.nullable(),
-  maxSetupMin: minutesSchema.nullable(),
+  maxDurationMin: z.nullable(minutesSchema),
+  maxSetupMin: z.nullable(minutesSchema),
   /** The table there is: games that need a larger one are left out. */
-  tableSpace: z.enum(TABLE_SPACES).nullable(),
+  tableSpace: z.nullable(z.enum(TABLE_SPACES)),
   /** The most noise that is fine here. */
-  noiseLevel: z.enum(NOISE_LEVELS).nullable(),
-  maxTextDependency: z.enum(TEXT_DEPENDENCIES).nullable(),
+  noiseLevel: z.nullable(z.enum(NOISE_LEVELS)),
+  maxTextDependency: z.nullable(z.enum(TEXT_DEPENDENCIES)),
   includeSubscriptions: z.boolean(),
   includeFamilyShared: z.boolean(),
   includeUnofficialLocal: z.boolean(),
   requireKnowsRules: z.boolean(),
   onlyCompleteCopies: z.boolean(),
-  missingCopyPenalty: z.number().min(0).max(100),
+  missingCopyPenalty: z.number().check(z.gte(0), z.lte(100)),
   /** Replaces the experience of every participant. */
-  experienceLevel: experienceLevelSchema.nullable(),
+  experienceLevel: z.nullable(experienceLevelSchema),
   showOutOfRange: z.boolean(),
   pileOfShameMode: z.boolean(),
   /** The party games of the app, which need no copy. */
@@ -85,9 +85,9 @@ export const recommenderFiltersSchema = z.object({
 
 /** What the people of today have done with a game, from the matches I may see. */
 export const gamePlaySummarySchema = z.object({
-  playCount: z.number().int().min(0),
-  avgFunRating: z.number().min(1).max(5).nullable(),
-  lastPlayedAt: z.iso.datetime({ offset: true }).nullable(),
+  playCount: z.int().check(z.gte(0)),
+  avgFunRating: z.nullable(z.number().check(z.gte(1), z.lte(5))),
+  lastPlayedAt: z.nullable(z.iso.datetime({ offset: true })),
 });
 
 export type ParticipantMeta = z.infer<typeof participantMetaSchema>;

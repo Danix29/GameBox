@@ -5,6 +5,8 @@ import { defineConfig, loadEnv } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { CORS_COVER_ORIGINS, OPAQUE_COVER_ORIGIN } from './build/cover-hosts.ts';
 import { cspPlugin } from './build/csp.ts';
+import { preloadFontPlugin } from './build/preload-font.ts';
+import { slimAuthPlugin } from './build/slim-auth.ts';
 import { chunkFolder, NATIVE_FOLDER, SHARED_CODE } from './build/native-chunks.ts';
 
 const { version } = JSON.parse(
@@ -20,6 +22,8 @@ export default defineConfig(({ mode }) => {
   const isDesktop = mode === 'desktop';
   return {
     define: { 'import.meta.env.VITE_APP_VERSION': JSON.stringify(version) },
+    // Its usual entry is the one for old browsers, bigger and slower.
+    resolve: { alias: { dexie: 'dexie/dist/modern/dexie.mjs' } },
     // 3000 is the default Site URL of a new Supabase project.
     server: { port: 3000, strictPort: true },
     preview: { port: 4173, strictPort: true },
@@ -36,6 +40,8 @@ export default defineConfig(({ mode }) => {
       },
     },
     plugins: [
+      slimAuthPlugin(),
+      preloadFontPlugin(),
       tailwindcss(),
       svelte({ compilerOptions: { runes: true } }),
       cspPlugin({ supabaseUrl: env['VITE_SUPABASE_URL'], proxyUrl: env['VITE_PROXY_URL'], isDesktop }),
@@ -76,7 +82,7 @@ export default defineConfig(({ mode }) => {
           importScripts: ['push-sw.js'],
           globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
           // Letters of other languages, and the big icon that only the system asks for, once.
-          globIgnores: ['**/*vietnamese*', '**/*latin-ext*', '**/icon-512.png', `${NATIVE_FOLDER}/**`],
+          globIgnores: ['**/*latin-ext*', '**/icon-512.png', `${NATIVE_FOLDER}/**`],
           runtimeCaching: [
             {
               // A name in Polish or Turkish still works offline after the first time.

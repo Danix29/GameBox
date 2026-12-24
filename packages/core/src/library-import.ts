@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { externalIdsSchema, gameKindSchema, libraryStatusSchema, subscriptionSourceSchema } from './catalog.ts';
 import {
   LIBRARY_STATUSES,
@@ -51,20 +51,20 @@ const COLUMN_BY_HEADER = new Map(
 );
 
 export const importedRowSchema = z.object({
-  title: z.string().min(1).max(200),
+  title: z.string().check(z.minLength(1), z.maxLength(200)),
   kind: gameKindSchema,
   platform_id: z.enum(PLATFORM_IDS),
   status: libraryStatusSchema,
-  subscription_source: subscriptionSourceSchema.nullable(),
+  subscription_source: z.nullable(subscriptionSourceSchema),
   external_ids: externalIdsSchema,
   is_expansion: z.boolean(),
-  min_players: z.number().nullable(),
-  max_players: z.number().nullable(),
-  duration_min: z.number().nullable(),
-  weight: z.number().nullable(),
-  edition_language: z.string().max(40).nullable(),
-  personal_rating: z.number().nullable(),
-  notes: z.string().max(2000).nullable(),
+  min_players: z.nullable(z.number()),
+  max_players: z.nullable(z.number()),
+  duration_min: z.nullable(z.number()),
+  weight: z.nullable(z.number()),
+  edition_language: z.nullable(z.string().check(z.maxLength(40))),
+  personal_rating: z.nullable(z.number()),
+  notes: z.nullable(z.string().check(z.maxLength(2000))),
 });
 export type ImportedRow = z.infer<typeof importedRowSchema>;
 

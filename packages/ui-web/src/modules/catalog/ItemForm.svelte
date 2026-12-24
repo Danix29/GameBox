@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { LibraryItem } from '@gamebox/core';
+  import Fold from '../../lib/components/Fold.svelte';
   import { Action } from '../../lib/action.svelte.ts';
   import { toasts } from '../../lib/toasts.svelte.ts';
   import { db } from '../../lib/db.ts';
@@ -123,8 +124,7 @@
     {item.owner_user_id ? 'Me sé las reglas' : 'Alguien del grupo se sabe las reglas'}
   </label>
 
-  <details>
-    <summary class="w-fit cursor-pointer py-1 font-semibold">Más detalles</summary>
+  <Fold label="Más detalles">
     <div class="grid grid-cols-1 gap-4 pt-3 sm:grid-cols-2">
       <label class="field">
         Idioma de tu edición
@@ -154,7 +154,7 @@
         </span>
       </label>
     </div>
-  </details>
+  </Fold>
 
   {#if action.error}<p class="text-danger" role="alert">{action.error}</p>{/if}
   <div class="flex flex-wrap gap-3">

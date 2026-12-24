@@ -51,6 +51,8 @@ beforeEach(async () => {
   await clearDatabase(db);
 });
 
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
 describe('libraries of other people', () => {
   it('shares out one answer, and nobody is left without a library', () => {
     const pools = splitPool(pool(), [ANA, LEO, ME]);
@@ -73,6 +75,8 @@ describe('libraries of other people', () => {
     expect(server.rpc.mock.calls).toEqual([
       ['get_recommender_pool', { profile_ids: [ANA, LEO], group_ids: [] }],
     ]);
+    // Nobody waits for the copies.
+    await settle();
     server.rpc.mockImplementation(offline);
     const stored = await loadPools([LEO, ME]);
     expect([...stored.keys()]).toEqual([LEO]);
@@ -97,6 +101,7 @@ describe('libraries of other people', () => {
     const meta = { profile_id: ANA, experience_level: 2, age_tier: 'teen_12_15' };
     server.rpc.mockResolvedValueOnce([meta]);
     expect((await loadMeta([ANA])).get(ANA)).toEqual(meta);
+    await settle();
     server.rpc.mockImplementation(offline);
     expect((await loadMeta([ANA])).get(ANA)).toEqual(meta);
     server.rpc.mockClear();

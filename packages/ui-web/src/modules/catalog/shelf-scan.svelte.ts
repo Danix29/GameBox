@@ -13,6 +13,7 @@ import {
 } from '@gamebox/core/shelf-scan';
 import { toUserMessage, UserError } from '../../lib/errors.ts';
 import type { ShelfEntry } from '../../lib/importer.ts';
+import { oneOf, unique } from '../../lib/lookup.ts';
 import { getBggGames, ProxyFailure, scanShelf, searchBgg, searchIgdb } from '../../lib/proxy.ts';
 import { compressShelfPhoto } from './cover-file.ts';
 
@@ -100,10 +101,10 @@ export class ShelfScan {
     const { detections, usage } = await this.#services.scan(photo, bypassSoftLimit);
     this.usage = usage;
     this.photosRead += 1;
-    const known = this.items.map(({ key }) => key);
+    const isKnown = oneOf(this.items.map(({ key }) => key));
     const items = detections.flatMap((detection) => {
       const key = boxKey(detection);
-      return known.includes(key) ? [] : [resolveDetection(detection, key, this.#shelf)];
+      return isKnown(key) ? [] : [resolveDetection(detection, key, this.#shelf)];
     });
     this.items = [...this.items, ...items];
     // What is already there needs no cover, and would only make the rest wait.
@@ -116,8 +117,10 @@ export class ShelfScan {
   async #lookUp(kind: Kind): Promise<void> {
     if (this.#running[kind]) return;
     this.#running[kind] = true;
-    const nextBatch = () =>
-      this.items.filter((item) => item.detection.kind === kind && this.waitingFor.includes(item.key)).slice(0, BATCH[kind]);
+    const nextBatch = () => {
+      const isWaiting = oneOf(this.waitingFor);
+      return this.items.filter((item) => item.detection.kind === kind && isWaiting(item.key)).slice(0, BATCH[kind]);
+    };
     try {
       for (let batch = nextBatch(); batch.length > 0; batch = nextBatch()) {
         const titles = batch.map(({ detection }) => detection.title);
@@ -143,7 +146,7 @@ export class ShelfScan {
       if (!isWanted()) return [];
       ids.push((await optional(this.#services.searchBgg(title))).slice(0, CANDIDATES).map(({ bggId }) => bggId));
     }
-    const wanted = ids.flat().filter((id, index, all) => all.indexOf(id) === index);
+    const wanted = unique(ids.flat());
     const games = wanted.length > 0 && isWanted() ? await this.#services.getBggGames(wanted) : [];
     return ids.map((some) => some.flatMap((id) => games.find((game) => game.external_ids.bgg_id === id) ?? []));
   }
@@ -200,7 +203,8 @@ export class ShelfScan {
     this.items = this.items.map((item) => (item.key === key ? change(item) : item));
   }
   #stopWaiting(keys: readonly string[]): void {
-    this.waitingFor = this.waitingFor.filter((key) => !keys.includes(key));
+    const isDone = oneOf(keys);
+    this.waitingFor = this.waitingFor.filter((key) => !isDone(key));
   }
   #note(text: string): void {
     if (!this.notes.includes(text)) this.notes = [...this.notes, text];

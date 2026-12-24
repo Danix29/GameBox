@@ -51,6 +51,8 @@ export class OnlineRoom {
   /** The room no longer exists, or I am not in it. */
   isGone = $state(false);
   notice = $state('');
+  /** Apart from the room: with every vote the whole deck would be worked out again. */
+  #vetoesLeft = $state(0);
   #pool = $state.raw<TinderPool | null>(null);
   /** Votes on their way, which already count on this screen. */
   #sending = $state.raw<readonly PendingVote[]>([]);
@@ -66,6 +68,7 @@ export class OnlineRoom {
   #isSending = false;
   #hasNewVotes = false;
   #progressTimer: ReturnType<typeof setTimeout> | undefined;
+  #poll: ReturnType<typeof setInterval> | undefined;
   #isOpen = false;
   #stopListening: (() => void) | undefined;
 
@@ -117,7 +120,7 @@ export class OnlineRoom {
   );
   readonly vetoesLeft = $derived.by(() => {
     const pending = this.#sending.filter(({ vote }) => vote === 'veto').length;
-    return Math.max(0, (this.view?.vetoes_left ?? 0) - pending);
+    return Math.max(0, this.#vetoesLeft - pending);
   });
   readonly canReopen = $derived(
     this.#lastVotedId !== null &&
@@ -170,9 +173,7 @@ export class OnlineRoom {
     };
     window.addEventListener('online', resync);
     document.addEventListener('visibilitychange', onvisible);
-    const poll = setInterval(() => {
-      if (!this.isConnected && document.visibilityState === 'visible') this.resync();
-    }, POLL_MS);
+    this.#pollWhileDown();
 
     return () => {
       this.#isOpen = false;
@@ -180,10 +181,19 @@ export class OnlineRoom {
       this.#stopListening = undefined;
       window.removeEventListener('online', resync);
       document.removeEventListener('visibilitychange', onvisible);
-      clearInterval(poll);
+      clearInterval(this.#poll);
       clearTimeout(this.#progressTimer);
       this.#progressTimer = undefined;
     };
+  }
+
+  /** With the channel open there is nothing to ask for, so nothing wakes up. */
+  #pollWhileDown(): void {
+    clearInterval(this.#poll);
+    if (this.isConnected || !this.#isOpen) return;
+    this.#poll = setInterval(() => {
+      if (document.visibilityState === 'visible') this.resync();
+    }, POLL_MS);
   }
 
   /** Needs my seat, so it waits for the first reading that works. */
@@ -195,6 +205,7 @@ export class OnlineRoom {
       onpresence: (ids) => (this.present = ids),
       onconnection: (isConnected) => {
         this.isConnected = isConnected;
+        this.#pollWhileDown();
         // Anything may have happened while it was down.
         if (isConnected) this.resync();
       },
@@ -236,7 +247,9 @@ export class OnlineRoom {
     }
     this.#announceFilters(view);
     if (view.room.deck_version !== this.view?.room.deck_version) this.#cast = [];
-    this.view = view;
+    // The same room again leaves the deck, its scores and the screen as they are.
+    if (JSON.stringify(view) !== JSON.stringify(this.view)) this.view = view;
+    this.#vetoesLeft = view.vetoes_left;
     this.progress = progress;
     this.#listen(view.my_participant_id);
     if (view.room.status === 'swiping' && !view.room.deck_ready) await this.#publishDeck();
@@ -329,7 +342,7 @@ export class OnlineRoom {
     const { gameId, vote } = pending;
     try {
       const { status, vetoes_left } = await api.castVote(this.id, gameId, vote);
-      if (this.view) this.view = { ...this.view, vetoes_left };
+      this.#vetoesLeft = vetoes_left;
       this.#cast = [...this.#cast, gameId];
       this.#drop(pending);
       if (status !== 'swiping') await this.refresh();

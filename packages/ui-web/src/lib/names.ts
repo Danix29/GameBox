@@ -1,8 +1,8 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { readTool, writeTool } from './tool-store.ts';
 
 const KEY = 'names';
-const namesSchema = z.array(z.string().max(40)).min(1).max(20);
+const namesSchema = z.array(z.string().check(z.maxLength(40))).check(z.minLength(1), z.maxLength(20));
 
 /** The people at this table, typed once for every tool and game. */
 export const readNames = async (): Promise<string[]> =>

@@ -1,28 +1,28 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { pickOne, shuffle, type Random } from '../random.ts';
 import { SEATS_MAX, seatSchema, type Seat } from '../table/seats.ts';
 import { countdownSchema, createCountdown, runCountdown, stopCountdown } from './countdown.ts';
 import type { Secret } from './secrets.ts';
 import type { PackCard } from './types.ts';
 
-const idSchema = z.string().min(1).max(40);
+const idSchema = z.string().check(z.minLength(1), z.maxLength(40));
 
 /**
  * Impostor and Spy: everyone looks at their card, they talk, they vote. Nothing here says who
  * hides something, so the same state works with one phone and travels between several.
  */
 export const secretRoundSchema = z.object({
-  players: z.array(seatSchema).min(3).max(SEATS_MAX),
+  players: z.array(seatSchema).check(z.minLength(3), z.maxLength(SEATS_MAX)),
   phase: z.enum(['cards', 'talk', 'vote', 'result']),
-  seen: z.array(idSchema).max(SEATS_MAX),
+  seen: z.array(idSchema).check(z.maxLength(SEATS_MAX)),
   starterId: idSchema,
   timer: countdownSchema,
   /** Who each person accuses. */
   votes: z.record(idSchema, idSchema),
   /** Null when nobody was accused more than the rest. */
-  accusedId: idSchema.nullable(),
+  accusedId: z.nullable(idSchema),
   /** Whether whoever was hiding guessed the word or the place. Null when they did not try. */
-  guessedRight: z.boolean().nullable(),
+  guessedRight: z.nullable(z.boolean()),
 });
 export type SecretRound = z.infer<typeof secretRoundSchema>;
 export type SecretRoundAction =

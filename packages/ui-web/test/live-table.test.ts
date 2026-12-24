@@ -27,7 +27,7 @@ const channel = {
 const client = {
   channel: vi.fn(() => channel),
   removeChannel: vi.fn(() => Promise.resolve('ok')),
-  realtime: { setAuth: vi.fn(() => Promise.resolve()) },
+  setAuth: vi.fn(() => Promise.resolve()),
 };
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
 const view = (channel_epoch = 0) => ({
@@ -43,7 +43,7 @@ beforeEach(() => {
   handlers = new Map();
   vi.clearAllMocks();
   // Only these members of the client are used, and there is no page in these tests.
-  vi.mocked(supabase).mockReturnValue(client as unknown as ReturnType<typeof supabase>);
+  vi.mocked(supabase).mockReturnValue({ realtime: () => Promise.resolve(client) } as unknown as ReturnType<typeof supabase>);
   vi.mocked(rpc).mockResolvedValue(view());
   const target = { addEventListener: vi.fn(), removeEventListener: vi.fn(), visibilityState: 'visible' };
   vi.stubGlobal('window', target);
@@ -55,7 +55,7 @@ it('joins the private channel of the room and sends only once connected', async 
   const close = table.open();
   await settle();
   expect(client.channel).toHaveBeenCalledWith(`table:${ROOM}:0`, {
-    config: { private: true, presence: { key: ME }, broadcast: { self: false } },
+    config: { private: true, presence: { key: ME } },
   });
   table.send('stroke', { a: 1 });
   expect(channel.send).not.toHaveBeenCalled();

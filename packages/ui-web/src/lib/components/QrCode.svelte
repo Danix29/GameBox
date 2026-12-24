@@ -6,11 +6,19 @@
   /** Readers need this much white around it. */
   const MARGIN = 4;
   const code = $derived(encode(text, { ecc: 'M', border: MARGIN }));
-  const path = $derived(
-    code.data
-      .flatMap((row, y) => row.map((isDark, x) => (isDark ? `M${x} ${y}h1v1h-1z` : '')))
-      .join(''),
-  );
+  /** One stroke for each run of dark squares, not one for each square. */
+  const path = $derived.by(() => {
+    let strokes = '';
+    for (const [y, row] of code.data.entries()) {
+      for (let x = 0; x < row.length; x += 1) {
+        if (!row[x]) continue;
+        const from = x;
+        while (row[x + 1]) x += 1;
+        strokes += `M${from} ${y}h${x + 1 - from}v1H${from}z`;
+      }
+    }
+    return strokes;
+  });
 </script>
 
 <!-- Black on white in both themes: many cameras do not read it the other way around. -->

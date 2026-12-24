@@ -194,6 +194,23 @@ describe('voting', () => {
     expect(server.castVote).toHaveBeenCalledExactlyOnceWith(ROOM, CATAN, 'yes');
   });
 
+  // The deck and its scores are worked out from the view.
+  it('leaves the view as it is with every vote and when the room is the same', async () => {
+    await open();
+    const before = room.view;
+    room.vote(CATAN, 'yes');
+    await settle();
+    expect(room.view).toBe(before);
+    view = structuredClone(view);
+    room.resync();
+    await settle();
+    expect(room.view).toBe(before);
+    view = makeView({ deck_version: 2 });
+    room.resync();
+    await settle();
+    expect(room.view).toBe(view);
+  });
+
   it('keeps the votes without connection and sends them in order when it is back', async () => {
     await open();
     server.castVote.mockRejectedValueOnce(offline());

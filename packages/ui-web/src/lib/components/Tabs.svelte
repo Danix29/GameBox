@@ -18,11 +18,20 @@
 
   let list: HTMLElement;
   // On a phone some of them are out of sight: the chosen one never is.
+  let isMoved = false;
   $effect(() => {
-    const tab = document.getElementById(`tab-${selected}`);
-    if (!tab) return;
-    const middle = tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2;
-    list.scrollTo({ left: middle, behavior: isReduced() ? 'auto' : 'smooth' });
+    const id = selected;
+    // The first one is in sight until another is chosen.
+    if (!isMoved && id === tabs[0]?.id) return;
+    isMoved = true;
+    // With the frame, which lays out the page anyway: measuring now would do it twice.
+    const frame = requestAnimationFrame(() => {
+      const tab = document.getElementById(`tab-${id}`);
+      if (!tab) return;
+      const middle = tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2;
+      list.scrollTo({ left: middle, behavior: isReduced() ? 'auto' : 'smooth' });
+    });
+    return () => cancelAnimationFrame(frame);
   });
 
   /** Arrow keys move between tabs, as screen readers announce. */

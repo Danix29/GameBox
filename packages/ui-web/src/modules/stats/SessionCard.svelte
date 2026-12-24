@@ -120,9 +120,10 @@
     </div>
     <ul class="flex flex-wrap gap-1.5" aria-label="Quién jugó">
       {#each players as player (player.id)}
+        {const details = $derived(describe(player))}
         <li class={['player', { winner: !session.is_coop && player.is_winner }]}>
           {player.name}{#if !session.is_coop && player.is_winner}<span class="sr-only"> (gana)</span>{/if}
-          {#if describe(player)}<span class="font-normal">{describe(player)}</span>{/if}
+          {#if details}<span class="font-normal">{details}</span>{/if}
         </li>
       {/each}
     </ul>

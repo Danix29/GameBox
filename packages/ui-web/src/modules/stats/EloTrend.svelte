@@ -1,5 +1,6 @@
 <script lang="ts">
   import { formatDate } from '../../lib/formats.ts';
+  import Fold from '../../lib/components/Fold.svelte';
   import { buildTrend, nearestIndex } from './trend.ts';
 
   const HEIGHT = 120;
@@ -19,8 +20,11 @@
   const last = $derived(line.points.at(-1));
   const shown = $derived(line.points[active ?? line.points.length - 1]);
 
-  function follow(event: PointerEvent & { currentTarget: SVGSVGElement }) {
-    const { left } = event.currentTarget.getBoundingClientRect();
+  /** Measured when the pointer enters, not on every move. */
+  let left = 0;
+  const measure = (event: PointerEvent & { currentTarget: SVGSVGElement }) => (left = event.currentTarget.getBoundingClientRect().left);
+
+  function follow(event: PointerEvent) {
     active = nearestIndex(line.points, event.clientX - left - LEFT);
   }
 
@@ -49,6 +53,7 @@
     role="img"
     aria-label="Evolución del Elo en {title}. Usa las flechas para recorrer las partidas."
     tabindex="0"
+    onpointerenter={measure}
     onpointermove={follow}
     onpointerleave={() => (active = null)}
     {onkeydown}
@@ -68,8 +73,7 @@
       {/if}
     </g>
   </svg>
-  <details class="text-sm">
-    <summary class="w-fit cursor-pointer py-1 font-semibold">Ver en una tabla</summary>
+  <Fold label="Ver en una tabla" class="text-sm">
     <table class="mt-1 tabular-nums">
       <thead><tr><th scope="col">Fecha</th><th scope="col">Elo</th></tr></thead>
       <tbody>
@@ -78,7 +82,7 @@
         {/each}
       </tbody>
     </table>
-  </details>
+  </Fold>
 </figure>
 
 <style>

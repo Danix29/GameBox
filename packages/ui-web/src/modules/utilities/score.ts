@@ -8,13 +8,13 @@ import {
   setScore,
   type ScoreSheet,
 } from '@gamebox/core/table/score';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { Logic } from '../../lib/board.svelte.ts';
 
 const cell = {
-  row: z.number().int().min(0).max(SCORE_ROWS_MAX - 1),
-  player: z.number().int().min(0).max(SEATS_MAX - 1),
-  value: z.number().int().min(-99_999).max(99_999),
+  row: z.int().check(z.gte(0), z.lte(SCORE_ROWS_MAX - 1)),
+  player: z.int().check(z.gte(0), z.lte(SEATS_MAX - 1)),
+  value: z.int().check(z.gte(-99_999), z.lte(99_999)),
 };
 const actionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('add'), ...cell }),

@@ -14,7 +14,7 @@ import {
 } from '@gamebox/core';
 import { rankMatches } from '@gamebox/core/shelf-scan';
 import { XMLParser } from 'fast-xml-parser';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { Deps } from '../env.ts';
 import { ProxyError, providerBusy } from '../errors.ts';
 import { decodeText } from '../text.ts';
@@ -31,12 +31,9 @@ const CACHE_TTL_MS = 10 * 60_000;
 const FILLER_MAX_MINUTES = 20;
 const SEARCH_MAX = 20;
 
-export const collectionQuerySchema = z.strictObject({ username: bggUsernameSchema.min(2) });
+export const collectionQuerySchema = z.strictObject({ username: bggUsernameSchema.check(z.minLength(2)) });
 export const thingQuerySchema = z.strictObject({
-  ids: z
-    .string()
-    .regex(/^[1-9][0-9]{0,9}(,[1-9][0-9]{0,9}){0,19}$/)
-    .transform((ids) => [...new Set(ids.split(','))].sort()),
+  ids: z.pipe(z.string().check(z.regex(/^[1-9][0-9]{0,9}(,[1-9][0-9]{0,9}){0,19}$/)), z.transform((ids) => [...new Set(ids.split(','))].sort())),
 });
 
 const LISTS = new Set(['item', 'link', 'name', 'poll', 'results', 'result', 'error']);
@@ -50,73 +47,61 @@ const parser = new XMLParser({
 });
 
 /** Elements with attributes come as objects, plain ones as text, repeated ones as lists. */
-const textSchema = z.union([z.string(), z.object({ '#text': z.string() }).transform((node) => node['#text'])]);
-const valueSchema = z.object({ value: z.string() }).transform((node) => node.value);
-const optionalText = textSchema.optional().catch(undefined);
-const optionalValue = valueSchema.optional().catch(undefined);
-const flag = z.string().optional().transform((value) => value === '1');
+const textSchema = z.union([z.string(), z.pipe(z.object({ '#text': z.string() }), z.transform((node) => node['#text']))]);
+const valueSchema = z.pipe(z.object({ value: z.string() }), z.transform((node) => node.value));
+const optionalText = z.catch(z.optional(textSchema), undefined);
+const optionalValue = z.catch(z.optional(valueSchema), undefined);
+const flag = z.pipe(z.optional(z.string()), z.transform((value) => value === '1'));
 
 const collectionItemSchema = z.object({
   objectid: z.string(),
-  subtype: z.string().optional(),
-  name: z.array(textSchema).min(1),
+  subtype: z.optional(z.string()),
+  name: z.array(textSchema).check(z.minLength(1)),
   thumbnail: optionalText,
-  stats: z
-    .object({
-      minplayers: z.string().optional(),
-      maxplayers: z.string().optional(),
-      playingtime: z.string().optional(),
-      rating: optionalValue,
-    })
-    .optional(),
+  stats: z.optional(z.object({
+    minplayers: z.optional(z.string()),
+    maxplayers: z.optional(z.string()),
+    playingtime: z.optional(z.string()),
+    rating: optionalValue,
+  })),
   status: z.object({ own: flag, wishlist: flag }),
 });
 
 const thingSchema = z.object({
   type: z.string(),
   id: z.string(),
-  name: z.array(z.object({ type: z.string(), value: z.string() })).min(1),
+  name: z.array(z.object({ type: z.string(), value: z.string() })).check(z.minLength(1)),
   thumbnail: optionalText,
   description: optionalText,
   minplayers: optionalValue,
   maxplayers: optionalValue,
   playingtime: optionalValue,
   minage: optionalValue,
-  poll: z
-    .array(
-      z.object({
-        name: z.string(),
-        results: z
-          .array(
-            z.object({
-              numplayers: z.string().optional(),
-              result: z.array(z.object({ value: z.string(), numvotes: z.string() })).default([]),
-            }),
-          )
-          .default([]),
-      }),
-    )
-    .default([])
-    .catch([]),
-  link: z
-    .array(z.object({ type: z.string(), id: z.string(), value: z.string(), inbound: z.string().optional() }))
-    .default([]),
-  statistics: z
-    .object({ ratings: z.object({ averageweight: optionalValue }) })
-    .optional()
-    .catch(undefined),
+  poll: z.catch(z._default(z.array(
+    z.object({
+      name: z.string(),
+      results: z._default(z.array(
+        z.object({
+          numplayers: z.optional(z.string()),
+          result: z._default(z.array(z.object({ value: z.string(), numvotes: z.string() })), []),
+        }),
+      ), []),
+    }),
+  ), []), []),
+  link: z._default(z.array(z.object({ type: z.string(), id: z.string(), value: z.string(), inbound: z.optional(z.string()) })), []),
+  statistics: z.catch(z.optional(z.object({ ratings: z.object({ averageweight: optionalValue }) })), undefined),
 });
 
 const foundSchema = z.object({
   type: z.string(),
   id: z.string(),
-  name: z.array(z.object({ value: z.string() })).min(1),
+  name: z.array(z.object({ value: z.string() })).check(z.minLength(1)),
   yearpublished: optionalValue,
 });
 
 const documentSchema = z.object({
-  items: z.union([z.literal(''), z.object({ item: z.array(z.unknown()).default([]) })]).optional(),
-  errors: z.object({ error: z.array(z.object({ message: textSchema })) }).optional(),
+  items: z.optional(z.union([z.literal(''), z.object({ item: z._default(z.array(z.unknown()), []) })])),
+  errors: z.optional(z.object({ error: z.array(z.object({ message: textSchema })) })),
 });
 
 function parseItems(xml: string, response: Response): unknown[] {
@@ -136,7 +121,7 @@ function parseItems(xml: string, response: Response): unknown[] {
   return document.items === '' ? [] : document.items.item;
 }
 
-const valid = <T>(schema: z.ZodType<T>, values: readonly unknown[]): T[] =>
+const valid = <T>(schema: z.ZodMiniType<T>, values: readonly unknown[]): T[] =>
   values.flatMap((value) => schema.safeParse(value).data ?? []);
 
 const coverFrom = (url: string | undefined) =>
@@ -193,7 +178,11 @@ function toGame(thing: z.infer<typeof thingSchema>): ExternalGame {
 }
 
 export function createBgg(deps: Deps) {
-  const cache = new TtlCache<unknown[]>(200, deps.now);
+  // What we make of each answer, and not the answer: it is far smaller, and it is made once.
+  const collections = new TtlCache<ExternalSyncResult>(50, deps.now);
+  const searches = new TtlCache<BggSearchResult>(200, deps.now);
+  /** Null when BGG has none with that number. */
+  const games = new TtlCache<ExternalGame | null>(1000, deps.now);
   let nextSlot = 0;
 
   /** Spaces out calls by reserving times, so requests never wait on each other's promises. */
@@ -206,17 +195,13 @@ export function createBgg(deps: Deps) {
   }
 
   async function load(path: string, token: string): Promise<unknown[]> {
-    const cached = cache.get(path);
-    if (cached) return cached;
     for (const delay of [...RETRY_DELAYS_MS, null]) {
       await waitForSlot();
       const response = await callProvider(deps, 'bgg', `${API}${path}`, {
         headers: { Authorization: `Bearer ${token}`, Accept: 'application/xml' },
       });
       if (response.status === 200) {
-        const items = parseItems(await readProviderText('bgg', response), response);
-        cache.set(path, items, CACHE_TTL_MS);
-        return items;
+        return parseItems(await readProviderText('bgg', response), response);
       }
       if (response.status !== 202 && response.status !== 429) throw providerFailure('bgg', response);
       if (delay !== null) await deps.sleep(delay);
@@ -226,6 +211,9 @@ export function createBgg(deps: Deps) {
 
   return {
     async collection(username: string, token: string): Promise<ExternalSyncResult> {
+      const key = username.toLowerCase();
+      const cached = collections.get(key);
+      if (cached) return cached;
       const query = new URLSearchParams({ username, stats: '1' });
       const items = await load(`/collection?${query.toString()}`, token);
       const entries = valid(collectionItemSchema, items).flatMap((item) => {
@@ -251,11 +239,16 @@ export function createBgg(deps: Deps) {
           personal_rating: rating >= 1 && rating <= 10 ? Math.max(1, Math.round(rating / 2)) : null,
         };
       });
-      return { provider: 'bgg', entries };
+      const collection: ExternalSyncResult = { provider: 'bgg', entries };
+      collections.set(key, collection, CACHE_TTL_MS);
+      return collection;
     },
 
     /** Names in any language, best first. BGG lists an expansion twice, once as a plain game. */
     async search(text: string, token: string): Promise<BggSearchResult> {
+      const key = text.toLowerCase();
+      const cached = searches.get(key);
+      if (cached) return cached;
       const query = new URLSearchParams({ query: text, type: 'boardgame,boardgameexpansion' });
       const seen = new Set<string>();
       const found = valid(foundSchema, await load(`/search?${query.toString()}`, token));
@@ -270,15 +263,26 @@ export function createBgg(deps: Deps) {
           isExpansion: expansions.has(id),
         };
       });
-      return {
+      const answer: BggSearchResult = {
         provider: 'bgg',
-        results: rankMatches(text, valid(bggSearchResultSchema.shape.results.element, results)).slice(0, SEARCH_MAX),
+        results: rankMatches(text, valid(bggSearchResultSchema.shape.results.def.element, results)).slice(0, SEARCH_MAX),
       };
+      searches.set(key, answer, CACHE_TTL_MS);
+      return answer;
     },
 
     async things(ids: readonly string[], token: string): Promise<ExternalGames> {
-      const items = await load(`/thing?id=${ids.join(',')}&stats=1`, token);
-      return { provider: 'bgg', games: valid(externalGameSchema, valid(thingSchema, items).map(toGame)) };
+      const missing = ids.filter((id) => games.get(id) === undefined);
+      const fresh = new Map<string, ExternalGame>();
+      if (missing.length > 0) {
+        const items = await load(`/thing?id=${missing.join(',')}&stats=1`, token);
+        for (const thing of valid(thingSchema, items)) {
+          const game = externalGameSchema.safeParse(toGame(thing)).data;
+          if (game) fresh.set(thing.id, game);
+        }
+        for (const id of missing) games.set(id, fresh.get(id) ?? null, CACHE_TTL_MS);
+      }
+      return { provider: 'bgg', games: ids.flatMap((id) => fresh.get(id) ?? games.get(id) ?? []) };
     },
   };
 }

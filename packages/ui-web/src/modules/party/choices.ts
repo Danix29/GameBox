@@ -2,7 +2,7 @@ import type { BuiltinSlug } from '@gamebox/core/constants';
 import { hasEnoughCards, isTierAllowed } from '@gamebox/core/party/packs';
 import { PACK_TIERS, PARTY_RULES, type PackCard, type PackTier } from '@gamebox/core/party/types';
 import { SEATS_MAX, type Seat } from '@gamebox/core/table/seats';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { PackRow } from '../../lib/db.ts';
 import { readTool, writeTool } from '../../lib/tool-store.ts';
 
@@ -15,15 +15,15 @@ export const SKIPS = [[0, 'Ninguna'], [3, 'Hasta 3'], [null, 'Sin límite']] as 
 const choicesSchema = z.object({
   tier: z.enum(PACK_TIERS),
   /** Null: the words that come with the app. */
-  packId: z.string().nullable(),
-  minutes: z.number().int().min(1).max(30),
-  seconds: z.number().int().min(10).max(300),
-  rounds: z.number().int().min(1).max(20),
-  maxSkips: z.number().int().min(0).max(20).nullable(),
-  impostors: z.number().int().min(1).max(2),
+  packId: z.nullable(z.string()),
+  minutes: z.int().check(z.gte(1), z.lte(30)),
+  seconds: z.int().check(z.gte(10), z.lte(300)),
+  rounds: z.int().check(z.gte(1), z.lte(20)),
+  maxSkips: z.nullable(z.int().check(z.gte(0), z.lte(20))),
+  impostors: z.int().check(z.gte(1), z.lte(2)),
   showsHint: z.boolean(),
   /** Who goes with whom. In codenames, the first of each team gives the clues. */
-  teams: z.array(z.array(z.string().max(40)).max(SEATS_MAX)).max(6),
+  teams: z.array(z.array(z.string().check(z.maxLength(40))).check(z.maxLength(SEATS_MAX))).check(z.maxLength(6)),
 });
 export type Choices = z.infer<typeof choicesSchema>;
 const DEFAULT: Choices = {

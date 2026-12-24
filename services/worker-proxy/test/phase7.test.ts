@@ -111,6 +111,14 @@ describe('photos', () => {
     const init = { method: 'POST', headers: { 'Content-Type': 'image/webp' }, body: endless, duplex: 'half' };
     expect((await setup().call(SCAN, init)).status).toBe(413);
   });
+  it('does not read a photo that says it is too big', async () => {
+    let reads = 0;
+    const body = new ReadableStream<Uint8Array>({ pull: () => void (reads += 1) }, { highWaterMark: 0 });
+    const headers = { 'Content-Type': 'image/webp', 'Content-Length': String(SCAN_IMAGE_MAX_BYTES + 1) };
+    const init = { method: 'POST', headers, body, duplex: 'half' };
+    expect((await setup().call(SCAN, init)).status).toBe(413);
+    expect(reads).toBe(0);
+  });
   it.each(['?bypassSoftLimit=1', '?bypassSoftLimit=true&bypassSoftLimit=true', '?model=x'])('refuses %s', async (query) => {
     expect((await setup().call(SCAN + query, photo())).status).toBe(400);
   });
@@ -264,6 +272,8 @@ describe('music', () => {
     const [search, details] = app.calls.map(({ url }) => new URL(url));
     expect(search?.origin).toBe('https://www.googleapis.com');
     expect(Object.fromEntries(search?.searchParams ?? [])).toMatchObject({ q: 'Catan board game music', type: 'video', videoEmbeddable: 'true', safeSearch: 'strict' });
+    expect(search?.searchParams.get('fields')).toBe('items/id/videoId');
+    expect(details?.searchParams.get('fields')).toContain('contentDetails/duration');
     expect(details?.searchParams.get('id')).toBe(`${ID(1)},${ID(2)}`);
     expect(app.calls.every(({ url }) => !url.includes('secret'))).toBe(true);
     expect(app.calls[0]?.init.headers).toMatchObject({ 'x-goog-api-key': 'youtube-secret' });

@@ -5,13 +5,13 @@ import {
   type Profile,
   type RecommenderParticipant,
 } from '@gamebox/core';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 
 export const guestSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1).max(40),
+  id: z.string().check(z.minLength(1)),
+  name: z.string().check(z.minLength(1), z.maxLength(40)),
   ageTier: z.enum(AGE_TIERS),
-  experienceLevel: experienceLevelSchema.nullable(),
+  experienceLevel: z.nullable(experienceLevelSchema),
 });
 export type Guest = z.infer<typeof guestSchema>;
 

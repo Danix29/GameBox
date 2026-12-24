@@ -3,7 +3,7 @@
   import { share } from '../../lib/share.ts';
   import Icon from '../../lib/components/Icon.svelte';
   import { personKey, type PersonRef } from '@gamebox/core/hangouts/expenses';
-  import { countPoll, POLL_OPTIONS_MAX, POLL_TOPICS, pollSchema, toggleVote, type Hangouts, type Poll } from '@gamebox/core/hangouts/plans';
+  import { countPoll, POLL_OPTIONS_MAX, POLL_TOPICS, pollDraftSchema, toggleVote, type Hangouts, type Poll } from '@gamebox/core/hangouts/plans';
   import { Action } from '../../lib/action.svelte.ts';
   import Chip from '../../lib/components/Chip.svelte';
   import ConfirmDialog from '../../lib/components/ConfirmDialog.svelte';
@@ -62,7 +62,7 @@
     void saving.run(async () => {
       if (!draft) return;
       const texts = [...new Set(draft.options.map((text) => text.trim()).filter((text) => text !== ''))];
-      const data = pollSchema.omit({ votes: true, closed_at: true }).safeParse({
+      const data = pollDraftSchema.safeParse({
         id: crypto.randomUUID(),
         question: draft.question,
         topic: draft.topic,

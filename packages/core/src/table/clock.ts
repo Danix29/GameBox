@@ -1,17 +1,17 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { createSeats, SEATS_MAX, seatSchema } from './seats.ts';
 
 const HOUR = 3_600_000;
 export const CLOCK_MINUTES_MAX = 600;
 
 export const clockStateSchema = z.object({
-  players: z.array(seatSchema.extend({ remainingMs: z.number().min(0).max(24 * HOUR) })).min(1).max(SEATS_MAX),
-  startMs: z.number().int().min(1000).max(CLOCK_MINUTES_MAX * 60_000),
-  incrementMs: z.number().int().min(0).max(HOUR),
-  active: z.number().int().min(0).max(SEATS_MAX - 1),
+  players: z.array(z.extend(seatSchema, { remainingMs: z.number().check(z.gte(0), z.lte(24 * HOUR)) })).check(z.minLength(1), z.maxLength(SEATS_MAX)),
+  startMs: z.int().check(z.gte(1000), z.lte(CLOCK_MINUTES_MAX * 60_000)),
+  incrementMs: z.int().check(z.gte(0), z.lte(HOUR)),
+  active: z.int().check(z.gte(0), z.lte(SEATS_MAX - 1)),
   /** When the current turn started to count. Null while paused. */
-  runningSince: z.number().nullable(),
-  turns: z.number().int().min(0),
+  runningSince: z.nullable(z.number()),
+  turns: z.int().check(z.gte(0)),
 });
 export type ClockState = z.infer<typeof clockStateSchema>;
 

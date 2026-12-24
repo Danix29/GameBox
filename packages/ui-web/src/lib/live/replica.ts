@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { Logic } from '../board.svelte.ts';
 
 /** How long whoever arrives waits for news before deciding that there are none. */
@@ -8,8 +8,8 @@ const RESEND_MS = 2000;
 const TURN_MS = 150;
 const ACKS_MAX = 40;
 
-const idSchema = z.string().min(1).max(40);
-const countSchema = z.number().int().min(0);
+const idSchema = z.string().check(z.minLength(1), z.maxLength(40));
+const countSchema = z.int().check(z.gte(0));
 const stateMessageSchema = z.object({
   /** Round of the room. */
   r: countSchema,
@@ -19,7 +19,7 @@ const stateMessageSchema = z.object({
   /** Clock of whoever sends it. */
   at: z.number(),
   /** Actions already included. */
-  acks: z.array(idSchema).max(ACKS_MAX),
+  acks: z.array(idSchema).check(z.maxLength(ACKS_MAX)),
   s: z.unknown(),
 });
 const actionMessageSchema = z.object({ r: countSchema, id: idSchema, by: idSchema, a: z.unknown() });

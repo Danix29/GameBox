@@ -1,8 +1,9 @@
 import { packInputSchema, partyPackSchema, type PackInput } from '@gamebox/core/party/packs';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { GameBoxDatabase, PackRow } from './db.ts';
 import { isNetworkError } from './errors.ts';
 import { check, rpc } from './supabase.ts';
+import { replaceRows, unsentPacks } from './table-writes.ts';
 
 export interface PackRemote {
   list: () => Promise<z.infer<typeof partyPackSchema>[]>;
@@ -36,7 +37,7 @@ export const dropPack = (database: GameBoxDatabase, id: string, hasAccount: bool
 /** Sends what was made here and brings the rest. Returns the reason of the last refusal, if any. */
 export async function syncPacks(database: GameBoxDatabase, remote: PackRemote = REMOTE): Promise<unknown> {
   let refusal: unknown = null;
-  for (const row of await database.party_packs.where('state').notEqual('synced').toArray()) {
+  for (const row of await unsentPacks(database)) {
     try {
       if (row.state === 'to_delete') await remote.remove(row.id);
       else await remote.save(toInput(row));
@@ -57,9 +58,11 @@ export async function syncPacks(database: GameBoxDatabase, remote: PackRemote = 
   }
   const packs = await remote.list();
   await database.transaction('rw', database.party_packs, async () => {
-    const waiting = new Set(await database.party_packs.where('state').notEqual('synced').primaryKeys());
-    await database.party_packs.where('state').equals('synced').delete();
-    await database.party_packs.bulkPut(
+    const known = await database.party_packs.toArray();
+    const waiting = new Set(known.filter(({ state }) => state !== 'synced').map(({ id }) => id));
+    await replaceRows(
+      database.party_packs,
+      known.filter(({ state }) => state === 'synced'),
       packs.filter(({ id }) => !waiting.has(id)).map((pack) => ({ ...pack, state: 'synced' as const })),
     );
   });

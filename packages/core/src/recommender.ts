@@ -20,6 +20,7 @@ import type {
   ScoreBreakdown,
 } from './recommender-types.ts';
 import { resolveEffectiveGameSpecs, type GameSpecs } from './specs.ts';
+import { compareKeys } from './title.ts';
 
 /** Every weight of the score in one place. The positive ones add up to 100. */
 export const RECOMMENDER_POINTS = {
@@ -83,7 +84,8 @@ export const isMinor = (participant: RecommenderParticipant): boolean =>
 export const hasMinor = (participants: readonly RecommenderParticipant[]): boolean =>
   participants.some(isMinor);
 
-const nameList = new Intl.ListFormat('es', { type: 'conjunction' });
+/** Built with the first name, not with the app. */
+let nameList: Intl.ListFormat | undefined;
 
 /** Intl is slow and the same few people repeat in hundreds of games, so each list is written once. */
 function createNameLister(participants: readonly RecommenderParticipant[]) {
@@ -95,6 +97,7 @@ function createNameLister(participants: readonly RecommenderParticipant[]) {
     for (const person of people) key += `${marks.get(person)}`;
     let text = written.get(key);
     if (text === undefined) {
+      nameList ??= new Intl.ListFormat('es', { type: 'conjunction' });
       text = nameList.format(people.map(({ name }) => name));
       written.set(key, text);
     }
@@ -482,15 +485,13 @@ function evaluate(candidate: RecommenderCandidate, table: Table): Recommendation
 }
 
 /** Code units instead of locale rules: the same order everywhere, and much faster. */
-const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-
 function compareResults(a: RecommendationResult, b: RecommendationResult): number {
   if (a.isOutOfRange !== b.isOutOfRange) return a.isOutOfRange ? 1 : -1;
   return (
     b.score - a.score ||
     a.playCount - b.playCount ||
-    compareText(a.game.normalized_title, b.game.normalized_title) ||
-    compareText(a.game.id, b.game.id)
+    compareKeys(a.game.normalized_title, b.game.normalized_title) ||
+    compareKeys(a.game.id, b.game.id)
   );
 }
 

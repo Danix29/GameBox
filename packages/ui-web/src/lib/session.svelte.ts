@@ -1,4 +1,5 @@
 import type { Profile, ProfileUpdate } from '@gamebox/core';
+import { greet } from './preconnect.ts';
 import { mayHaveSession } from './auth-storage.ts';
 import { isNetworkError, toUserMessage } from './errors.ts';
 import type { PreferenceValues } from './preferences-storage.ts';
@@ -24,6 +25,7 @@ class Session {
       this.status = 'signed-out';
       return;
     }
+    greet(import.meta.env['VITE_SUPABASE_URL']);
     // Both are needed, so neither waits for the other.
     void loadSync().catch(() => undefined);
     // The last known profile opens the library at once, even without connection.

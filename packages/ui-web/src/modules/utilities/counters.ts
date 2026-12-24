@@ -1,13 +1,13 @@
 import { changeCounter, COUNTERS_MAX, counterBoardSchema, type CounterBoard } from '@gamebox/core/table/score';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { Logic } from '../../lib/board.svelte.ts';
 
 const actionSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('change'),
-    playerId: z.string().max(40),
-    counter: z.number().int().min(0).max(COUNTERS_MAX - 1),
-    delta: z.number().int().min(-1000).max(1000),
+    playerId: z.string().check(z.maxLength(40)),
+    counter: z.int().check(z.gte(0), z.lte(COUNTERS_MAX - 1)),
+    delta: z.int().check(z.gte(-1000), z.lte(1000)),
   }),
   z.object({ type: z.literal('start'), board: counterBoardSchema }),
 ]);

@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import Dexie, { type Table } from 'dexie';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { sharedChunk } from '../build/native-chunks.ts';
 import { briefly, forgetBrief } from '../src/lib/brief.ts';
 import { db } from '../src/lib/db.ts';
@@ -156,6 +156,9 @@ describe('what the tools keep with every tap', () => {
 describe('numbers, dates and names', () => {
   it('speaks Spanish', () => {
     expect([formatNumber(2.345, 'rounded'), formatNumber(4, 'tenths'), formatNumber(12, 'signed')]).toEqual(['2,3', '4,0', '+12']);
+    expect([0, 999, 1000, 12_345, -3, 1.5].map((value) => formatNumber(value))).toEqual(
+      [0, 999, 1000, 12_345, -3, 1.5].map((value) => new Intl.NumberFormat('es').format(value)),
+    );
     expect(formatDate('2026-05-03T10:00:00Z', 'long')).toBe('3 de mayo de 2026');
     expect(joinWords(['Ana', 'Luis', 'Marta'])).toBe('Ana, Luis y Marta');
   });

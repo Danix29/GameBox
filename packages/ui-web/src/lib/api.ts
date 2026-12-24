@@ -13,8 +13,8 @@ import {
   type Profile,
   type ProfileUpdate,
 } from '@gamebox/core';
-import type { Session } from '@supabase/supabase-js';
-import { z } from 'zod';
+import type { Session } from '@supabase/auth-js';
+import * as z from 'zod/mini';
 import { clearLocalData, networkFirst, readSnapshot } from './cache.ts';
 import { forgetBrief } from './brief.ts';
 import { UserError } from './errors.ts';
@@ -75,7 +75,7 @@ export async function signOut(): Promise<void> {
   if (error) throw error;
 }
 
-const myProfileSchema = z.array(profileSchema).length(1);
+const myProfileSchema = z.array(profileSchema).check(z.length(1));
 
 export async function getMyProfile(): Promise<Profile> {
   const rows = await networkFirst('profile', myProfileSchema, () => rpc('get_my_profile'));
@@ -89,7 +89,7 @@ export const getStoredProfile = async (): Promise<Profile | null> =>
   (await readSnapshot('profile', myProfileSchema))?.[0] ?? null;
 
 export async function updateProfile(id: string, patch: ProfileUpdate): Promise<void> {
-  await unwrap(supabase().from('profiles').update(profileUpdateSchema.parse(patch)).eq('id', id));
+  await unwrap(supabase().rest.from('profiles').update(profileUpdateSchema.parse(patch)).eq('id', id));
 }
 
 export const exportMyData = () => rpc('export_my_data');
@@ -111,26 +111,24 @@ export const listConnections = () =>
   networkFirst('connections', z.array(connectionSchema), () => rpc('list_my_connections'));
 
 export async function requestFriendship(username: string): Promise<'pending' | 'accepted'> {
-  const found = z
-    .array(profileCardSchema)
-    .parse(await rpc('find_profile_by_username', { lookup_username: checkUsername(username) }));
+  const found = z.array(profileCardSchema)
+  .parse(await rpc('find_profile_by_username', { lookup_username: checkUsername(username) }));
   const [target] = found;
   if (!target) throw new UserError('No encontramos a nadie con ese nombre de usuario.');
-  return z
-    .enum(['pending', 'accepted'])
-    .parse(await rpc('request_friendship', { target_profile_id: target.id }));
+  return z.enum(['pending', 'accepted'])
+  .parse(await rpc('request_friendship', { target_profile_id: target.id }));
 }
 
 export const acceptFriendship = (id: string) => changing(rpc('accept_friendship', { friendship_id: id }));
 export const blockProfile = (id: string) => changing(rpc('block_profile', { target_profile_id: id }));
 export const removeFriendship = (id: string) =>
-  changing(unwrap(supabase().from('friendships').delete().eq('id', id)));
+  changing(unwrap(supabase().rest.from('friendships').delete().eq('id', id)));
 
 // Groups --------------------------------------------------------------------
 
 export const listGroups = () =>
   networkFirst('groups', z.array(groupSchema), () =>
-    unwrap(supabase().from('groups').select('*').order('created_at')),
+    unwrap(supabase().rest.from('groups').select('*').order('created_at')),
   );
 
 export const listGroupMembers = (groupId: string) =>
@@ -156,11 +154,11 @@ export const joinGroup = (code: string) =>
     ),
   }));
 
-export const deleteGroup = (id: string) => changing(unwrap(supabase().from('groups').delete().eq('id', id)));
+export const deleteGroup = (id: string) => changing(unwrap(supabase().rest.from('groups').delete().eq('id', id)));
 
 export const removeGroupMember = (groupId: string, profileId: string) =>
   changing(unwrap(
-    supabase().from('group_members').delete().eq('group_id', groupId).eq('profile_id', profileId),
+    supabase().rest.from('group_members').delete().eq('group_id', groupId).eq('profile_id', profileId),
   ));
 
 // Ghost profiles ------------------------------------------------------------
@@ -172,7 +170,7 @@ export const createGhost = (name: string, groupId: string) =>
   }));
 
 export const deleteGhost = (id: string) =>
-  changing(unwrap(supabase().from('profiles').delete().eq('id', id)));
+  changing(unwrap(supabase().rest.from('profiles').delete().eq('id', id)));
 
 export const createClaimCode = async (ghostId: string) =>
   claimCodeSchema.parse(await rpc('create_ghost_claim_code', { ghost_id: ghostId }));

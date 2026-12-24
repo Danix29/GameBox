@@ -6,7 +6,7 @@ import {
   type Track,
 } from '@gamebox/core/music';
 import type { Visibility } from '@gamebox/core/constants';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { networkFirst } from '../cache.ts';
 import { UserError } from '../errors.ts';
 import { searchMusic } from '../proxy.ts';

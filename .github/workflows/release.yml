@@ -91,7 +91,7 @@ jobs:
       - run: |
           mkdir release
           cd packages/ui-web/dist
-          zip --quiet --recurse-paths "$GITHUB_WORKSPACE/release/web-bundle.zip" . --exclude '.vite/*'
+          zip --quiet --recurse-paths "$GITHUB_WORKSPACE/release/web-bundle.zip" . --exclude '.vite/*' 'sw.js' 'workbox-*.js' 'push-sw.js'
       - uses: actions/upload-artifact@v7
         with:
           name: release-web

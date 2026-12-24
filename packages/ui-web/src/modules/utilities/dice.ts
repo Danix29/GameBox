@@ -1,5 +1,5 @@
 import { addRoll, diceRollSchema, diceStateSchema, type DiceState } from '@gamebox/core/table/dice';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { Logic } from '../../lib/board.svelte.ts';
 
 const actionSchema = z.discriminatedUnion('type', [
