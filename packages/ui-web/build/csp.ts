@@ -10,6 +10,8 @@ export interface CspSources {
 
 /** The two players. Nothing else may show a page inside of ours. */
 export const FRAME_ORIGINS = ['https://www.youtube-nocookie.com', 'https://open.spotify.com'];
+/** Says which is the latest version to download. */
+const RELEASES_API = 'https://api.github.com/repos/Danix29/GameBox/releases/latest';
 const TAURI_IPC = ['ipc:', 'http://ipc.localhost', 'https://ipc.localhost'];
 
 export function buildCsp({ supabaseUrl, proxyUrl, isDesktop = false }: CspSources): string {
@@ -18,7 +20,9 @@ export function buildCsp({ supabaseUrl, proxyUrl, isDesktop = false }: CspSource
   if (url) connect.push(url.origin, url.origin.replace(/^http/, 'ws'));
   const proxy = URL.parse(proxyUrl ?? '');
   if (proxy) connect.push(proxy.origin);
+  // The desktop app asks through Rust.
   if (isDesktop) connect.push(...TAURI_IPC);
+  else connect.push(RELEASES_API);
   return [
     "default-src 'self'",
     "script-src 'self'",

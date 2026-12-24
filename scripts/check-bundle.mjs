@@ -42,6 +42,10 @@ const leaks = Object.values(manifest)
   .filter((chunk) => !isNative(chunk) && chunk.imports?.some((key) => isNative(manifest[key])))
   .map((chunk) => chunk.file);
 if (!Object.values(manifest).some(isNative)) leaks.push('no native chunk was found');
+// A page of the web in that folder would not open without connection.
+for (const key of Object.keys(manifest)) {
+  if (/modules\/.*(Page|WebDevices)\.svelte$/.test(key) && isNative(manifest[key])) leaks.push(key);
+}
 if (readFileSync(new URL('sw.js', DIST), 'utf8').includes(NATIVE)) leaks.push('sw.js');
 if (leaks.length > 0) {
   console.error(`The web loads code of the native apps: ${leaks.join(', ')}`);
