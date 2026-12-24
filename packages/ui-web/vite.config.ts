@@ -53,6 +53,14 @@ export default defineConfig(({ mode }) => {
           scope: './',
           background_color: '#ffffff',
           theme_color: '#ffffff',
+          categories: ['games', 'entertainment', 'utilities'],
+          // Holding the icon on the phone, or the right button on a computer.
+          shortcuts: [
+            { name: 'Apuntar partida', short_name: 'Partida', url: './#/partidas?ver=nueva' },
+            { name: '¿A qué jugamos?', short_name: 'Elegir', url: './#/recomendador' },
+            { name: 'Dados', url: './#/utilitarios?util=dados' },
+            { name: 'Marcador', url: './#/utilitarios?util=marcador' },
+          ].map((shortcut) => ({ ...shortcut, icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }] })),
           icons: [
             { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
             { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },

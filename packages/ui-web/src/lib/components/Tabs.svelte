@@ -1,4 +1,6 @@
 <script lang="ts" generics="Id extends string">
+  import { isReduced } from '../spring.ts';
+
   const {
     label,
     tabs,
@@ -14,19 +16,33 @@
     onselect: (id: Id) => void;
   } = $props();
 
+  let list: HTMLElement;
+  // On a phone some of them are out of sight: the chosen one never is.
+  $effect(() => {
+    const tab = document.getElementById(`tab-${selected}`);
+    if (!tab) return;
+    const middle = tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2;
+    list.scrollTo({ left: middle, behavior: isReduced() ? 'auto' : 'smooth' });
+  });
+
   /** Arrow keys move between tabs, as screen readers announce. */
   function onkeydown(event: KeyboardEvent) {
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-    if (!step) return;
     const index = tabs.findIndex(({ id }) => id === selected);
-    const next = tabs[(index + step + tabs.length) % tabs.length];
+    const target = {
+      ArrowRight: (index + 1) % tabs.length,
+      ArrowLeft: (index - 1 + tabs.length) % tabs.length,
+      Home: 0,
+      End: tabs.length - 1,
+    }[event.key];
+    const next = target === undefined ? undefined : tabs[target];
     if (!next) return;
+    event.preventDefault();
     onselect(next.id);
     document.getElementById(`tab-${next.id}`)?.focus();
   }
 </script>
 
-<div role="tablist" aria-label={label} class="tabs">
+<div bind:this={list} role="tablist" aria-label={label} class="tabs">
   {#each tabs as { id, label: name } (id)}
     <button
       type="button"
@@ -45,6 +61,7 @@
 
 <style>
   .tabs {
+    position: relative;
     display: flex;
     gap: 1.25rem;
     margin-block: 1rem 1.25rem;

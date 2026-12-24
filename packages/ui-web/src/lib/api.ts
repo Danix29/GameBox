@@ -19,6 +19,7 @@ import { clearLocalData, networkFirst, readSnapshot } from './cache.ts';
 import { UserError } from './errors.ts';
 import { deleteAllCovers } from './library-api.ts';
 import { check, rpc, supabase, unwrap } from './supabase.ts';
+import { webLink } from './web-link.ts';
 
 const USERNAME_HELP = 'El usuario debe tener entre 3 y 24 letras minúsculas, números o guiones bajos.';
 const NAME_HELP = 'El nombre debe tener entre 1 y 40 caracteres.';
@@ -52,8 +53,7 @@ export async function signUp(input: {
     email: input.email,
     password: input.password,
     options: {
-      // With the path: the web may live in a folder.
-      emailRedirectTo: location.origin + location.pathname,
+      emailRedirectTo: webLink(),
       data: {
         username: checkUsername(input.username),
         display_name: checkDisplayName(input.displayName),

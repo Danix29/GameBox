@@ -1,4 +1,5 @@
 import { BUILTIN_SLUGS, type BuiltinSlug } from '@gamebox/core/constants';
+import { webLink } from './web-link.ts';
 
 export const AREAS = ['mesa', 'fiesta', 'quedadas'] as const;
 export const TABLE_TOOLS = ['dados', 'marcador', 'contadores', 'inicial', 'reloj', 'equipos', 'notas'] as const;
@@ -65,4 +66,4 @@ export const roomHash = (game: LiveTool | BuiltinSlug, roomId: string): string =
 
 /** Opens the app with the code already typed. Joining still takes a tap. */
 export const tableInvite = (code: string): string =>
-  `${location.origin}${location.pathname}${toolboxHash({ name: 'menu', area: 'mesa', code })}`;
+  webLink(toolboxHash({ name: 'menu', area: 'mesa', code }));

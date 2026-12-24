@@ -1,6 +1,5 @@
-export function downloadJson(filename: string, data: unknown): void {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
+export function downloadText(filename: string, text: string, type: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type }));
   const link = document.createElement('a');
   link.href = url;
   link.download = filename;
@@ -8,3 +7,6 @@ export function downloadJson(filename: string, data: unknown): void {
   // Deferred so the browser has started reading the blob.
   setTimeout(() => URL.revokeObjectURL(url));
 }
+
+export const downloadJson = (filename: string, data: unknown): void =>
+  downloadText(filename, JSON.stringify(data, null, 2), 'application/json');
