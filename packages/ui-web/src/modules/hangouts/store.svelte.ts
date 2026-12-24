@@ -6,7 +6,7 @@ import { SvelteDate } from 'svelte/reactivity';
 import { db, DEVICE_SCOPE } from '../../lib/db.ts';
 import { isNetworkError, toUserMessage } from '../../lib/errors.ts';
 import { syncHangouts } from '../../lib/hangout-sync.ts';
-import { supabase } from '../../lib/supabase.ts';
+import { openChannel } from '../../lib/channel.ts';
 
 const nowText = (): string => new SvelteDate().toISOString();
 
@@ -104,27 +104,18 @@ export class HangoutStore {
 
   /** The server only says that something changed: what it is, each one asks with their own session. */
   #listen(): () => void {
-    const client = supabase();
-    const channel = client.channel(`hangouts:${this.scope}`, { config: { private: true } });
     const refresh = () => void this.refresh();
-    let isOpen = true;
-    channel.on('broadcast', { event: 'hangouts' }, refresh);
-    void client.realtime
-      .setAuth()
-      .catch((error: unknown) => console.warn('Realtime without a fresh token', error))
-      .then(() => {
-        if (!isOpen) return;
-        // What happened before connecting was missed.
-        channel.subscribe((status) => {
-          if (isOpen && status === 'SUBSCRIBED') refresh();
-        });
-      });
+    const channel = openChannel(`hangouts:${this.scope}`, {
+      events: ['hangouts'],
+      onevent: refresh,
+      // What happened before connecting was missed.
+      onconnection: (isConnected) => isConnected && refresh(),
+    });
     addEventListener('online', refresh);
     refresh();
     return () => {
-      isOpen = false;
       removeEventListener('online', refresh);
-      void client.removeChannel(channel);
+      channel.close();
     };
   }
 }

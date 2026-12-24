@@ -8,13 +8,13 @@ import {
   type Stroke,
   type StrokeBatch,
 } from '@gamebox/core/party/strokes';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 
 /** Pieces of a stroke are sent this often, and not with every movement. */
 export const SEND_MS = 40;
 
-const idSchema = z.string().min(1).max(40);
-const headSchema = { by: idSchema, turn: z.number().int().min(0) };
+const idSchema = z.string().check(z.minLength(1), z.maxLength(40));
+const headSchema = { by: idSchema, turn: z.int().check(z.gte(0)) };
 const strokeMessageSchema = z.object({ ...headSchema, b: strokeBatchSchema });
 const plainMessageSchema = z.object(headSchema);
 

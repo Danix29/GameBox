@@ -1,5 +1,5 @@
 import { packInputSchema, partyPackSchema, type PackInput } from '@gamebox/core/party/packs';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { GameBoxDatabase, PackRow } from './db.ts';
 import { isNetworkError } from './errors.ts';
 import { check, rpc } from './supabase.ts';

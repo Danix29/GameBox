@@ -1,7 +1,7 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 
 export const SEATS_MAX = 20;
-export const seatSchema = z.object({ id: z.string().min(1).max(40), name: z.string().min(1).max(40) });
+export const seatSchema = z.object({ id: z.string().check(z.minLength(1), z.maxLength(40)), name: z.string().check(z.minLength(1), z.maxLength(40)) });
 export type Seat = z.infer<typeof seatSchema>;
 
 /** Seats with ids that do not depend on the name: two people can have the same one. */

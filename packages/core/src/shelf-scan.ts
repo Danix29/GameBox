@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { ExternalGame, ExternalIds } from './catalog.ts';
 import type { PlatformId } from './constants.ts';
 import { isHeld, type OwnedGame } from './library-view.ts';
@@ -28,30 +28,26 @@ const PLATFORM_OF: Record<(typeof SCAN_PLATFORMS)[number], PlatformId> = {
 
 /** A photo can hold any text, also one written to be read by the model. It is shown as text only. */
 const cleanText = (max: number) =>
-  z.string().transform((text) =>
+  z.pipe(z.string(), z.transform((text) =>
     text
       .replace(/[\p{Cc}\p{Cf}<>]/gu, ' ')
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, max)
-      .trim(),
-  );
+      .trim()));
 
 export const shelfScanDetectionSchema = z.object({
-  title: cleanText(120).pipe(z.string().min(1)),
+  title: z.pipe(cleanText(120), z.string().check(z.minLength(1))),
   kind: z.enum(SCAN_KINDS),
-  platformHint: z.enum(SCAN_PLATFORMS).optional().catch(undefined),
-  confidence: z.enum(SCAN_CONFIDENCES).catch('low'),
-  notes: cleanText(200)
-    .transform((text) => text || undefined)
-    .optional()
-    .catch(undefined),
+  platformHint: z.catch(z.optional(z.enum(SCAN_PLATFORMS)), undefined),
+  confidence: z.catch(z.enum(SCAN_CONFIDENCES), 'low'),
+  notes: z.catch(z.optional(z.pipe(cleanText(200), z.transform((text) => text || undefined))), undefined),
 });
 export type ShelfScanDetection = z.infer<typeof shelfScanDetectionSchema>;
 
-export const shelfScanUsageSchema = z.object({ used: z.number().int(), limit: z.number().int() });
+export const shelfScanUsageSchema = z.object({ used: z.int(), limit: z.int() });
 export const shelfScanResponseSchema = z.object({
-  detections: z.array(shelfScanDetectionSchema).max(SCAN_DETECTIONS_MAX),
+  detections: z.array(shelfScanDetectionSchema).check(z.maxLength(SCAN_DETECTIONS_MAX)),
   usage: shelfScanUsageSchema,
 });
 export type ShelfScanResponse = z.infer<typeof shelfScanResponseSchema>;

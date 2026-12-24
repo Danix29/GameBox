@@ -1,17 +1,15 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { Deps, Env } from './env.ts';
 import { ProxyError } from './errors.ts';
 import { callProvider, readProviderJson } from './upstream.ts';
 
-export const scanQuerySchema = z
-  .strictObject({ bypassSoftLimit: z.enum(['true', 'false']).default('false') })
-  .transform(({ bypassSoftLimit }) => ({ bypassSoftLimit: bypassSoftLimit === 'true' }));
+export const scanQuerySchema = z.pipe(z.strictObject({ bypassSoftLimit: z._default(z.enum(['true', 'false']), 'false') }), z.transform(({ bypassSoftLimit }) => ({ bypassSoftLimit: bypassSoftLimit === 'true' })));
 
 /** Result of register_shelf_scan(). */
 const countSchema = z.object({
   allowed: z.boolean(),
-  used: z.number().int(),
-  limit: z.number().int(),
+  used: z.int(),
+  limit: z.int(),
   can_bypass: z.boolean(),
 });
 

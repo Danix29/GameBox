@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Group } from '@gamebox/core';
-  import { z } from 'zod';
+  import * as z from 'zod/mini';
   import * as api from '../../lib/api.ts';
   import Icon from '../../lib/components/Icon.svelte';
   import LoadFailed from '../../lib/components/LoadFailed.svelte';

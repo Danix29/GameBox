@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { achievementMetricsSchema, achievementSchema } from './achievements.ts';
 import { borrowRequestSchema } from './loans.ts';
 
@@ -43,7 +43,7 @@ export const DEFAULT_PUSH_PREFS: Readonly<PushPrefs> = {
   achievements: true,
 };
 
-const countSchema = z.number().int().min(0);
+const countSchema = z.int().check(z.gte(0));
 const timestampSchema = z.iso.datetime({ offset: true });
 
 export const notificationSchema = z.object({
@@ -52,14 +52,14 @@ export const notificationSchema = z.object({
   title: z.string(),
   body: z.string(),
   payload: z.record(z.string(), z.unknown()),
-  read_at: timestampSchema.nullable(),
+  read_at: z.nullable(timestampSchema),
   created_at: timestampSchema,
 });
 
 export const playerRatingSchema = z.object({
   profile_id: z.uuid(),
   game_id: z.uuid(),
-  elo: z.number().int(),
+  elo: z.int(),
   games_played: countSchema,
   wins: countSchema,
   coop_played: countSchema,
@@ -72,7 +72,7 @@ export const playerRatingSchema = z.object({
 export const unlockedAchievementSchema = z.object({
   achievement_id: z.uuid(),
   unlocked_at: timestampSchema,
-  source_session_id: z.uuid().nullable(),
+  source_session_id: z.nullable(z.uuid()),
 });
 
 /** Result of get_activity(). */

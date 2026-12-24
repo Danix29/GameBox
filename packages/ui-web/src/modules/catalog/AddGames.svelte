@@ -29,7 +29,7 @@
   import { downloadText } from '../../lib/download.ts';
   import { recall, remember } from '../../lib/remember.ts';
   import { toasts } from '../../lib/toasts.svelte.ts';
-  import { z } from 'zod';
+  import * as z from 'zod/mini';
   import { runtime } from '../../lib/native/runtime.ts';
 
   const { owner, groups, onclose }: { owner: Owner; groups: readonly Group[]; onclose: () => void } =

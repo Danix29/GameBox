@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { gameKindSchema } from './catalog.ts';
 
 export const ACHIEVEMENT_METRICS = [
@@ -45,12 +45,12 @@ export type AchievementRule =
 const conditionSchema = z.strictObject({
   metric: achievementMetricSchema,
   op: achievementOperatorSchema,
-  value: z.number().int().min(0).max(999_999),
+  value: z.int().check(z.gte(0), z.lte(999_999)),
 });
 
-const ruleSchemaOfDepth = (depth: number): z.ZodType<AchievementRule> => {
+const ruleSchemaOfDepth = (depth: number): z.ZodMiniType<AchievementRule> => {
   if (depth === RULE_DEPTH_MAX) return conditionSchema;
-  const children = z.array(ruleSchemaOfDepth(depth + 1)).min(1).max(RULE_CHILDREN_MAX);
+  const children = z.array(ruleSchemaOfDepth(depth + 1)).check(z.minLength(1), z.maxLength(RULE_CHILDREN_MAX));
   return z.union([
     conditionSchema,
     z.strictObject({ all: children }),
@@ -61,14 +61,14 @@ const ruleSchemaOfDepth = (depth: number): z.ZodType<AchievementRule> => {
 /** Mirrors private.is_achievement_rule(). */
 export const achievementRuleSchema = ruleSchemaOfDepth(1);
 
-export const achievementMetricsSchema = z.record(achievementMetricSchema, z.number().int().min(0));
+export const achievementMetricsSchema = z.record(achievementMetricSchema, z.int().check(z.gte(0)));
 
 export const achievementSchema = z.object({
   id: z.uuid(),
-  slug: z.string().nullable(),
+  slug: z.nullable(z.string()),
   scope: z.enum(ACHIEVEMENT_SCOPES),
-  game_id: z.uuid().nullable(),
-  group_id: z.uuid().nullable(),
+  game_id: z.nullable(z.uuid()),
+  group_id: z.nullable(z.uuid()),
   title: z.string(),
   description: z.string(),
   icon: z.string(),
@@ -76,25 +76,23 @@ export const achievementSchema = z.object({
   rule_json: achievementRuleSchema,
   is_builtin: z.boolean(),
   is_mine: z.boolean(),
-  game_title: z.string().nullable(),
-  game_kind: gameKindSchema.nullable(),
-  group_name: z.string().nullable(),
+  game_title: z.nullable(z.string()),
+  game_kind: z.nullable(gameKindSchema),
+  group_name: z.nullable(z.string()),
   /** The figures of its own game or group. Null when it uses the general ones. */
-  metrics: achievementMetricsSchema.nullable(),
+  metrics: z.nullable(achievementMetricsSchema),
 });
 
 /** What create_achievement() accepts: always tied to a game or to a group. */
-export const achievementInputSchema = z
-  .strictObject({
-    title: z.string().trim().min(1).max(60),
-    description: z.string().trim().min(1).max(200),
-    icon: z.string().trim().min(1).max(16),
-    tier: z.enum(ACHIEVEMENT_TIERS),
-    game_id: z.uuid().nullable(),
-    group_id: z.uuid().nullable(),
-    rule_json: achievementRuleSchema,
-  })
-  .refine(({ game_id, group_id }) => game_id !== null || group_id !== null, { path: ['game_id'] });
+export const achievementInputSchema = z.strictObject({
+  title: z.string().check(z.trim(), z.minLength(1), z.maxLength(60)),
+  description: z.string().check(z.trim(), z.minLength(1), z.maxLength(200)),
+  icon: z.string().check(z.trim(), z.minLength(1), z.maxLength(16)),
+  tier: z.enum(ACHIEVEMENT_TIERS),
+  game_id: z.nullable(z.uuid()),
+  group_id: z.nullable(z.uuid()),
+  rule_json: achievementRuleSchema,
+}).check(z.refine(({ game_id, group_id }) => game_id !== null || group_id !== null, { path: ['game_id'] }));
 
 export type AchievementMetric = (typeof ACHIEVEMENT_METRICS)[number];
 export type AchievementOperator = (typeof ACHIEVEMENT_OPERATORS)[number];

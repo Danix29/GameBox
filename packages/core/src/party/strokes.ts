@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 
 /** The canvas is a square of 1000 x 1000 units, whatever the screen measures. */
 export const CANVAS_UNITS = 1000;
@@ -21,18 +21,16 @@ export interface Stroke {
   points: Point[];
 }
 
-const deltaSchema = z.number().int().min(-CANVAS_UNITS).max(CANVAS_UNITS);
+const deltaSchema = z.int().check(z.gte(-CANVAS_UNITS), z.lte(CANVAS_UNITS));
 /** A piece of a stroke. Short names because it is sent 25 times per second. */
-export const strokeBatchSchema = z
-  .strictObject({
-    /** Stroke. */
-    s: z.number().int().min(1).max(1_000_000),
-    c: z.number().int().min(0).max(STROKE_COLORS - 1),
-    w: z.number().int().min(0).max(STROKE_WIDTHS - 1),
-    /** x, y of the first point and then the difference with the previous one. */
-    p: z.array(deltaSchema).min(2).max(BATCH_POINTS_MAX * 2),
-  })
-  .refine(({ p }) => p.length % 2 === 0 && decodePoints(p).every(isInside));
+export const strokeBatchSchema = z.strictObject({
+  /** Stroke. */
+  s: z.int().check(z.gte(1), z.lte(1_000_000)),
+  c: z.int().check(z.gte(0), z.lte(STROKE_COLORS - 1)),
+  w: z.int().check(z.gte(0), z.lte(STROKE_WIDTHS - 1)),
+  /** x, y of the first point and then the difference with the previous one. */
+  p: z.array(deltaSchema).check(z.minLength(2), z.maxLength(BATCH_POINTS_MAX * 2)),
+}).check(z.refine(({ p }) => p.length % 2 === 0 && decodePoints(p).every(isInside)));
 export type StrokeBatch = z.infer<typeof strokeBatchSchema>;
 
 const isInside = ({ x, y }: Point) => x >= 0 && y >= 0 && x <= CANVAS_UNITS && y <= CANVAS_UNITS;

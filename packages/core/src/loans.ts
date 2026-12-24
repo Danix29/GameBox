@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { playedGameSchema } from './play-sessions.ts';
 
 export const BORROW_STATUSES = [
@@ -15,18 +15,18 @@ export const BORROW_NOTES_MAX = 500;
 export const borrowRequestSchema = z.object({
   id: z.uuid(),
   library_item_id: z.uuid(),
-  lender_profile_id: z.uuid().nullable(),
-  lender_group_id: z.uuid().nullable(),
+  lender_profile_id: z.nullable(z.uuid()),
+  lender_group_id: z.nullable(z.uuid()),
   requester_profile_id: z.uuid(),
   status: borrowStatusSchema,
-  due_date: z.iso.date().nullable(),
-  notes: z.string().nullable(),
+  due_date: z.nullable(z.iso.date()),
+  notes: z.nullable(z.string()),
   created_at: z.iso.datetime({ offset: true }),
   updated_at: z.iso.datetime({ offset: true }),
   is_lender: z.boolean(),
   requester_name: z.string(),
   lender_name: z.string(),
-  game: playedGameSchema.pick({ id: true, title: true, kind: true, cover_url: true }).nullable(),
+  game: z.nullable(z.pick(playedGameSchema, { id: true, title: true, kind: true, cover_url: true })),
 });
 
 export type BorrowStatus = z.infer<typeof borrowStatusSchema>;

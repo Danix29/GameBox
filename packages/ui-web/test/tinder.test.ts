@@ -122,7 +122,7 @@ describe('filter changes', () => {
       requireKnowsRules: false, onlyCompleteCopies: false, missingCopyPenalty: 0,
       showOutOfRange: false, pileOfShameMode: false, includeBuiltinParty: false,
     };
-    const count = tinderFilterPatchSchema.keyof().options.length;
+    const count = Object.keys(tinderFilterPatchSchema.shape).length;
     for (const patch of [on, off].map((value) => tinderFilterPatchSchema.parse(value))) {
       const words = describePatch(patch);
       expect(words).toHaveLength(count);

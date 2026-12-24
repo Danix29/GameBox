@@ -1,4 +1,4 @@
-import type { z } from 'zod';
+import type * as z from 'zod/mini';
 import { forgetBrief } from './brief.ts';
 import { clearDatabase, db } from './db.ts';
 import { isNetworkError } from './errors.ts';
@@ -13,7 +13,7 @@ export async function quietly<T>(task: () => PromiseLike<T>): Promise<T | undefi
   }
 }
 
-export async function readSnapshot<T>(key: string, schema: z.ZodType<T>): Promise<T | undefined> {
+export async function readSnapshot<T>(key: string, schema: z.ZodMiniType<T>): Promise<T | undefined> {
   const snapshot = await quietly(() => db.snapshots.get(key));
   return schema.safeParse(snapshot?.value).data;
 }
@@ -29,7 +29,7 @@ export const writeSnapshot = (key: string, value: unknown) =>
 /** Reads from the network and falls back to the last valid local copy when offline. */
 export async function networkFirst<T>(
   key: string,
-  schema: z.ZodType<T>,
+  schema: z.ZodMiniType<T>,
   fetcher: () => Promise<unknown>,
 ): Promise<T> {
   let raw: unknown;

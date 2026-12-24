@@ -1,5 +1,5 @@
 import { playedGameSchema, type Game, type PlayedGame } from '@gamebox/core';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { readSnapshot, writeSnapshot } from './cache.ts';
 import { db } from './db.ts';
 
@@ -7,20 +7,18 @@ const DRAFT_KEY = 'play-draft';
 
 /** What a match already knows about itself when it is written down from another section. */
 const playDraftSchema = z.object({
-  game: playedGameSchema.nullable(),
-  groupId: z.string().nullable(),
+  game: z.nullable(playedGameSchema),
+  groupId: z.nullable(z.string()),
   /** Everyone, me included. Null means just me. */
-  players: z
-    .array(
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        isGuest: z.boolean(),
-        /** From the score sheet, when the match was counted there. */
-        result: z.object({ rank: z.number().int().min(1), score: z.number() }).optional(),
-      }),
-    )
-    .nullable(),
+  players: z.nullable(z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      isGuest: z.boolean(),
+      /** From the score sheet, when the match was counted there. */
+      result: z.optional(z.object({ rank: z.int().check(z.gte(1)), score: z.number() })),
+    }),
+  )),
 });
 export type PlayDraft = z.infer<typeof playDraftSchema>;
 

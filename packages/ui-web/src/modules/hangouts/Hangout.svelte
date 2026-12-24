@@ -2,7 +2,7 @@
   import type { Group } from '@gamebox/core';
   import type { PersonRef } from '@gamebox/core/hangouts/expenses';
   import type { Component } from 'svelte';
-  import { z } from 'zod';
+  import * as z from 'zod/mini';
   import { loadGroups } from '../../lib/people.ts';
   import ToolHeader from '../../lib/components/ToolHeader.svelte';
   import { DEVICE_SCOPE } from '../../lib/db.ts';

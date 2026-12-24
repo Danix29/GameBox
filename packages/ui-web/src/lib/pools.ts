@@ -6,7 +6,7 @@ import {
   type ParticipantMeta,
   type RecommenderPool,
 } from '@gamebox/core';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { networkFirst, readSnapshot, writeSnapshot } from './cache.ts';
 import { isNetworkError } from './errors.ts';
 import { rpc, supabase, unwrap } from './supabase.ts';
@@ -14,7 +14,7 @@ import { rpc, supabase, unwrap } from './supabase.ts';
 /** Limit of both functions in migration 0006. */
 const PEOPLE_MAX = 50;
 
-const personPoolSchema = recommenderPoolSchema.omit({ overrides: true });
+const personPoolSchema = z.omit(recommenderPoolSchema, { overrides: true });
 export type PersonPool = z.infer<typeof personPoolSchema>;
 
 /** Kept one by one, so any combination of people already seen works without connection. */
@@ -93,7 +93,7 @@ export const loadOverrides = (): Promise<CommunityOverride[]> =>
   networkFirst('community-overrides', z.array(communityOverrideSchema), () =>
     unwrap(
       supabase()
-        .from('game_community_overrides')
+        .rest.from('game_community_overrides')
         .select('group_id, game_id, avg_duration_min, avg_weight, sample_count'),
     ),
   );

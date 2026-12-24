@@ -9,7 +9,7 @@ import {
   type MusicSearchQuery,
   type Track,
 } from '@gamebox/core/music';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { Deps } from '../env.ts';
 import { ProxyError } from '../errors.ts';
 import { TtlCache } from '../ttl-cache.ts';
@@ -27,13 +27,13 @@ const MIN_SECONDS = 45;
 /** «Music», the same number in every country. */
 const MUSIC_CATEGORY = '10';
 
-const searchSchema = z.object({ items: z.array(z.unknown()).default([]) });
+const searchSchema = z.object({ items: z._default(z.array(z.unknown()), []) });
 const foundSchema = z.object({ id: z.object({ videoId: youtubeIdSchema }) });
 const videoSchema = z.object({
   id: youtubeIdSchema,
-  snippet: z.object({ title: z.string(), channelTitle: z.string().catch('') }),
+  snippet: z.object({ title: z.string(), channelTitle: z.catch(z.string(), '') }),
   contentDetails: z.object({ duration: z.string() }),
-  status: z.object({ embeddable: z.boolean().optional() }).optional(),
+  status: z.optional(z.object({ embeddable: z.optional(z.boolean()) })),
 });
 const quotaSchema = z.object({ error: z.object({ errors: z.array(z.object({ reason: z.string() })) }) });
 const QUOTA_REASONS = new Set(['quotaExceeded', 'dailyLimitExceeded', 'rateLimitExceeded']);

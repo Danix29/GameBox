@@ -11,7 +11,7 @@ import {
 } from '@gamebox/core';
 import { musicSearchResultSchema, type MusicSearchQuery, type MusicSearchResult } from '@gamebox/core/music';
 import { shelfScanResponseSchema, type ShelfScanResponse } from '@gamebox/core/shelf-scan';
-import type { z } from 'zod';
+import type * as z from 'zod/mini';
 import { UserError } from './errors.ts';
 import { supabase } from './supabase.ts';
 
@@ -76,7 +76,7 @@ export const hasProxy = () => proxyUrl() !== null;
 
 const wait = (seconds: number) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
 
-async function call<T>(path: string, schema: z.ZodType<T>, init: RequestInit = {}): Promise<T> {
+async function call<T>(path: string, schema: z.ZodMiniType<T>, init: RequestInit = {}): Promise<T> {
   const proxy = proxyUrl();
   if (!proxy) throw new UserError('Esta copia de GameBox no tiene conectados los servicios externos.');
   const { data } = await supabase().auth.getSession();

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { randomInt, type Random } from '../random.ts';
 
 /** A coin is a die with two sides: 1 is heads. */
@@ -9,21 +9,21 @@ export const DICE_HISTORY_MAX = 30;
 export const ROLL_MODES = ['normal', 'advantage', 'disadvantage'] as const;
 
 export const diceSpecSchema = z.object({
-  count: z.number().int().min(1).max(DICE_COUNT_MAX),
+  count: z.int().check(z.gte(1), z.lte(DICE_COUNT_MAX)),
   sides: z.literal(DICE_SIDES),
-  modifier: z.number().int().min(-DICE_MODIFIER_MAX).max(DICE_MODIFIER_MAX),
+  modifier: z.int().check(z.gte(-DICE_MODIFIER_MAX), z.lte(DICE_MODIFIER_MAX)),
 });
 export const diceRollSchema = z.object({
   ...diceSpecSchema.shape,
   mode: z.enum(ROLL_MODES),
   /** Name of whoever rolled, in a shared room. */
-  by: z.string().max(40),
-  kept: z.array(z.number().int().min(1).max(100)).max(DICE_COUNT_MAX),
+  by: z.string().check(z.maxLength(40)),
+  kept: z.array(z.int().check(z.gte(1), z.lte(100))).check(z.maxLength(DICE_COUNT_MAX)),
   /** The other set, with advantage or disadvantage. */
-  dropped: z.array(z.number().int().min(1).max(100)).max(DICE_COUNT_MAX),
-  total: z.number().int(),
+  dropped: z.array(z.int().check(z.gte(1), z.lte(100))).check(z.maxLength(DICE_COUNT_MAX)),
+  total: z.int(),
 });
-export const diceStateSchema = z.object({ rolls: z.array(diceRollSchema).max(DICE_HISTORY_MAX) });
+export const diceStateSchema = z.object({ rolls: z.array(diceRollSchema).check(z.maxLength(DICE_HISTORY_MAX)) });
 
 export type DiceSpec = z.infer<typeof diceSpecSchema>;
 export type RollMode = (typeof ROLL_MODES)[number];

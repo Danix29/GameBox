@@ -1,15 +1,15 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 
 export const DEDUCTION_MARKS = ['', 'no', 'yes', 'maybe'] as const;
 export type DeductionMark = (typeof DEDUCTION_MARKS)[number];
-const labelSchema = z.string().max(40);
+const labelSchema = z.string().check(z.maxLength(40));
 
 export const deductionSheetSchema = z.object({
-  text: z.string().max(5000),
-  rows: z.array(labelSchema).max(60),
-  columns: z.array(labelSchema).max(12),
+  text: z.string().check(z.maxLength(5000)),
+  rows: z.array(labelSchema).check(z.maxLength(60)),
+  columns: z.array(labelSchema).check(z.maxLength(12)),
   /** "row:column" for what has been marked. */
-  marks: z.record(z.string().regex(/^\d{1,2}:\d{1,2}$/), z.enum(DEDUCTION_MARKS)),
+  marks: z.record(z.string().check(z.regex(/^\d{1,2}:\d{1,2}$/)), z.enum(DEDUCTION_MARKS)),
 });
 export type DeductionSheet = z.infer<typeof deductionSheetSchema>;
 

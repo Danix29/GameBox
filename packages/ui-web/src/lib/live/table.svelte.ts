@@ -1,7 +1,7 @@
 import type { Board, Logic } from '../board.svelte.ts';
 import { errorCode, isNetworkError, toUserMessage } from '../errors.ts';
 import { dropTool, readTool, writeToolSoon } from '../tool-store.ts';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { getLiveTable, removeMember, type LiveView } from './api.ts';
 import { joinTable, type TableChannel, type TableEvent } from './channel.ts';
 import { Replica } from './replica.ts';

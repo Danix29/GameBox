@@ -1,6 +1,6 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 
-const idSchema = z.string().min(1).max(40);
+const idSchema = z.string().check(z.minLength(1), z.maxLength(40));
 export const WEREWOLF_ROLES = ['wolf', 'villager', 'seer', 'guard', 'witch'] as const;
 export const CODENAMES_COLORS = ['red', 'blue', 'neutral', 'assassin'] as const;
 export const CODENAMES_TEAMS = ['red', 'blue'] as const;
@@ -9,18 +9,18 @@ export type CodenamesColor = (typeof CODENAMES_COLORS)[number];
 export type CodenamesTeam = (typeof CODENAMES_TEAMS)[number];
 
 const werewolfRoleSchema = z.enum(WEREWOLF_ROLES);
-export const codenamesKeySchema = z.array(z.enum(CODENAMES_COLORS)).length(25);
+export const codenamesKeySchema = z.array(z.enum(CODENAMES_COLORS)).check(z.length(25));
 
 /** What only one person may know. deal_table_round() writes the same shapes. */
 export const secretSchema = z.union([
-  z.object({ game: z.literal('impostor'), role: z.literal('impostor'), hint: z.string().nullable() }),
+  z.object({ game: z.literal('impostor'), role: z.literal('impostor'), hint: z.nullable(z.string()) }),
   z.object({ game: z.literal('impostor'), role: z.literal('crew'), word: z.string() }),
   z.object({ game: z.literal('espia'), role: z.literal('spy') }),
   z.object({
     game: z.literal('espia'),
     role: z.literal('guest'),
     place: z.string(),
-    job: z.string().nullable(),
+    job: z.nullable(z.string()),
   }),
   z.object({ game: z.literal('hombres_lobo'), role: werewolfRoleSchema, partners: z.array(idSchema) }),
   z.object({

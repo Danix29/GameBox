@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import {
   matchThresholdSchema,
   tinderVoteKindSchema,
@@ -9,13 +9,13 @@ import { evaluateGameVotes, rankTopCandidates, type RankedGame } from './tinder-
 
 /** One phone that goes from hand to hand. Cards come in rounds, so nobody waits for the whole deck. */
 export const passAndPlayStateSchema = z.object({
-  players: z.array(z.object({ id: z.string().min(1), name: z.string().min(1) })).min(1),
+  players: z.array(z.object({ id: z.string().check(z.minLength(1)), name: z.string().check(z.minLength(1)) })).check(z.minLength(1)),
   settings: z.object({
     thresholdPct: matchThresholdSchema,
     vetoesPerPlayer: vetoesPerPlayerSchema,
     /** `instant` ends with the vote that makes a match; `round_end`, when everyone has voted. */
     matchTiming: z.enum(['instant', 'round_end']),
-    roundSize: z.number().int().min(1),
+    roundSize: z.int().check(z.gte(1)),
   }),
   deckIds: z.array(z.string()),
   /** Votes by player, then by game. */
@@ -23,11 +23,11 @@ export const passAndPlayStateSchema = z.object({
   /** `handoff` hides the cards until the next player has the phone. */
   phase: z.enum(['handoff', 'swiping', 'tiebreak', 'finished']),
   /** Position of whoever has, or is about to get, the phone. */
-  turn: z.number().int().min(0),
-  round: z.number().int().min(0),
+  turn: z.int().check(z.gte(0)),
+  round: z.int().check(z.gte(0)),
   /** The last vote of this turn, the only one that can be taken back. */
-  lastVotedId: z.string().nullable(),
-  winnerId: z.string().nullable(),
+  lastVotedId: z.nullable(z.string()),
+  winnerId: z.nullable(z.string()),
 });
 
 export type PassAndPlayState = z.infer<typeof passAndPlayStateSchema>;

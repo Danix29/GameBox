@@ -8,7 +8,7 @@ import {
   type PassAndPlayState,
   type RecommenderCandidate,
 } from '@gamebox/core';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { readSnapshot, writeSnapshot } from '../../lib/cache.ts';
 import { indexCatalog } from '../../lib/catalog-index.ts';
 import { db } from '../../lib/db.ts';
@@ -24,9 +24,9 @@ export const ROUND_SIZE = 10;
 /** One game at a time per device. The cards come back from the libraries, not from here. */
 const savedGameSchema = z.object({
   libraries: z.object({ profileIds: z.array(z.string()), groupIds: z.array(z.string()) }),
-  participants: z.array(recommenderParticipantSchema).min(1),
+  participants: z.array(recommenderParticipantSchema).check(z.minLength(1)),
   /** Those who are only a name. */
-  guestIds: z.array(z.string()).default([]),
+  guestIds: z._default(z.array(z.string()), []),
   filters: savedFiltersSchema,
   state: passAndPlayStateSchema,
 });

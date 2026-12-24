@@ -9,7 +9,7 @@ import {
   type ExternalGames,
   type PegiRating,
 } from '@gamebox/core';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { Deps } from '../env.ts';
 import { providerBusy } from '../errors.ts';
 import { TtlCache } from '../ttl-cache.ts';
@@ -26,54 +26,41 @@ const FIELDS = [
 
 /** Quotes, backslashes and semicolons would let a search text rewrite the query. BGG shares it. */
 export const searchQuerySchema = z.strictObject({
-  q: z
-    .string()
-    .max(80)
-    .transform((text) => text.replace(/[^\p{L}\p{N}\p{M} '&:.,!?+-]/gu, ' ').replace(/\s+/g, ' ').trim())
-    .pipe(z.string().min(2)),
+  q: z.pipe(z.pipe(z.string().check(z.maxLength(80)), z.transform((text) => text.replace(/[^\p{L}\p{N}\p{M} '&:.,!?+-]/gu, ' ').replace(/\s+/g, ' ').trim())), z.string().check(z.minLength(2))),
 });
-export const gameIdSchema = z.string().regex(/^[1-9][0-9]{0,9}$/);
+export const gameIdSchema = z.string().check(z.regex(/^[1-9][0-9]{0,9}$/));
 
-const tokenSchema = z.object({ access_token: z.string().min(1), expires_in: z.number() });
+const tokenSchema = z.object({ access_token: z.string().check(z.minLength(1)), expires_in: z.number() });
 const named = z.object({ name: z.string() });
-const namedList = z.array(named).default([]).catch([]);
-const count = z.number().default(0).catch(0);
+const namedList = z.catch(z._default(z.array(named), []), []);
+const count = z.catch(z._default(z.number(), 0), 0);
 
 const gameSchema = z.object({
   id: z.number(),
   name: z.string(),
-  summary: z.string().optional(),
-  cover: z.object({ image_id: z.string().regex(/^\w+$/) }).optional().catch(undefined),
-  game_type: z.object({ type: z.string() }).optional().catch(undefined),
-  parent_game: z.object({ id: z.number(), name: z.string() }).optional().catch(undefined),
+  summary: z.optional(z.string()),
+  cover: z.catch(z.optional(z.object({ image_id: z.string().check(z.regex(/^\w+$/)) })), undefined),
+  game_type: z.catch(z.optional(z.object({ type: z.string() })), undefined),
+  parent_game: z.catch(z.optional(z.object({ id: z.number(), name: z.string() })), undefined),
   genres: namedList,
   themes: namedList,
   game_modes: namedList,
-  multiplayer_modes: z
-    .array(
-      z.object({
-        offlinemax: count,
-        offlinecoopmax: count,
-        onlinemax: count,
-        onlinecoopmax: count,
-        splitscreen: z.boolean().default(false).catch(false),
-      }),
-    )
-    .default([])
-    .catch([]),
-  age_ratings: z
-    .array(
-      z.object({
-        organization: named.optional().catch(undefined),
-        rating_category: z.object({ rating: z.string() }).optional().catch(undefined),
-      }),
-    )
-    .default([])
-    .catch([]),
-  external_games: z
-    .array(z.object({ uid: z.string().optional(), external_game_source: named.optional().catch(undefined) }))
-    .default([])
-    .catch([]),
+  multiplayer_modes: z.catch(z._default(z.array(
+    z.object({
+      offlinemax: count,
+      offlinecoopmax: count,
+      onlinemax: count,
+      onlinecoopmax: count,
+      splitscreen: z.catch(z._default(z.boolean(), false), false),
+    }),
+  ), []), []),
+  age_ratings: z.catch(z._default(z.array(
+    z.object({
+      organization: z.catch(z.optional(named), undefined),
+      rating_category: z.catch(z.optional(z.object({ rating: z.string() })), undefined),
+    }),
+  ), []), []),
+  external_games: z.catch(z._default(z.array(z.object({ uid: z.optional(z.string()), external_game_source: z.catch(z.optional(named), undefined) })), []), []),
 });
 type IgdbGame = z.infer<typeof gameSchema>;
 

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { motivationSchema } from './catalog.ts';
 import { GAME_KINDS, type GameKind, type Motivation } from './constants.ts';
 import { visibilitySchema } from './schemas.ts';
@@ -18,35 +18,23 @@ const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
 const YOUTUBE_LIST_ID = /^[A-Za-z0-9_-]{10,64}$/;
 const SPOTIFY_ID = /^[A-Za-z0-9]{22}$/;
 
-export const youtubeIdSchema = z.string().regex(YOUTUBE_ID);
-export const spotifyIdSchema = z.string().regex(SPOTIFY_ID);
+export const youtubeIdSchema = z.string().check(z.regex(YOUTUBE_ID));
+export const spotifyIdSchema = z.string().check(z.regex(SPOTIFY_ID));
 
 // The same patterns as the constraints of migration 0011.
-export const spotifyUrlSchema = z
-  .string()
-  .regex(/^https:\/\/open\.spotify\.com\/(playlist|album|track|artist|show|episode)\/[A-Za-z0-9]{22}$/);
-export const youtubeMusicUrlSchema = z
-  .string()
-  .regex(
-    /^https:\/\/(music\.youtube\.com\/(playlist\?list=[A-Za-z0-9_-]{10,64}|watch\?v=[A-Za-z0-9_-]{11})|www\.youtube\.com\/playlist\?list=[A-Za-z0-9_-]{10,64})$/,
-  );
-export const melodiceSlugSchema = z
-  .string()
-  .max(120)
-  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+export const spotifyUrlSchema = z.string().check(z.regex(/^https:\/\/open\.spotify\.com\/(playlist|album|track|artist|show|episode)\/[A-Za-z0-9]{22}$/));
+export const youtubeMusicUrlSchema = z.string().check(z.regex(/^https:\/\/(music\.youtube\.com\/(playlist\?list=[A-Za-z0-9_-]{10,64}|watch\?v=[A-Za-z0-9_-]{11})|www\.youtube\.com\/playlist\?list=[A-Za-z0-9_-]{10,64})$/));
+export const melodiceSlugSchema = z.string().check(z.maxLength(120), z.regex(/^[a-z0-9]+(-[a-z0-9]+)*$/));
 
-export const trackSchema = z
-  .object({
-    provider: z.enum(MUSIC_PROVIDERS),
-    external_id: z.string(),
-    title: z.string().trim().min(1).max(TRACK_TITLE_MAX),
-    channel_or_artist: z.string().trim().max(200).nullable(),
-    duration_sec: z.number().int().min(1).max(TRACK_SECONDS_MAX).nullable(),
-  })
-  // The id ends up inside the address of an embedded player.
-  .refine(({ provider, external_id }) => (provider === 'spotify' ? SPOTIFY_ID : YOUTUBE_ID).test(external_id), {
-    path: ['external_id'],
-  });
+export const trackSchema = z.object({
+  provider: z.enum(MUSIC_PROVIDERS),
+  external_id: z.string(),
+  title: z.string().check(z.trim(), z.minLength(1), z.maxLength(TRACK_TITLE_MAX)),
+  channel_or_artist: z.nullable(z.string().check(z.trim(), z.maxLength(200))),
+  duration_sec: z.nullable(z.int().check(z.gte(1), z.lte(TRACK_SECONDS_MAX))),
+}).check(z.refine(({ provider, external_id }) => (provider === 'spotify' ? SPOTIFY_ID : YOUTUBE_ID).test(external_id), {
+  path: ['external_id'],
+}));
 
 export const PLAYLIST_SOURCES = ['mine', 'group', 'shared', 'friend'] as const;
 
@@ -54,35 +42,31 @@ export const PLAYLIST_SOURCES = ['mine', 'group', 'shared', 'friend'] as const;
 export const gamePlaylistSchema = z.object({
   id: z.uuid(),
   game_id: z.uuid(),
-  owner_group_id: z.uuid().nullable(),
+  owner_group_id: z.nullable(z.uuid()),
   source: z.enum(PLAYLIST_SOURCES),
-  owner_name: z.string().nullable(),
+  owner_name: z.nullable(z.string()),
   visibility: visibilitySchema,
-  title: z.string().nullable(),
-  spotify_url: spotifyUrlSchema.nullable(),
-  youtube_music_url: youtubeMusicUrlSchema.nullable(),
-  melodice_slug: melodiceSlugSchema.nullable(),
-  tracks: z.array(trackSchema).max(TRACKS_MAX),
+  title: z.nullable(z.string()),
+  spotify_url: z.nullable(spotifyUrlSchema),
+  youtube_music_url: z.nullable(youtubeMusicUrlSchema),
+  melodice_slug: z.nullable(melodiceSlugSchema),
+  tracks: z.array(trackSchema).check(z.maxLength(TRACKS_MAX)),
   updated_at: z.iso.datetime({ offset: true }),
 });
 
 /** Quotes and operators would change the meaning of a search. */
 export const musicSearchQuerySchema = z.strictObject({
-  q: z
-    .string()
-    .max(200)
-    .transform((text) => text.replace(/[^\p{L}\p{N}\p{M} '&:.,!?]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 100))
-    .pipe(z.string().min(2)),
+  q: z.pipe(z.pipe(z.string().check(z.maxLength(200)), z.transform((text) => text.replace(/[^\p{L}\p{N}\p{M} '&:.,!?]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 100))), z.string().check(z.minLength(2))),
   /** `any` looks for the text as it is, for whoever is choosing songs by hand. */
   kind: z.enum([...GAME_KINDS, 'any']),
-  mood: motivationSchema.optional(),
+  mood: z.optional(motivationSchema),
 });
 
 export const musicSearchResultSchema = z.object({
   provider: z.literal('youtube'),
   /** False when nothing named the game and these are songs with its mood. */
   isExact: z.boolean(),
-  tracks: z.array(trackSchema).max(DEFAULT_TRACKS_MAX),
+  tracks: z.array(trackSchema).check(z.maxLength(DEFAULT_TRACKS_MAX)),
   /** Only when Spotify is connected too. */
   playlists: z.array(z.object({ title: z.string(), owner: z.string(), url: spotifyUrlSchema })),
 });

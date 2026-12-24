@@ -12,7 +12,7 @@ import {
   type RecommenderParticipant,
 } from '@gamebox/core';
 import { builtinPartyCandidates, builtinSlugOf } from '@gamebox/core/party/games';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { indexCatalog, type Catalog } from './catalog-index.ts';
 import type { PersonPool } from './pools.ts';
 import { toolboxHash } from './toolbox-view.ts';
@@ -32,10 +32,7 @@ export interface ShelfSources {
 }
 
 /** Filters kept on this device by an earlier version lack the ones that came later. */
-export const savedFiltersSchema = z.preprocess(
-  (value) => (typeof value === 'object' && value !== null ? { ...DEFAULT_RECOMMENDER_FILTERS, ...value } : value),
-  recommenderFiltersSchema,
-);
+export const savedFiltersSchema = z.pipe(z.transform((value) => (typeof value === 'object' && value !== null ? { ...DEFAULT_RECOMMENDER_FILTERS, ...value } : value)), recommenderFiltersSchema);
 
 /** Where a game of the app is played. Null for any other game: that one is on a shelf. */
 export function playNowHash(game: Pick<Game, 'external_ids'>): string | null {

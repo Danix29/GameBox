@@ -18,7 +18,7 @@
     type LibraryItem,
     type LibrarySort,
   } from '@gamebox/core';
-  import { z } from 'zod';
+  import * as z from 'zod/mini';
   import { preferences } from '../../lib/preferences.svelte.ts';
   import type { Catalog } from '../../lib/catalog-index.ts';
   import Icon from '../../lib/components/Icon.svelte';

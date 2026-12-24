@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { Deps, Env } from './env.ts';
 import { ProxyError } from './errors.ts';
 import { TtlCache } from './ttl-cache.ts';

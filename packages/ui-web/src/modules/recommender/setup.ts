@@ -2,7 +2,7 @@ import {
   DEFAULT_RECOMMENDER_FILTERS,
   type RecommenderParticipant,
 } from '@gamebox/core';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { Person } from '../../lib/people.ts';
 import { guestSchema } from '../../lib/players.ts';
 import { savedFiltersSchema } from '../../lib/shelf.ts';
@@ -14,9 +14,9 @@ export const PLAYERS_MAX = 99;
 export const setupSchema = z.object({
   includesMe: z.boolean(),
   personIds: z.array(z.string()),
-  guests: z.array(guestSchema).max(GUESTS_MAX),
+  guests: z.array(guestSchema).check(z.maxLength(GUESTS_MAX)),
   /** Players nobody has named. */
-  extraPlayers: z.number().int().min(0).max(PLAYERS_MAX),
+  extraPlayers: z.int().check(z.gte(0), z.lte(PLAYERS_MAX)),
   usesMine: z.boolean(),
   usesTheirs: z.boolean(),
   /** Shelves are in by default, also those of groups joined later. */
