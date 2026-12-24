@@ -34,7 +34,7 @@ android {
     packaging {
         resources {
             // Notes for compilers and debuggers. Nothing reads them on the phone.
-            excludes += ['META-INF/*.version', 'META-INF/*.kotlin_module', 'kotlin/**', 'DebugProbesKt.bin']
+            excludes += ['META-INF/*.version', 'META-INF/*.kotlin_module', 'DebugProbesKt.bin']
         }
     }
 

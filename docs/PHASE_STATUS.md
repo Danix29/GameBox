@@ -1,7 +1,7 @@
 # PHASE STATUS
 
 - **Estado:** Fases 0 a 7 `COMPLETED` (2026-12-23). Migraciones 0001 a 0012 aplicadas en la base viva.
-- **Versión:** `1.1.0` (`versionCode` 10100).
+- **Versión:** `1.1.1` (`versionCode` 10101), sin publicar.
 - **RELEASE_STATUS:** `v1.1.0` publicada el 2026-12-24 con sus cinco archivos (PR 17, `f278dbc`).
 - **PWA_STATUS:** `DEPLOYED` en https://danix29.github.io/GameBox/ (2026-12-22).
 - **BGG_TOKEN_STATUS:** `BGG_TOKEN_LOADED` (2026-12-22). Probado con una sesión real: 92 copias importadas con sus datos de BGG.
@@ -49,6 +49,15 @@
 | Gemini | Nivel de pago si la app se ofrece a otras personas en el Espacio Económico Europeo, y 18 años o más | **Decisión pendiente** de quien dirige el proyecto antes de abrir el escáner a más gente con una clave gratuita |
 | YouTube Data API | 100 búsquedas al día por proyecto. Datos guardados 30 días como máximo. Reproductor visible | Caché compartida de 25 días y límite de 10 búsquedas por minuto |
 | Spotify | Sin sesión, 30 segundos por canción | El reproductor incrustado depende de la sesión del navegador; «Abrir en Spotify» usa la app |
+
+## Versión 1.1.1
+
+Solo optimización: [MEJORAS_1.1.1.md](MEJORAS_1.1.1.md). No toca la base. El Worker sí cambia y hay que desplegarlo. Conviene auditar:
+
+- **`auth-js` recortado al compilar** (`build/slim-auth.ts`): passkeys y carteras cripto se sustituyen por un módulo vacío. `test/build.test.ts` avisa si una versión nueva mueve esos archivos.
+- **`lib/supabase.ts`** monta el cliente con las piezas de Supabase. Tiempo real y almacenamiento llegan con `import()`: sin conexión y sin haberlos usado antes, fallan y se reintentan.
+- **Los `fields` de YouTube e IGDB** reducen la respuesta. Probados con respuestas simuladas, no con los servicios reales.
+- **Índices de la base:** Supabase avisa de cuatro sin usar y de una clave foránea sin índice en `private.daily_usage`. Se dejan: con tan pocas filas, que no se usen no demuestra que sobren.
 
 ## Versión 1.1.0
 
