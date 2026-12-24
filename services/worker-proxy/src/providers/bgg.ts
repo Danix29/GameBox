@@ -178,7 +178,11 @@ function toGame(thing: z.infer<typeof thingSchema>): ExternalGame {
 }
 
 export function createBgg(deps: Deps) {
-  const cache = new TtlCache<unknown[]>(200, deps.now);
+  // What we make of each answer, and not the answer: it is far smaller, and it is made once.
+  const collections = new TtlCache<ExternalSyncResult>(50, deps.now);
+  const searches = new TtlCache<BggSearchResult>(200, deps.now);
+  /** Null when BGG has none with that number. */
+  const games = new TtlCache<ExternalGame | null>(1000, deps.now);
   let nextSlot = 0;
 
   /** Spaces out calls by reserving times, so requests never wait on each other's promises. */
@@ -191,17 +195,13 @@ export function createBgg(deps: Deps) {
   }
 
   async function load(path: string, token: string): Promise<unknown[]> {
-    const cached = cache.get(path);
-    if (cached) return cached;
     for (const delay of [...RETRY_DELAYS_MS, null]) {
       await waitForSlot();
       const response = await callProvider(deps, 'bgg', `${API}${path}`, {
         headers: { Authorization: `Bearer ${token}`, Accept: 'application/xml' },
       });
       if (response.status === 200) {
-        const items = parseItems(await readProviderText('bgg', response), response);
-        cache.set(path, items, CACHE_TTL_MS);
-        return items;
+        return parseItems(await readProviderText('bgg', response), response);
       }
       if (response.status !== 202 && response.status !== 429) throw providerFailure('bgg', response);
       if (delay !== null) await deps.sleep(delay);
@@ -211,6 +211,9 @@ export function createBgg(deps: Deps) {
 
   return {
     async collection(username: string, token: string): Promise<ExternalSyncResult> {
+      const key = username.toLowerCase();
+      const cached = collections.get(key);
+      if (cached) return cached;
       const query = new URLSearchParams({ username, stats: '1' });
       const items = await load(`/collection?${query.toString()}`, token);
       const entries = valid(collectionItemSchema, items).flatMap((item) => {
@@ -236,11 +239,16 @@ export function createBgg(deps: Deps) {
           personal_rating: rating >= 1 && rating <= 10 ? Math.max(1, Math.round(rating / 2)) : null,
         };
       });
-      return { provider: 'bgg', entries };
+      const collection: ExternalSyncResult = { provider: 'bgg', entries };
+      collections.set(key, collection, CACHE_TTL_MS);
+      return collection;
     },
 
     /** Names in any language, best first. BGG lists an expansion twice, once as a plain game. */
     async search(text: string, token: string): Promise<BggSearchResult> {
+      const key = text.toLowerCase();
+      const cached = searches.get(key);
+      if (cached) return cached;
       const query = new URLSearchParams({ query: text, type: 'boardgame,boardgameexpansion' });
       const seen = new Set<string>();
       const found = valid(foundSchema, await load(`/search?${query.toString()}`, token));
@@ -255,15 +263,26 @@ export function createBgg(deps: Deps) {
           isExpansion: expansions.has(id),
         };
       });
-      return {
+      const answer: BggSearchResult = {
         provider: 'bgg',
         results: rankMatches(text, valid(bggSearchResultSchema.shape.results.def.element, results)).slice(0, SEARCH_MAX),
       };
+      searches.set(key, answer, CACHE_TTL_MS);
+      return answer;
     },
 
     async things(ids: readonly string[], token: string): Promise<ExternalGames> {
-      const items = await load(`/thing?id=${ids.join(',')}&stats=1`, token);
-      return { provider: 'bgg', games: valid(externalGameSchema, valid(thingSchema, items).map(toGame)) };
+      const missing = ids.filter((id) => games.get(id) === undefined);
+      const fresh = new Map<string, ExternalGame>();
+      if (missing.length > 0) {
+        const items = await load(`/thing?id=${missing.join(',')}&stats=1`, token);
+        for (const thing of valid(thingSchema, items)) {
+          const game = externalGameSchema.safeParse(toGame(thing)).data;
+          if (game) fresh.set(thing.id, game);
+        }
+        for (const id of missing) games.set(id, fresh.get(id) ?? null, CACHE_TTL_MS);
+      }
+      return { provider: 'bgg', games: ids.flatMap((id) => fresh.get(id) ?? games.get(id) ?? []) };
     },
   };
 }

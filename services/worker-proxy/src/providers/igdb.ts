@@ -20,7 +20,8 @@ const GAMES_URL = 'https://api.igdb.com/v4/games';
 const CACHE_TTL_MS = 10 * 60_000;
 const FIELDS = [
   'name', 'summary', 'cover.image_id', 'game_type.type', 'parent_game.name', 'genres.name', 'themes.name',
-  'game_modes.name', 'multiplayer_modes.*', 'age_ratings.organization.name',
+  'game_modes.name', 'multiplayer_modes.offlinemax', 'multiplayer_modes.offlinecoopmax',
+  'multiplayer_modes.onlinemax', 'multiplayer_modes.onlinecoopmax', 'multiplayer_modes.splitscreen', 'age_ratings.organization.name',
   'age_ratings.rating_category.rating', 'external_games.uid', 'external_games.external_game_source.name',
 ].join(',');
 
@@ -174,7 +175,7 @@ export function createIgdb(deps: Deps) {
 
   return {
     search: (text: string, credentials: IgdbCredentials) =>
-      query(`search "${text}"; fields ${FIELDS}; where version_parent = null; limit 12;`, credentials),
+      query(`search "${text.toLowerCase()}"; fields ${FIELDS}; where version_parent = null; limit 12;`, credentials),
     game: (id: string, credentials: IgdbCredentials) =>
       query(`fields ${FIELDS}; where id = ${id}; limit 1;`, credentials),
   };
