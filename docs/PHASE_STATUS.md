@@ -1,8 +1,8 @@
 # PHASE STATUS
 
 - **Estado:** Fases 0 a 7 `COMPLETED` (2026-12-23). Migraciones 0001 a 0012 aplicadas en la base viva.
-- **Versión:** `1.0.1` (`versionCode` 10001).
-- **RELEASE_STATUS:** `v1.0.0` publicada el 2026-12-23 con sus cinco archivos. La `1.0.1`, `NOT_PUBLISHED`: falta su etiqueta.
+- **Versión:** `1.1.0` (`versionCode` 10100).
+- **RELEASE_STATUS:** `v1.0.1` publicada el 2026-12-23 con sus cinco archivos. La `1.1.0`, `NOT_PUBLISHED`: falta su etiqueta.
 - **PWA_STATUS:** `DEPLOYED` en https://danix29.github.io/GameBox/ (2026-12-22).
 - **BGG_TOKEN_STATUS:** `BGG_TOKEN_LOADED` (2026-12-22). Probado con una sesión real: 92 copias importadas con sus datos de BGG.
 - **WEB_PUSH_STATUS:** `NOT_DEPLOYED`. Hasta entonces los avisos llegan dentro de la app.
@@ -49,6 +49,14 @@
 | Gemini | Nivel de pago si la app se ofrece a otras personas en el Espacio Económico Europeo, y 18 años o más | **Decisión pendiente** de quien dirige el proyecto antes de abrir el escáner a más gente con una clave gratuita |
 | YouTube Data API | 100 búsquedas al día por proyecto. Datos guardados 30 días como máximo. Reproductor visible | Caché compartida de 25 días y límite de 10 búsquedas por minuto |
 | Spotify | Sin sesión, 30 segundos por canción | El reproductor incrustado depende de la sesión del navegador; «Abrir en Spotify» usa la app |
+
+## Versión 1.1.0
+
+La lista completa está en [MEJORAS_1.1.0.md](MEJORAS_1.1.0.md). No toca la base ni el Worker. Conviene auditar:
+
+- **`connect-src` de la web** admite además `https://api.github.com/repos/Danix29/GameBox/releases/latest`, para saber cuál es la última versión. Solo se ofrecen archivos cuya dirección pasa la misma regla que las actualizaciones (`findDownloads`). Si GitHub no responde, el enlace lleva a la página de la versión.
+- **La partida a medio apuntar** se guarda en `sessionStorage`, por cuenta, y se borra al guardarla o al cerrar la pestaña.
+- **`check:bundle`** falla si una página de la web acaba en la carpeta de código nativo, porque no se podría abrir sin conexión.
 
 ## Versión 1.0.1
 
