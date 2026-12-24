@@ -6,9 +6,11 @@ import {
   type PlaySession,
   type PlaySessionInput,
 } from '@gamebox/core';
+import type { Table } from 'dexie';
 import type { GameBoxDatabase, OutboxEntry, QueuedPlay, SessionPlayerRow } from './db.ts';
 import { errorCode, isNetworkError } from './errors.ts';
 import { isOwner, type SyncReport } from './library-db.ts';
+import { replaceRows } from './table-writes.ts';
 
 /** The server side of the matches. Tests replace it with a fake. */
 export interface PlaysRemote {
@@ -92,32 +94,47 @@ export async function readSessions(db: GameBoxDatabase): Promise<PlaySession[]> 
     db.meta.get('owner'),
   ]);
   const seats = new Map<string, PlaySession['participants']>(rows.map(({ id }) => [id, []]));
-  for (const { session_id, ...player } of players) seats.get(session_id)?.push(player);
+  for (const player of players) seats.get(player.session_id)?.push(player);
   const pending = queue.flatMap((entry) =>
     entry.type === 'play' ? [toLocalSession(entry, owner?.value ?? '')] : [],
   );
   // The version in the queue is newer than the one of the server.
   const replaced = new Set(pending.map(({ client_id }) => client_id));
-  return [
+  const sessions = [
     ...pending,
     ...rows
       .filter(({ client_id }) => client_id === null || !replaced.has(client_id))
       .map((row) => ({ ...row, participants: seats.get(row.id) ?? [] })),
-  ].sort((a, b) => Date.parse(b.played_at) - Date.parse(a.played_at) || b.id.localeCompare(a.id));
+  ];
+  // Read once each: the order compares every date many times.
+  return sessions
+    .map((session) => ({ session, at: Date.parse(session.played_at) }))
+    .sort((a, b) => b.at - a.at || (a.session.id < b.session.id ? 1 : -1))
+    .map(({ session }) => session);
 }
 
-const putSessions = async (db: GameBoxDatabase, sessions: readonly PlaySession[]) => {
-  await db.session_participants
-    .where('session_id')
-    .anyOf(sessions.map(({ id }) => id))
-    .delete();
+/** Without `replaces`, the rest of the matches stay as they are. */
+const putSessions = async (
+  db: GameBoxDatabase,
+  sessions: readonly PlaySession[],
+  replaces: 'all' | 'same' = 'same',
+) => {
+  const ids = sessions.map(({ id }) => id);
+  const [knownRows, knownPlayers] = await Promise.all(
+    replaces === 'all'
+      ? [db.play_sessions.toArray(), db.session_participants.toArray()]
+      : [
+          db.play_sessions.where('id').anyOf(ids).toArray(),
+          db.session_participants.where('session_id').anyOf(ids).toArray(),
+        ],
+  );
   const players: SessionPlayerRow[] = [];
   const rows = sessions.map(({ participants, ...row }) => {
-    players.push(...participants.map((player) => ({ ...player, session_id: row.id })));
+    for (const player of participants) players.push({ ...player, session_id: row.id });
     return row;
   });
-  await db.play_sessions.bulkPut(rows);
-  await db.session_participants.bulkPut(players);
+  await replaceRows(db.play_sessions, knownRows, rows);
+  await replaceRows(db.session_participants, knownPlayers, players);
 };
 
 // Sync -----------------------------------------------------------------------
@@ -182,12 +199,8 @@ async function applyHistory(
 ): Promise<void> {
   await db.transaction('rw', db.play_sessions, db.session_participants, db.meta, async () => {
     if (!(await isOwner(db, owner))) return;
-    if (isFull) {
-      await db.play_sessions.clear();
-      await db.session_participants.clear();
-      await db.meta.put({ key: 'play_full_at', value: String(Date.now()) });
-    }
-    await putSessions(db, sessions);
+    if (isFull) await db.meta.put({ key: 'play_full_at', value: String(Date.now()) });
+    await putSessions(db, sessions, isFull ? 'all' : 'same');
     await db.meta.put({ key: 'play_cursor', value: cursor });
   });
 }
@@ -209,19 +222,17 @@ async function applyActivity(db: GameBoxDatabase, owner: string, activity: Activ
   ];
   await db.transaction('rw', tables, async () => {
     if (!(await isOwner(db, owner))) return;
+    const replace = async <T, Key>(table: Table<T, Key>, next: readonly T[]) =>
+      replaceRows(table, await table.toArray(), next);
     await Promise.all([
-      db.player_ratings.clear(),
-      db.achievements.clear(),
-      db.user_achievements.clear(),
-      db.borrow_requests.clear(),
-      db.notification_inbox.clear(),
+      replace(db.player_ratings, activity.ratings),
+      replace(db.achievements, activity.achievements),
+      replace(db.user_achievements, activity.unlocked),
+      replace(db.borrow_requests, activity.borrow_requests),
+      replace(db.notification_inbox, activity.notifications),
     ]);
-    await db.player_ratings.bulkPut(activity.ratings);
-    await db.achievements.bulkPut(activity.achievements);
-    await db.user_achievements.bulkPut(activity.unlocked);
-    await db.borrow_requests.bulkPut(activity.borrow_requests);
-    await db.notification_inbox.bulkPut(activity.notifications);
-    await db.meta.put({ key: 'metrics', value: JSON.stringify(activity.metrics) });
+    const metrics = JSON.stringify(activity.metrics);
+    if ((await db.meta.get('metrics'))?.value !== metrics) await db.meta.put({ key: 'metrics', value: metrics });
   });
 }
 
@@ -233,15 +244,15 @@ export async function syncPlays(
 ): Promise<PlaysReport> {
   if (!(await isOwner(db, owner))) return { rejected: [], unlocked: [] };
   const report = await pushPlays(db, remote, owner);
-  const cursor = (await db.meta.get('play_cursor'))?.value ?? null;
-  const fullAt = Number((await db.meta.get('play_full_at'))?.value ?? 0);
-  const since = Date.now() - fullAt < FULL_READ_MS ? cursor : null;
-  const history = await remote.history(since);
+  const [cursor, fullAt] = await db.meta.bulkGet(['play_cursor', 'play_full_at']);
+  const since = Date.now() - Number(fullAt?.value ?? 0) < FULL_READ_MS ? (cursor?.value ?? null) : null;
+  // Both at once: neither needs the other, and the radio of the phone rests sooner.
+  const [history, activity] = await Promise.all([remote.history(since), remote.activity()]);
   await applyHistory(db, owner, history, since === null);
   if (since !== null && !(await matchesServer(db, history))) {
     // Deleted, blocked or out of a group: something I could see is gone.
     await applyHistory(db, owner, await remote.history(null), true);
   }
-  await applyActivity(db, owner, await remote.activity());
+  await applyActivity(db, owner, activity);
   return report;
 }

@@ -1,4 +1,6 @@
-export const isReduced = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
+let query: MediaQueryList | undefined;
+/** Asked in the middle of gestures, so the browser only works it out when it changes. */
+export const isReduced = (): boolean => (query ??= matchMedia('(prefers-reduced-motion: reduce)')).matches;
 
 export interface Point {
   x: number;

@@ -59,7 +59,7 @@ flowchart LR
 5. Privacidad granular `friends | group | private`. **`private` invalida cualquier acceso** de amigos y grupos.
 6. El usuario puede exportar todos sus datos en JSON y borrar su cuenta en cascada.
 7. Todo dato externo (RPC, `localStorage`, Dexie) se valida con Zod antes de usarse.
-8. El build inyecta una CSP con `script-src 'self'` y `frame-src` limitado a `https://www.youtube-nocookie.com` y `https://open.spotify.com`. La app de escritorio usa el mismo `frame-src`.
+8. El build inyecta una CSP con `script-src 'self'` y `frame-src` limitado a `https://www.youtube-nocookie.com` y `https://open.spotify.com`. La app de escritorio usa el mismo `frame-src`. Fuera de Supabase y el Worker, la web solo consulta `https://api.github.com/repos/Danix29/GameBox/releases/latest`.
 9. Las apps nativas solo se actualizan desde las releases de `Danix29/GameBox`. La dirección tiene que ser de esa misma versión y el SHA-256 coincidir. Sin eso no se instala nada.
 10. La clave de firma de Android vive solo en GitHub Secrets y en la copia de quien dirige el proyecto.
 

@@ -5,6 +5,11 @@
   import { choicePatch, type PreferenceValues } from '../../lib/preferences-storage.ts';
   import { preferences } from '../../lib/preferences.svelte.ts';
   import { session } from '../../lib/session.svelte.ts';
+  import Switch from '../../lib/components/Switch.svelte';
+  import { dropCovers, usedStorage } from '../../lib/device-storage.ts';
+  import { effects } from '../../lib/effects.svelte.ts';
+  import { formatNumber } from '../../lib/formats.ts';
+  import { toasts } from '../../lib/toasts.svelte.ts';
 
   const THEMES = [
     {
@@ -19,6 +24,22 @@
     { value: 'simple', label: 'Simple' },
     { value: 'advanced', label: 'Avanzado' },
   ];
+
+  const SHORTCUTS = [
+    ['Alt + 1 a 6', 'Cambiar de sección'],
+    ['/', 'Buscar en la biblioteca'],
+    ['← y →', 'Pasar de una ficha a otra'],
+    ['Intro', 'Escribir el siguiente nombre de una lista'],
+    ['Esc', 'Cerrar una ventana'],
+  ] as const;
+  const hasKeyboard = matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+  let space = $state.raw(usedStorage());
+  async function freeSpace() {
+    await dropCovers();
+    space = usedStorage();
+    toasts.show('Portadas borradas.');
+  }
 
   const action = new Action();
   const change = (patch: Partial<PreferenceValues>) =>
@@ -65,6 +86,34 @@
       <span class="hint block">Oculta en este dispositivo los juegos para mayores de 16 años.</span>
     </span>
   </label>
+
+  <div class="grid gap-1">
+    <h3>Sonido y vibración</h3>
+    <Switch label="Sonido" hint="En los dados, los juegos y el Tinder." checked={effects.soundOn} onchange={() => effects.toggleSound()} />
+    {#if 'vibrate' in navigator}
+      <Switch label="Vibración" checked={effects.vibrationOn} onchange={() => effects.toggleVibration()} />
+    {/if}
+  </div>
+
+  <div class="grid justify-items-start gap-2">
+    <h3>Espacio</h3>
+    <p class="hint" role="status">
+      {#await space then bytes}
+        {bytes === null ? 'Este navegador no dice cuánto ocupa GameBox.' : `GameBox ocupa ${formatNumber(bytes / 1_048_576, 'rounded')} MB en este dispositivo.`}
+      {/await}
+    </p>
+    <button type="button" class="btn btn-quiet" onclick={freeSpace}>Borrar las portadas guardadas</button>
+    <p class="hint">Se descargan otra vez al verlas. Tus juegos y partidas no se tocan.</p>
+  </div>
+
+  {#if hasKeyboard}
+    <details>
+      <summary class="w-fit cursor-pointer font-semibold">Atajos de teclado</summary>
+      <dl class="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
+        {#each SHORTCUTS as [keys, action] (keys)}<dt class="font-semibold">{keys}</dt><dd>{action}</dd>{/each}
+      </dl>
+    </details>
+  {/if}
 
   {#if action.error}<p class="text-danger" role="alert">{action.error}</p>{/if}
 </section>

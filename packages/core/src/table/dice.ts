@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { randomInt, type Random } from '../random.ts';
 
-export const DICE_SIDES = [4, 6, 8, 10, 12, 20, 100] as const;
+/** A coin is a die with two sides: 1 is heads. */
+export const DICE_SIDES = [2, 3, 4, 6, 8, 10, 12, 20, 100] as const;
 export const DICE_COUNT_MAX = 50;
 export const DICE_MODIFIER_MAX = 999;
 export const DICE_HISTORY_MAX = 30;
@@ -61,6 +62,22 @@ export function rollDice(spec: DiceSpec, mode: RollMode, random: Random, by = ''
     [kept, dropped] = keepsOther ? [other, kept] : [kept, other];
   }
   return { ...spec, mode, by, kept, dropped, total: sum(kept) + spec.modifier };
+}
+
+/** What those dice can give. O(1). */
+export const diceRange = ({ count, sides, modifier }: DiceSpec) => ({
+  min: count + modifier,
+  max: count * sides + modifier,
+  average: (count * (sides + 1)) / 2 + modifier,
+});
+
+/** How the rolls with exactly these dice went. Null when there are none. */
+export function summarizeRolls(rolls: readonly DiceRoll[], spec: DiceSpec) {
+  const totals = rolls
+    .filter(({ count, sides, modifier }) => count === spec.count && sides === spec.sides && modifier === spec.modifier)
+    .map(({ total }) => total);
+  if (totals.length === 0) return null;
+  return { rolls: totals.length, average: sum(totals) / totals.length, best: Math.max(...totals), worst: Math.min(...totals) };
 }
 
 /** Newest first and never longer than the limit. */

@@ -75,6 +75,24 @@ function improve(teams: TeamPlayer[][]): number {
   return best;
 }
 
+const describeSplit = (teams: readonly (readonly TeamPlayer[])[]): TeamSplit => ({
+  teams: teams.map((team) => ({ players: [...team], averageElo: Math.round(average(team)) })),
+  difference: Math.round(spread(teams.map(average))),
+});
+
+/** Changes one person for another of a different team. Anything else leaves the split as it was. */
+export function swapPlayers(split: TeamSplit, firstId: string, secondId: string): TeamSplit {
+  const find = (id: string) => split.teams.flatMap(({ players }) => players).find((player) => player.id === id);
+  const teamOf = (id: string) => split.teams.findIndex(({ players }) => players.some((player) => player.id === id));
+  const [first, second] = [find(firstId), find(secondId)];
+  if (!first || !second || teamOf(firstId) === teamOf(secondId)) return split;
+  return describeSplit(
+    split.teams.map(({ players }) =>
+      players.map((player) => (player.id === firstId ? second : player.id === secondId ? first : player)),
+    ),
+  );
+}
+
 /** Splits people at random or with averages as close as possible. Null when there are too few. */
 export function balanceTeams(
   players: readonly TeamPlayer[],
@@ -94,6 +112,5 @@ export function balanceTeams(
       if (result < difference) [chosen, difference] = [other, result];
     }
   }
-  const teams = chosen.map((team) => ({ players: team, averageElo: Math.round(average(team)) }));
-  return { teams, difference: Math.round(spread(chosen.map(average))) };
+  return describeSplit(chosen);
 }

@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { cycleMark, deductionSheetSchema, markOf, type DeductionMark, type DeductionSheet } from '@gamebox/core/table/deduction';
+  import { addDeductionLine, cycleMark, deductionSheetSchema, markOf, type DeductionMark, type DeductionSheet } from '@gamebox/core/table/deduction';
   import ConfirmDialog from '../../lib/components/ConfirmDialog.svelte';
   import ToolHeader from '../../lib/components/ToolHeader.svelte';
   import { readNames } from '../../lib/names.ts';
-  import { readTool, writeTool } from '../../lib/tool-store.ts';
+  import { toasts } from '../../lib/toasts.svelte.ts';
+  import { readTool, writeToolSoon } from '../../lib/tool-store.ts';
 
   const KEY = 'notas';
-  const SAVE_MS = 300;
   const MARKS: Readonly<Record<DeductionMark, { sign: string; label: string }>> = {
     '': { sign: '', label: 'sin marcar' },
     no: { sign: '✕', label: 'no' },
@@ -17,7 +17,6 @@
 
   let sheet = $state.raw<DeductionSheet>({ text: '', rows: [], columns: [], marks: {} });
   let isClearing = $state(false);
-  let timer: ReturnType<typeof setTimeout> | undefined;
 
   const fresh = async (): Promise<DeductionSheet> => ({
     text: '',
@@ -29,20 +28,21 @@
     sheet = (await readTool(KEY, deductionSheetSchema)) ?? (await fresh());
   })();
 
-  const save = () => {
-    clearTimeout(timer);
-    timer = undefined;
-    void writeTool(KEY, sheet);
-  };
   function change(next: DeductionSheet) {
     sheet = next;
-    clearTimeout(timer);
-    timer = setTimeout(save, SAVE_MS);
+    writeToolSoon(KEY, next);
   }
-  // Leaving the page must not lose the last letters.
-  $effect(() => () => {
-    if (timer !== undefined) save();
-  });
+
+  /** The marks stay in the sheet, so putting the line back brings them too. */
+  function dropLast(side: 'rows' | 'columns') {
+    const label = sheet[side].at(-1);
+    if (label === undefined) return;
+    change({ ...sheet, [side]: sheet[side].slice(0, -1) });
+    toasts.show(`Has quitado «${label}».`, {
+      label: 'Deshacer',
+      run: () => change({ ...sheet, [side]: [...sheet[side], label] }),
+    });
+  }
 
   const replaceAt = (list: readonly string[], index: number, value: string) =>
     list.map((item, position) => (position === index ? value : item));
@@ -100,10 +100,10 @@
       </div>
     </section>
     <div class="flex flex-wrap gap-3">
-      <button type="button" class="btn btn-quiet" disabled={sheet.rows.length >= 60} onclick={() => change({ ...sheet, rows: [...sheet.rows, `Pista ${sheet.rows.length + 1}`] })}>Añadir fila</button>
-      <button type="button" class="btn btn-quiet" disabled={sheet.rows.length === 0} onclick={() => change({ ...sheet, rows: sheet.rows.slice(0, -1) })}>Quitar fila</button>
-      <button type="button" class="btn btn-quiet" disabled={sheet.columns.length >= 12} onclick={() => change({ ...sheet, columns: [...sheet.columns, `Jugador ${sheet.columns.length + 1}`] })}>Añadir columna</button>
-      <button type="button" class="btn btn-quiet" disabled={sheet.columns.length === 0} onclick={() => change({ ...sheet, columns: sheet.columns.slice(0, -1) })}>Quitar columna</button>
+      <button type="button" class="btn btn-quiet" disabled={sheet.rows.length >= 60} onclick={() => change(addDeductionLine(sheet, 'rows', `Pista ${sheet.rows.length + 1}`))}>Añadir fila</button>
+      <button type="button" class="btn btn-quiet" disabled={sheet.rows.length === 0} onclick={() => dropLast('rows')}>Quitar fila</button>
+      <button type="button" class="btn btn-quiet" disabled={sheet.columns.length >= 12} onclick={() => change(addDeductionLine(sheet, 'columns', `Jugador ${sheet.columns.length + 1}`))}>Añadir columna</button>
+      <button type="button" class="btn btn-quiet" disabled={sheet.columns.length === 0} onclick={() => dropLast('columns')}>Quitar columna</button>
     </div>
     <label class="field">
       Apuntes

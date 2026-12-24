@@ -51,3 +51,14 @@ export function parseCsv(input: string): string[][] {
  */
 export const stripFormulaPrefix = (value: string): string =>
   value.replace(/^[\s']*[=+\-@][=+\-@\s]*/, '').trim();
+
+/** The way back. An apostrophe keeps a spreadsheet from running what someone typed as a formula. */
+function csvField(value: string | number | null): string {
+  if (value === null) return '';
+  const text = typeof value === 'string' && /^[\s']*[=+\-@]/.test(value) ? `'${value}` : String(value);
+  return /["\n\r;,\t]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+/** With semicolons and a mark at the start, so that Excel in Spanish opens it with a double click. */
+export const formatCsv = (rows: readonly (readonly (string | number | null)[])[]): string =>
+  `\ufeff${rows.map((row) => row.map(csvField).join(';')).join('\r\n')}\r\n`;

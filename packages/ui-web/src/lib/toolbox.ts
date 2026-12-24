@@ -11,7 +11,7 @@ export interface Tool {
 }
 
 export const TABLE: Readonly<Record<TableTool, Tool>> = {
-  dados: { label: 'Dados', hint: 'De 4 a 100 caras', icon: ICONS.die },
+  dados: { label: 'Dados', hint: 'Y una moneda', icon: ICONS.die },
   marcador: { label: 'Marcador', hint: 'Puntos y rondas', icon: 'M9 3h6v18H9zM2 10h6v11H2zM16 13h6v8h-6z' },
   contadores: {
     label: 'Vidas',

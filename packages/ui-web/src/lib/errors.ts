@@ -102,6 +102,8 @@ export function isNetworkError(error: unknown): boolean {
 export function toUserMessage(error: unknown): string {
   if (error instanceof UserError) return error.message;
   if (isNetworkError(error)) return NETWORK_MESSAGE;
+  // Any other repeated thing is not about the name of the account.
+  if (readString(error, 'code') === '23505' && !/username/i.test(errorCode(error))) return 'Eso ya existe. Recarga y compruébalo.';
   // Our RPC names travel in `message` and are more specific than the Postgres code.
   return (
     MESSAGES[errorCode(error)] ?? MESSAGES[readString(error, 'code')] ?? FALLBACK_MESSAGE

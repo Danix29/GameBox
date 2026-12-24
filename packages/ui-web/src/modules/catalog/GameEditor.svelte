@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { canReuseGame, customGameInputSchema, type Game } from '@gamebox/core';
+  import { canReuseGame, compareNames, customGameInputSchema, libraryStatusSchema, normalizeTitle, type Game } from '@gamebox/core';
+  import { z } from 'zod';
   import { PEGI_RATINGS, type GameKind, type LibraryStatus } from '@gamebox/core/constants';
   import { Action } from '../../lib/action.svelte.ts';
   import { db } from '../../lib/db.ts';
@@ -21,16 +22,25 @@
   } from '../../lib/labels.ts';
   import { library } from '../../lib/library.svelte.ts';
   import { manualCoverUrl } from '../../lib/manual-covers.ts';
+  import { recall, remember } from '../../lib/remember.ts';
 
   const {
     game,
+    description,
     destination,
+    focusesTitle = false,
     ondone,
+    ondirty,
   }: {
     /** The game to edit. Without it, a new one is created and added to `destination`. */
     game?: Game;
+    /** Its text in Spanish, which is kept apart. */
+    description?: string;
     destination?: Destination;
+    /** After adding one, the next name can be typed at once. */
+    focusesTitle?: boolean;
     ondone: (title: string) => void;
+    ondirty?: (isDirty: boolean) => void;
   } = $props();
 
   const FIELD_NAMES: Record<string, string> = {
@@ -51,12 +61,17 @@
   // svelte-ignore state_referenced_locally
   const original = game;
   const originalCrossplay = library.catalog.crossplay.get(original?.id ?? '') ?? [];
-  const originalText = library.catalog.translations
-    .get(original?.id ?? '')
-    ?.find(({ lang }) => lang === 'es')?.description;
+
+  /** Games are usually added in a row, and they tend to be alike. */
+  const LAST_KEY = 'added-game';
+  const last = recall(
+    LAST_KEY,
+    z.object({ kind: z.enum(['board', 'video', 'party', 'utility']), platformId: z.string(), status: libraryStatusSchema }),
+    { kind: 'board', platformId: 'physical_board', status: 'owned_physical' },
+  );
 
   function initialDraft() {
-    const blank = createCustomGame('board', '');
+    const blank = createCustomGame(last.kind, '');
     if (!original) return blank;
     const known = Object.fromEntries(
       Object.entries(original).filter(([key]) => key in blank),
@@ -64,25 +79,43 @@
     return {
       ...blank,
       ...known,
-      description: originalText ?? '',
+      description: description ?? '',
       crossplay: originalCrossplay.map(({ platform_id, platform_group_id }) => ({ platform_id, platform_group_id })),
     };
   }
 
   let draft = $state(initialDraft());
   let bestPlayers = $state(original?.best_players?.join(', ') ?? '');
-  let platformId = $state('physical_board');
-  let status = $state<LibraryStatus>('owned_physical');
+  let platformId = $state(last.platformId);
+  let status = $state<LibraryStatus>(last.status);
   let cover = $state.raw<{ blob: Blob; url: string } | null>(null);
   const coverAction = new Action();
   const action = new Action();
+
+  // svelte-ignore state_referenced_locally
+  const untouched = JSON.stringify([draft, bestPlayers]);
+  $effect(() => ondirty?.(cover !== null || JSON.stringify([draft, bestPlayers]) !== untouched));
+
+  /** The same shelf may hold two copies on purpose, so it only warns. */
+  const repeated = $derived.by(() => {
+    const title = normalizeTitle(draft.title);
+    if (!destination || !title) return undefined;
+    const { owner_user_id: userId, owner_group_id: groupId } = destination.owner;
+    const copy = library.items?.find((item) =>
+      item.deleted_at === null && item.owner_user_id === userId && item.owner_group_id === groupId &&
+      library.catalog.games.get(item.game_id)?.normalized_title === title);
+    return copy && library.catalog.games.get(copy.game_id);
+  });
+  const focusTitle = (input: HTMLInputElement) => {
+    if (focusesTitle) input.focus();
+  };
 
   /** Only one level: an expansion cannot hang from another expansion. */
   const possibleParents = $derived(
     [...library.catalog.games.values()]
       .filter((other) =>
         other.id !== draft.id && other.parent_game_id === null && other.kind === draft.kind && canReuseGame(other))
-      .sort((a, b) => a.normalized_title.localeCompare(b.normalized_title, 'es')),
+      .sort((a, b) => compareNames(a.normalized_title, b.normalized_title)),
   );
 
   function changeKind(kind: GameKind) {
@@ -142,8 +175,9 @@
       await saveCustomGame(db, input.data, cover?.blob);
       if (destination) {
         await saveItems(db, [createItem(input.data.id, { platform_id: platformId, status }, destination)]);
+        remember(LAST_KEY, { kind: input.data.kind, platformId, status });
       }
-      void librarySync.request();
+      void librarySync.request('library');
       ondone(input.data.title);
     });
   }
@@ -152,7 +186,8 @@
 <form class="grid grid-cols-1 gap-5" onsubmit={save}>
   <label class="field">
     Nombre
-    <input class="input" bind:value={draft.title} maxlength="200" autocomplete="off" required />
+    <input class="input" bind:value={draft.title} {@attach focusTitle} maxlength="200" autocomplete="off" required />
+    {#if repeated}<span class="hint" role="status">Ya tienes «{repeated.title}» en este sitio. Puedes añadirlo otra vez.</span>{/if}
   </label>
 
   <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -331,6 +366,6 @@
 
   {#if action.error}<p class="text-danger" role="alert">{action.error}</p>{/if}
   <button class="btn justify-self-start" disabled={action.busy || coverAction.busy}>
-    {original ? 'Guardar ficha' : 'Añadir juego'}
+    {action.busy ? 'Guardando…' : original ? 'Guardar ficha' : 'Añadir juego'}
   </button>
 </form>

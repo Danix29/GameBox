@@ -1,7 +1,10 @@
 <script lang="ts">
   import type { PlayedGame, PlayerRating, PlaySession } from '@gamebox/core';
   import { WEIGHT_LABELS } from './labels.ts';
-  import { formatMinutes, summarizeGame } from './summary.ts';
+  import { formatMinutes } from '../../lib/labels.ts';
+  import { summarizeGame } from './summary.ts';
+  import { formatDate, formatNumber } from '../../lib/formats.ts';
+  import { matchFacts } from '../../lib/match-facts.ts';
 
   const {
     game,
@@ -11,11 +14,15 @@
     $props();
 
   const summary = $derived(summarizeGame(sessions, ratings, game.id));
+  const matches = $derived(sessions.filter(({ game_id }) => game_id === game.id));
+  const { record } = $derived(matchFacts(matches));
   const facts = $derived(
     [
       ['Partidas', String(summary.plays)],
+      ['La última', matches[0] && formatDate(matches[0].played_at, 'full')],
+      ['Récord', record && `${formatNumber(record.score)}, de ${record.name}`],
       ['Suele durar', summary.avgMinutes !== null && formatMinutes(summary.avgMinutes)],
-      ['Gusta', summary.avgFun !== null && `${summary.avgFun.toLocaleString('es')} de 5`],
+      ['Gusta', summary.avgFun !== null && `${formatNumber(summary.avgFun)} de 5`],
       ['Os parece', summary.avgWeight !== null && WEIGHT_LABELS[Math.round(summary.avgWeight) - 1]],
     ].flatMap(([label, value]) => (label && value ? [{ label, value }] : [])),
   );

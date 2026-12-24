@@ -23,19 +23,27 @@ export const usernameSchema = z
   .string()
   .trim()
   .toLowerCase()
+  // It is shown with an at sign, so people copy it with one.
+  .overwrite((name) => name.replace(/^@/, ''))
   .regex(/^[a-z0-9_]{3,24}$/);
+
+/** Keyboards and people put spaces and hyphens into the codes. */
+const joinCode = (code: string) => code.replace(/[\s-]/g, '');
 
 /** Alphabet without 0, O, 1 and I, which are easy to confuse when read aloud. */
 export const inviteCodeSchema = z
   .string()
   .trim()
   .toUpperCase()
+  .overwrite(joinCode)
   .regex(/^[A-HJ-NP-Z2-9]{10}$/);
 
 export const claimCodeSchema = z
   .string()
   .trim()
   .toLowerCase()
+  // A message cuts it in several lines. Hyphens stay: with them it is the id of something else.
+  .overwrite((code) => code.replace(/\s/g, ''))
   .regex(/^[0-9a-f]{32}$/);
 
 export const displayNameSchema = z.string().trim().min(1).max(DISPLAY_NAME_MAX);

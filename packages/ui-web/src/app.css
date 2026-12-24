@@ -75,6 +75,17 @@
 }
 
 @layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scrollbar-gutter: stable;
+  }
+
+  /* What is behind a dialog stays where it was. */
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+
   body {
     background: var(--ground);
     color: var(--ink);
@@ -198,6 +209,21 @@
     --face: var(--red);
   }
 
+  /* Only where there is a pointer: on a phone it would stay after the tap. */
+  @media (hover: hover) {
+    .btn:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--face), black 14%);
+    }
+
+    :is(.btn-quiet, .btn-outline):hover:not(:disabled) {
+      background: color-mix(in srgb, currentcolor 9%, transparent);
+    }
+
+    .input:hover:not(:disabled, :focus) {
+      border-color: var(--ink);
+    }
+  }
+
   .field {
     display: grid;
     /* Lets long options and file names shrink instead of widening the form. */
@@ -247,6 +273,34 @@
     border-radius: var(--radius);
     background: var(--soft);
     color: var(--on-soft);
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --muted: var(--ink);
+    --line: var(--edge);
+    --edge: var(--ink);
+  }
+
+  .panel {
+    border: 1px solid var(--ink);
+  }
+}
+
+/* The system paints with its own colors: what was told by the background needs an edge. */
+@media (forced-colors: active) {
+  .btn,
+  .panel,
+  .notice-box {
+    border: 1px solid;
+  }
+
+  [aria-pressed='true'],
+  [aria-current='page'],
+  [aria-selected='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 }
 

@@ -90,6 +90,12 @@ export const addScoreRound = (sheet: ScoreSheet): ScoreSheet =>
         cells: [...sheet.cells, emptyRow(sheet.players)],
       };
 
+/** Takes away the last round. The first one always stays. */
+export const removeScoreRound = (sheet: ScoreSheet): ScoreSheet =>
+  !SCORE_TEMPLATES[sheet.template].hasRounds || sheet.rows.length <= 1
+    ? sheet
+    : { ...sheet, rows: sheet.rows.slice(0, -1), cells: sheet.cells.slice(0, -1) };
+
 export const clearScores = (sheet: ScoreSheet): ScoreSheet => ({
   ...createScoreSheet(sheet.template, []),
   players: sheet.players,
@@ -105,17 +111,20 @@ export interface ScoreStanding {
   /** Ties share it: 1, 1, 3. */
   place: number;
   hasReachedGoal: boolean;
+  /** Points to the first one. */
+  behind: number;
 }
 
 /** Best first. O(rows x players + players log players). */
 export function rankScores({ players, cells, goal, lowestWins }: ScoreSheet): ScoreStanding[] {
   const standings = players.map((player, index) => {
     const total = cells.reduce((sum, row) => sum + (row[index] ?? 0), 0);
-    return { player, index, total, place: 0, hasReachedGoal: goal !== null && total >= goal };
+    return { player, index, total, place: 0, hasReachedGoal: goal !== null && total >= goal, behind: 0 };
   });
   standings.sort((a, b) => (lowestWins ? a.total - b.total : b.total - a.total) || a.index - b.index);
   standings.forEach((standing, position) => {
     const above = standings[position - 1];
+    standing.behind = above ? above.behind + Math.abs(standing.total - above.total) : 0;
     standing.place = above?.total === standing.total ? above.place : position + 1;
   });
   return standings;
@@ -148,6 +157,13 @@ export const createCounterBoard = (
     ...seat,
     values: labels.map((_, index) => (index === 0 ? start : 0)),
   })),
+});
+
+/** Everyone as at the beginning, with the same counters. */
+export const restartCounters = ({ labels, start, players }: CounterBoard): CounterBoard => ({
+  labels,
+  start,
+  players: players.map((player) => ({ ...player, values: labels.map((_, index) => (index === 0 ? start : 0)) })),
 });
 
 export const changeCounter = (

@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import { forgetBrief } from './brief.ts';
 import { clearDatabase, db } from './db.ts';
 import { isNetworkError } from './errors.ts';
 
@@ -17,8 +18,13 @@ export async function readSnapshot<T>(key: string, schema: z.ZodType<T>): Promis
   return schema.safeParse(snapshot?.value).data;
 }
 
+/** The same answer comes again and again: reading what is kept costs less than writing it. */
 export const writeSnapshot = (key: string, value: unknown) =>
-  quietly(() => db.snapshots.put({ key, value }));
+  quietly(async () => {
+    const kept = await db.snapshots.get(key);
+    if (kept && JSON.stringify(kept.value) === JSON.stringify(value)) return;
+    await db.snapshots.put({ key, value });
+  });
 
 /** Reads from the network and falls back to the last valid local copy when offline. */
 export async function networkFirst<T>(
@@ -41,4 +47,7 @@ export async function networkFirst<T>(
 }
 
 /** Everything this account left on the device, including the library. */
-export const clearLocalData = () => quietly(() => clearDatabase(db));
+export const clearLocalData = () => {
+  forgetBrief();
+  return quietly(() => clearDatabase(db));
+};

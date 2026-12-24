@@ -27,6 +27,8 @@
   let canvas: HTMLCanvasElement;
   let drawing: Drawing | undefined;
   let penId: number | null = null;
+  /** The page does not move while the finger draws, so it is measured once per stroke. */
+  let box = new DOMRect();
 
   $effect(() => {
     const painter = new Painter(canvas);
@@ -75,7 +77,7 @@
   // The clock is running: nobody should have to scroll to find the pens.
   $effect(() => pad.scrollIntoView({ block: 'nearest' }));
 
-  const toPoint = ({ clientX, clientY }: { clientX: number; clientY: number }, box: DOMRect): Point => ({
+  const toPoint = ({ clientX, clientY }: { clientX: number; clientY: number }): Point => ({
     x: ((clientX - box.left) / box.width) * CANVAS_UNITS,
     y: ((clientY - box.top) / box.height) * CANVAS_UNITS,
   });
@@ -85,14 +87,14 @@
     event.preventDefault();
     penId = event.pointerId;
     canvas.setPointerCapture(event.pointerId);
-    drawing?.begin(toPoint(event, canvas.getBoundingClientRect()), color, width);
+    box = canvas.getBoundingClientRect();
+    drawing?.begin(toPoint(event), color, width);
   }
   function onmove(event: PointerEvent) {
     if (event.pointerId !== penId) return;
-    const box = canvas.getBoundingClientRect();
     // A 120 Hz screen gathers several positions between two frames: all of them count.
     const events = event.getCoalescedEvents?.() ?? [];
-    drawing?.extend((events.length > 0 ? events : [event]).map((move) => toPoint(move, box)));
+    drawing?.extend((events.length > 0 ? events : [event]).map(toPoint));
   }
   function onup(event: PointerEvent) {
     if (event.pointerId !== penId) return;

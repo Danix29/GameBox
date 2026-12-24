@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import { readTool, writeTool } from './tool-store.ts';
+import { readTool, writeToolSoon } from './tool-store.ts';
 
 /** The rules of a tool or a game: pure, so every phone reaches the same state. */
 export interface Logic<S, A> {
@@ -41,6 +41,6 @@ export class LocalBoard<S, A> implements Board<S, A> {
   replace(state: S): void {
     if (state === this.state) return;
     this.state = state;
-    void writeTool(this.#key, state);
+    writeToolSoon(this.#key, state);
   }
 }

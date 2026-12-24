@@ -1,6 +1,6 @@
 import type { Board, Logic } from '../board.svelte.ts';
 import { errorCode, isNetworkError, toUserMessage } from '../errors.ts';
-import { dropTool, readTool, writeTool } from '../tool-store.ts';
+import { dropTool, readTool, writeToolSoon } from '../tool-store.ts';
 import { z } from 'zod';
 import { getLiveTable, removeMember, type LiveView } from './api.ts';
 import { joinTable, type TableChannel, type TableEvent } from './channel.ts';
@@ -164,7 +164,7 @@ export class LiveBoard<S, A> implements Omit<Board<S, A>, 'state'> {
           onchange: (state, version) => {
             this.state = state;
             this.isReady = this.#replica?.isReady ?? false;
-            if (state !== null) void writeTool(boardKey(table.id), { round, version, state });
+            if (state !== null) writeToolSoon(boardKey(table.id), { round, version, state });
           },
         },
         saved,

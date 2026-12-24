@@ -5,11 +5,14 @@
     type BorrowRequest,
     type BorrowStatus,
   } from '@gamebox/core';
+  import { formatDate } from '../../lib/formats.ts';
   import { Action } from '../../lib/action.svelte.ts';
   import Cover from '../../lib/components/Cover.svelte';
   import { librarySync } from '../../lib/library-sync.svelte.ts';
   import { moveBorrow } from '../../lib/plays-api.ts';
-  import { toLocalInput } from './form.ts';
+  import { inDays, toLocalInput } from '../../lib/dates.ts';
+  import Chip from '../../lib/components/Chip.svelte';
+  import { share } from '../../lib/share.ts';
 
   const STATUS: Record<BorrowStatus, string> = {
     requested: 'Pendiente de respuesta',
@@ -28,10 +31,15 @@
     cancelled: 'Cancelar',
   };
 
+  const TERMS = [
+    [7, 'Una semana'],
+    [14, 'Dos semanas'],
+    [30, 'Un mes'],
+  ] as const;
+
   const { loan }: { loan: BorrowRequest } = $props();
 
   const moving = new Action();
-  const day = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long' });
   const today = toLocalInput(new Date()).slice(0, 10);
   // svelte-ignore state_referenced_locally
   let dueDate = $state(loan.due_date ?? '');
@@ -41,7 +49,7 @@
   const setsDate = $derived(steps.some((step) => step === 'approved' || step === 'handed_over'));
   const due = $derived.by(() => {
     if (loan.due_date === null) return '';
-    const date = day.format(new Date(`${loan.due_date}T12:00`));
+    const date = formatDate(`${loan.due_date}T12:00`, 'day');
     if (loan.status !== 'handed_over') return `Hasta el ${date}`;
     const days = daysUntilDue(loan.due_date, today);
     if (days < 0) return `Había que devolverlo el ${date}`;
@@ -50,6 +58,14 @@
   const isLate = $derived(
     loan.status === 'handed_over' && loan.due_date !== null && daysUntilDue(loan.due_date, today) < 0,
   );
+
+  /** Lent and handed over: a kind word usually brings it back. */
+  const canRemind = $derived(loan.is_lender && loan.status === 'handed_over');
+  const remind = () => {
+    const date = loan.due_date && ` Quedamos en que volvía el ${formatDate(`${loan.due_date}T12:00`, 'day')}.`;
+    void share({ title, text: `Hola, ${loan.requester_name}. ¿Me devuelves ${title} cuando puedas?${date ?? ''}` });
+  };
+  const dayIn = (days: number) => toLocalInput(inDays(days)).slice(0, 10);
 
   const move = (step: BorrowStatus) =>
     moving.run(async () => {
@@ -76,6 +92,11 @@
         Fecha límite
         <input class="input" type="date" min={today} bind:value={dueDate} />
       </label>
+      <div class="flex flex-wrap gap-2" role="group" aria-label="Fechas habituales">
+        {#each TERMS as [days, label] (days)}
+          <Chip pressed={dueDate === dayIn(days)} onclick={() => (dueDate = dueDate === dayIn(days) ? '' : dayIn(days))}>{label}</Chip>
+        {/each}
+      </div>
     {/if}
     {#if steps.length > 0}
       <div class="flex flex-wrap gap-2">
@@ -90,6 +111,9 @@
           </button>
         {/each}
       </div>
+    {/if}
+    {#if canRemind}
+      <button type="button" class="btn btn-quiet justify-self-start" onclick={remind}>Recordárselo</button>
     {/if}
     {#if moving.error}<p class="text-danger" role="alert">{moving.error}</p>{/if}
   </div>

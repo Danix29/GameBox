@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isReduced } from '../../lib/spring.ts';
   import { WHEEL_COLORS } from '../../lib/tiebreak.ts';
 
   const {
@@ -10,6 +11,8 @@
 
   /** Silhouette of each die seen from the front. */
   const SHAPES: Readonly<Record<number, string>> = {
+    2: 'circle(50%)',
+    3: 'polygon(50% 4%, 98% 92%, 2% 92%)',
     4: 'polygon(50% 4%, 98% 92%, 2% 92%)',
     8: 'polygon(50% 0, 96% 50%, 50% 100%, 4% 50%)',
     10: 'polygon(50% 0, 98% 42%, 50% 100%, 2% 42%)',
@@ -24,7 +27,7 @@
 
   /** Tumbles when it appears. The number is already decided. */
   function tumble(element: HTMLElement) {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (isReduced()) return;
     element.animate(
       [
         { transform: `translate3d(${index % 2 ? 40 : -40}px, -90px, 0) rotate(${index % 2 ? 420 : -420}deg)`, opacity: 0 },
@@ -43,13 +46,15 @@
     style:background={color.face}
     style:color={color.ink}
     style:clip-path={SHAPES[sides] ?? 'inset(0 round 18%)'}
-    style:padding-top={sides === 4 ? '28%' : '0'}
+    style:padding-top={sides === 4 || sides === 3 ? '28%' : '0'}
   >
     {#if sides === 6}
       <span class="pips" aria-hidden="true">
         {#each { length: 9 }, cell (cell)}<span class={{ pip: PIPS[value]?.includes(cell) }}></span>{/each}
       </span>
       <span class="sr-only">{value}</span>
+    {:else if sides === 2}
+      <span class="side">{value === 1 ? 'Cara' : 'Cruz'}</span>
     {:else}
       {value}
     {/if}
@@ -75,6 +80,10 @@
     font-size: calc(var(--die, 4rem) * 0.36);
     font-weight: 700;
     line-height: 1;
+  }
+
+  .side {
+    font-size: 0.72em;
   }
 
   .pips {

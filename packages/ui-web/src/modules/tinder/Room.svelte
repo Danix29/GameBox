@@ -13,7 +13,9 @@
   import SoundButton from '../../lib/components/SoundButton.svelte';
   import SwipeDeck from './SwipeDeck.svelte';
   import Tiebreak from './Tiebreak.svelte';
-  import { openView, viewHash } from './view.ts';
+  import { share } from '../../lib/share.ts';
+  import { keepAwake } from '../../lib/wake-lock.ts';
+  import { inviteLink, openView, viewHash } from './view.ts';
 
   const { id, myId }: { id: string; myId: string } = $props();
 
@@ -22,6 +24,7 @@
   let isProposing = $state(false);
   let isEditing = $state(false);
   let isLeaving = $state(false);
+  let isClosing = $state(false);
   let removing = $state.raw<{ id: string; name: string } | null>(null);
 
   const view = $derived(room.view);
@@ -34,6 +37,9 @@
   );
 
   $effect(() => room.open());
+  $effect(() => (room.status === 'swiping' && view?.room.mode === 'live' ? keepAwake() : undefined));
+  const invite = (code: string) =>
+    void share({ title: 'GameBox', text: '¿A qué jugamos? Entra y vota.', url: inviteLink(code) });
 
   const home = () => openView({ name: 'home', code: '' });
 </script>
@@ -164,12 +170,15 @@
           <p class="hint">Código para entrar: <span class="font-semibold select-all">{view.room.code}</span></p>
         {/if}
         <div class="flex flex-wrap gap-2">
+          {#if room.status === 'swiping'}
+            <button type="button" class="btn btn-quiet" onclick={() => invite(view.room.code)}>Invitar</button>
+          {/if}
           {#if view.is_host && room.status === 'swiping' && !room.isPreparing}
             <button
               type="button"
               class="btn btn-quiet"
               disabled={action.busy}
-              onclick={() => void action.run(room.closeVoting)}
+              onclick={() => (isClosing = true)}
             >
               Terminar ya de votar
             </button>
@@ -185,6 +194,15 @@
 
   {#if isProposing && room.filters}
     <ProposalForm {room} filters={room.filters} onclose={() => (isProposing = false)} />
+  {/if}
+  {#if isClosing}
+    <ConfirmDialog
+      title="Terminar ya de votar"
+      body="Nadie podrá votar más cartas y se decidirá con los votos que hay."
+      confirmLabel="Terminar"
+      onconfirm={room.closeVoting}
+      onclose={() => (isClosing = false)}
+    />
   {/if}
   {#if isLeaving}
     <ConfirmDialog

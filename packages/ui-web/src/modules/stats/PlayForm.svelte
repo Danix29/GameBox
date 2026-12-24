@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { SESSION_MINUTES_MAX, SESSION_NOTES_MAX, type PlaySession, type Visibility } from '@gamebox/core';
+  import { SESSION_MINUTES_MAX, SESSION_NOTES_MAX, SESSION_PLAYERS_MAX, type PlaySession, type Visibility } from '@gamebox/core';
   import { untrack } from 'svelte';
   import { Action } from '../../lib/action.svelte.ts';
   import Chip from '../../lib/components/Chip.svelte';
@@ -16,9 +16,9 @@
     fromDraft,
     fromSession,
     nameStrangers,
+    lastCompany,
     rankByScore,
     toInput,
-    toLocalInput,
     type PlayerRow,
     type PlayFields,
   } from './form.ts';
@@ -26,7 +26,13 @@
   import { FUN_LABELS, WEIGHT_LABELS } from './labels.ts';
   import PlayersEditor from './PlayersEditor.svelte';
   import Rating from './Rating.svelte';
+  import { toasts } from '../../lib/toasts.svelte.ts';
+  import { keepUnfinished, readUnfinished } from './unfinished.ts';
   import { openView, viewHash } from './view.ts';
+  import { joinWords } from '../../lib/formats.ts';
+  import { matchFacts } from '../../lib/match-facts.ts';
+  import { plays } from '../../lib/plays.svelte.ts';
+  import { inDays, toLocalInput } from '../../lib/dates.ts';
 
   const MINUTES = [30, 45, 60, 90, 120];
 
@@ -50,14 +56,53 @@
   const isAdvanced = $derived(chosenDetail ?? preferences.uiMode === 'advanced');
   const saving = new Action();
 
+  $effect(() => plays.connect());
+  const missing = $derived(original ? [] : lastCompany(plays.sessions ?? [], fields.players));
+  /** How long this game takes here, when it is not one of the usual times. */
+  const usualMinutes = $derived.by(() => {
+    const { game } = fields;
+    if (!game) return null;
+    const { avgMinutes } = matchFacts((plays.sessions ?? []).filter(({ game_id }) => game_id === game.id));
+    return avgMinutes !== null && !MINUTES.includes(avgMinutes) ? avgMinutes : null;
+  });
+  const setMoment = (daysAgo: number) => (fields.playedAt = toLocalInput(inDays(-daysAgo)));
+
   const mine = $derived(fields.players.find(({ profileId }) => profileId === me.id));
   const hasScores = $derived(fields.players.filter(({ score }) => score !== null).length > 1);
 
+  let wasRecovered = $state(false);
+  /** What the form looked like before anyone touched it. Null until it is known. */
+  let untouched = $state<string | null>(null);
+
+  function start(next: PlayFields) {
+    fields = next;
+    if (circle) adoptCircle(circle);
+    untouched = JSON.stringify(fields);
+  }
+
   if (!original) {
     void takePlayDraft().then((draft) => {
-      if (draft) fields = fromDraft(draft, me, new Date());
-      if (circle) adoptCircle(circle);
+      const unfinished = draft ? null : readUnfinished(sessionStorage, me.id);
+      start(unfinished ?? fromDraft(draft, me, new Date()));
+      if (fields.players.some(({ score }) => score !== null)) chosenDetail = true;
+      wasRecovered = unfinished !== null;
     });
+    $effect(() => {
+      const current = JSON.stringify(fields);
+      if (untouched !== null && current !== untouched) keepUnfinished(sessionStorage, me.id, $state.snapshot(fields));
+    });
+  }
+
+  function forget() {
+    if (original) return;
+    // Also stops the effect above from keeping it again.
+    untouched = null;
+    keepUnfinished(sessionStorage, me.id, null);
+  }
+  function startOver() {
+    forget();
+    wasRecovered = false;
+    start(fromDraft(null, me, new Date()));
   }
   loadCircle(me.id).then(adoptCircle, (error: unknown) => console.warn('No people', error));
 
@@ -99,12 +144,21 @@
         await playsRemote.update(original.id, payload);
         await librarySync.request();
       }
+      forget();
+      toasts.show(navigator.onLine ? 'Partida guardada.' : 'Partida guardada. Se enviará cuando haya conexión.');
       openView({ name: 'tab', tab: 'historial' });
     });
   };
 </script>
 
 <h1 class="mb-5">{original ? 'Editar partida' : 'Apuntar partida'}</h1>
+
+{#if wasRecovered}
+  <div class="notice-box mb-4 flex max-w-3xl flex-wrap items-center justify-between gap-3" role="status">
+    <p>Hemos recuperado la partida que dejaste a medias.</p>
+    <button type="button" class="btn btn-quiet" onclick={startOver}>Empezar de cero</button>
+  </div>
+{/if}
 
 <form class="grid max-w-3xl gap-4" onsubmit={save}>
   <section class="panel grid gap-4" aria-label="Juego">
@@ -120,6 +174,18 @@
       onchange={(players) => (fields.players = players)}
       ongroup={setGroup}
     />
+    {#if missing.length > 0 && fields.players.length + missing.length <= SESSION_PLAYERS_MAX}
+      <button
+        type="button"
+        class="btn btn-quiet justify-self-start text-left"
+        onclick={() => {
+          fields.players = [...fields.players, ...missing];
+          if (circle) adoptCircle(circle);
+        }}
+      >
+        Los de la última vez: {joinWords(missing.map(({ name }) => name))}
+      </button>
+    {/if}
   </section>
 
   <section class="panel grid gap-5" aria-label="Resultado">
@@ -190,9 +256,14 @@
         {/each}
       </ul>
       {#if !fields.isCoop && hasScores}
-        <button type="button" class="btn btn-quiet justify-self-start" onclick={() => (fields.players = rankByScore(fields.players))}>
-          Ordenar por puntos
-        </button>
+        <div class="flex flex-wrap gap-2" role="group" aria-label="Poner los puestos por puntos">
+          <button type="button" class="btn btn-quiet" onclick={() => (fields.players = rankByScore(fields.players))}>
+            Gana quien tiene más puntos
+          </button>
+          <button type="button" class="btn btn-quiet" onclick={() => (fields.players = rankByScore(fields.players, true))}>
+            Gana quien tiene menos
+          </button>
+        </div>
       {/if}
     {/if}
   </section>
@@ -206,6 +277,11 @@
             {minutes}<span class="sr-only"> minutos</span>
           </Chip>
         {/each}
+        {#if usualMinutes !== null}
+          <Chip pressed={fields.minutes === usualMinutes} onclick={() => (fields.minutes = fields.minutes === usualMinutes ? null : usualMinutes)}>
+            <span>{usualMinutes}<span class="sr-only"> minutos</span>, lo normal</span>
+          </Chip>
+        {/if}
         <label class="field w-28">
           <span class="hint">Otros minutos</span>
           <input class="input" type="number" min="1" max={SESSION_MINUTES_MAX} bind:value={fields.minutes} />
@@ -227,10 +303,16 @@
 
   <section class="panel grid gap-5" aria-label="Cuándo y quién lo ve">
     <div class="grid gap-4 sm:grid-cols-2">
-      <label class="field">
-        Cuándo
-        <input class="input" type="datetime-local" bind:value={fields.playedAt} max={toLocalInput(new Date())} required />
-      </label>
+      <div class="grid content-start gap-2">
+        <label class="field">
+          Cuándo
+          <input class="input" type="datetime-local" bind:value={fields.playedAt} max={toLocalInput(new Date())} required />
+        </label>
+        <div class="flex gap-2">
+          <button type="button" class="btn btn-quiet px-3" onclick={() => setMoment(0)}>Ahora</button>
+          <button type="button" class="btn btn-quiet px-3" onclick={() => setMoment(1)}>Ayer</button>
+        </div>
+      </div>
       <label class="field">
         Quién puede verla
         <select class="input" value={fields.visibility} onchange={({ currentTarget }) => (fields.visibility = currentTarget.value as Visibility)}>
@@ -254,11 +336,11 @@
 
   {#if saving.error}<p class="text-danger" role="alert">{saving.error}</p>{/if}
   <div class="flex flex-wrap gap-3">
-    <button class="btn" disabled={saving.busy}>Guardar partida</button>
+    <button class="btn" disabled={saving.busy}>{saving.busy ? 'Guardando…' : 'Guardar partida'}</button>
     <button type="button" class="btn btn-quiet" aria-expanded={isAdvanced} onclick={() => (chosenDetail = !isAdvanced)}>
       {isAdvanced ? 'Menos detalle' : 'Puestos, puntos y facciones'}
     </button>
-    <a class="btn btn-quiet" href={viewHash({ name: 'tab', tab: 'historial' })}>Cancelar</a>
+    <a class="btn btn-quiet" href={viewHash({ name: 'tab', tab: 'historial' })} onclick={forget}>Cancelar</a>
   </div>
 </form>
 

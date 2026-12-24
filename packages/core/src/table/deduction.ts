@@ -22,3 +22,10 @@ export function cycleMark(sheet: DeductionSheet, row: number, column: number): D
   const next = DEDUCTION_MARKS[(index + 1) % DEDUCTION_MARKS.length] as DeductionMark;
   return { ...sheet, marks: { ...sheet.marks, [`${row}:${column}`]: next } };
 }
+
+/** A new line starts blank, whatever was marked in the one that used to be there. */
+export function addDeductionLine(sheet: DeductionSheet, side: 'rows' | 'columns', label: string): DeductionSheet {
+  const place = String(sheet[side].length);
+  const marks = Object.entries(sheet.marks).filter(([key]) => key.split(':')[side === 'rows' ? 0 : 1] !== place);
+  return { ...sheet, [side]: [...sheet[side], label], marks: Object.fromEntries(marks) };
+}

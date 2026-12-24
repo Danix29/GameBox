@@ -1,18 +1,24 @@
-import type { LibraryItem, Platform } from '@gamebox/core';
+import type { GameTranslation, LibraryItem, Platform } from '@gamebox/core';
 import { liveQuery } from 'dexie';
 import { db } from './db.ts';
 import { indexCatalog, type Catalog } from './catalog-index.ts';
+import { shareView } from './shared-view.ts';
 
 /** Live view of the local database: any write, here or in another tab, updates the screen. */
 class Library {
   items = $state.raw<LibraryItem[] | null>(null);
-  catalog = $state.raw<Catalog>(indexCatalog({ games: [], crossplay: [], translations: [] }));
+  catalog = $state.raw<Catalog>(indexCatalog({ games: [], crossplay: [] }));
   platforms = $state.raw<Platform[]>([]);
+  readonly #platformNames = $derived(new Map(this.platforms.map(({ id, name }) => [id, name])));
+  /** Games with a copy of mine or of my groups: those with a sheet to open. */
+  readonly shelved = $derived(
+    new Set((this.items ?? []).filter(({ deleted_at }) => deleted_at === null).map(({ game_id }) => game_id)),
+  );
   pending = $state(0);
   failed = $state(false);
 
   /** Call from an effect: returns the function that stops listening. */
-  connect(): () => void {
+  readonly connect = shareView(() => {
     const onError = (error: unknown) => {
       console.error(error);
       this.failed = true;
@@ -22,12 +28,11 @@ class Library {
         this.items = items;
       }, onError),
       liveQuery(async () => {
-        const [games, crossplay, translations] = await Promise.all([
+        const [games, crossplay] = await Promise.all([
           db.games.toArray(),
           db.game_crossplay_matrix.toArray(),
-          db.game_translations.toArray(),
         ]);
-        return indexCatalog({ games, crossplay, translations });
+        return indexCatalog({ games, crossplay });
       }).subscribe((catalog) => {
         this.catalog = catalog;
       }, onError),
@@ -39,11 +44,20 @@ class Library {
       }, onError),
     ];
     return () => subscriptions.forEach((subscription) => subscription.unsubscribe());
-  }
+  });
 
   platformName(id: string): string {
-    return this.platforms.find((platform) => platform.id === id)?.name ?? id;
+    return this.#platformNames.get(id) ?? id;
   }
 }
 
 export const library = new Library();
+
+/** The long texts are read one game at a time: only an open sheet shows them. */
+export function watchTranslations(gameId: string, onchange: (rows: GameTranslation[]) => void): () => void {
+  const subscription = liveQuery(() => db.game_translations.where('game_id').equals(gameId).toArray()).subscribe(
+    onchange,
+    (error: unknown) => console.error(error),
+  );
+  return () => subscription.unsubscribe();
+}

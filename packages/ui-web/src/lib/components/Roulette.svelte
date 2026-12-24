@@ -2,6 +2,7 @@
   import type { Game } from '@gamebox/core';
   import { tick } from 'svelte';
   import Winner from './Winner.svelte';
+  import { isReduced } from '../spring.ts';
   import { landingRotation, pickIndex, sliceColor } from '../tiebreak.ts';
 
   const SPIN_MS = 4200;
@@ -33,10 +34,10 @@
     // The winner is chosen first; the wheel only shows it.
     const index = pickIndex(options.length);
     const target = landingRotation(rotation, index, options.length, 0.2 + Math.random() * 0.6);
-    const isReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isStill = isReduced();
     const animation = wheel.animate(
       [{ transform: `rotate(${rotation}deg)` }, { transform: `rotate(${target}deg)` }],
-      { duration: isReduced ? 0 : SPIN_MS, easing: 'cubic-bezier(0.12, 0.75, 0.15, 1)', fill: 'forwards' },
+      { duration: isStill ? 0 : SPIN_MS, easing: 'cubic-bezier(0.12, 0.75, 0.15, 1)', fill: 'forwards' },
     );
     try {
       await animation.finished;

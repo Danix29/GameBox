@@ -55,20 +55,24 @@ type ShelfItem = Pick<LibraryItem, 'game_id' | 'owner_user_id' | 'status' | 'del
 const percent = (part: number, whole: number): number | null =>
   whole === 0 ? null : Math.round((100 * part) / whole);
 
-interface Played {
+/** A match with the seat of the person it is about. */
+export interface Played {
   session: PlaySession;
   me: SessionPlayer;
+  /** Read once: the order asks for it many times. */
+  at: number;
 }
 
-const byDate = (a: Played, b: Played): number =>
-  Date.parse(a.session.played_at) - Date.parse(b.session.played_at) ||
-  a.session.id.localeCompare(b.session.id);
+const compareIds = (a: string, b: string): number => (a < b ? -1 : Number(a > b));
 
-function listMyMatches(sessions: Iterable<PlaySession>, profileId: string): Played[] {
+const byDate = (a: Played, b: Played): number => a.at - b.at || compareIds(a.session.id, b.session.id);
+
+/** Oldest first. */
+export function listMyMatches(sessions: Iterable<PlaySession>, profileId: string): Played[] {
   const played: Played[] = [];
   for (const session of sessions) {
     const me = session.participants.find(({ profile_id }) => profile_id === profileId);
-    if (me) played.push({ session, me });
+    if (me) played.push({ session, me, at: Date.parse(session.played_at) });
   }
   return played.sort(byDate);
 }
@@ -101,7 +105,7 @@ function rankByFun(played: readonly Played[]): FunGame[] {
       fun: Math.round((10 * sum) / rated) / 10,
       plays,
     }))
-    .sort((a, b) => b.fun - a.fun || b.plays - a.plays || a.gameId.localeCompare(b.gameId))
+    .sort((a, b) => b.fun - a.fun || b.plays - a.plays || compareIds(a.gameId, b.gameId))
     .slice(0, TOP_GAMES);
 }
 
@@ -160,6 +164,43 @@ function listGameRatings(
     .sort((a, b) => b.elo - a.elo || b.gamesPlayed - a.gamesPlayed);
 }
 
+export function computeFamilyStats(
+  played: readonly Played[],
+  library: Iterable<ShelfItem>,
+  profileId: string,
+): FamilyStats {
+  const gameIds = new Set(played.map(({ session }) => session.game_id));
+  return {
+    totalPlays: played.length,
+    minutes: played.reduce((sum, { session }) => sum + (session.duration_actual_min ?? 0), 0),
+    uniqueGames: gameIds.size,
+    coopPercent: percent(played.filter(({ session }) => session.is_coop).length, played.length),
+    noveltyStreak: countNoveltyStreak(played),
+    topByFun: rankByFun(played),
+    toRescue: listGamesToRescue(library, profileId, gameIds),
+  };
+}
+
+export function computeCompetitiveStats(
+  played: readonly Played[],
+  ratings: Iterable<PlayerRating>,
+  profileId: string,
+): CompetitiveStats {
+  const versus = played.filter(
+    ({ session }) => !session.is_coop && session.participants.length > 1,
+  );
+  const wins = versus.filter(({ me }) => me.is_winner).length;
+  const streaks = findStreaks(versus);
+  return {
+    gamesPlayed: versus.length,
+    wins,
+    winPercent: percent(wins, versus.length),
+    bestStreak: streaks.best,
+    currentStreak: streaks.current,
+    byGame: listGameRatings(ratings, versus, profileId),
+  };
+}
+
 /** Both views of what a person has played. O(n log n) on the matches. */
 export function computeProfileStats(
   sessions: Iterable<PlaySession>,
@@ -168,29 +209,8 @@ export function computeProfileStats(
   profileId: string,
 ): ProfileStats {
   const played = listMyMatches(sessions, profileId);
-  const versus = played.filter(
-    ({ session }) => !session.is_coop && session.participants.length > 1,
-  );
-  const gameIds = new Set(played.map(({ session }) => session.game_id));
-  const wins = versus.filter(({ me }) => me.is_winner).length;
-  const streaks = findStreaks(versus);
   return {
-    family: {
-      totalPlays: played.length,
-      minutes: played.reduce((sum, { session }) => sum + (session.duration_actual_min ?? 0), 0),
-      uniqueGames: gameIds.size,
-      coopPercent: percent(played.filter(({ session }) => session.is_coop).length, played.length),
-      noveltyStreak: countNoveltyStreak(played),
-      topByFun: rankByFun(played),
-      toRescue: listGamesToRescue(library, profileId, gameIds),
-    },
-    competitive: {
-      gamesPlayed: versus.length,
-      wins,
-      winPercent: percent(wins, versus.length),
-      bestStreak: streaks.best,
-      currentStreak: streaks.current,
-      byGame: listGameRatings(ratings, versus, profileId),
-    },
+    family: computeFamilyStats(played, library, profileId),
+    competitive: computeCompetitiveStats(played, ratings, profileId),
   };
 }

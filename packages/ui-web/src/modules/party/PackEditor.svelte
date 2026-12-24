@@ -4,7 +4,7 @@
   import { importPack, isTierAllowed, packInputSchema } from '@gamebox/core/party/packs';
   import { PACK_BYTES_MAX, PACK_TIERS, PARTY_RULES } from '@gamebox/core/party/types';
   import { Action } from '../../lib/action.svelte.ts';
-  import { listGroups } from '../../lib/api.ts';
+  import { loadGroups } from '../../lib/people.ts';
   import Chip from '../../lib/components/Chip.svelte';
   import { db, type PackRow } from '../../lib/db.ts';
   import { UserError } from '../../lib/errors.ts';
@@ -50,7 +50,7 @@
 
   $effect(() => {
     if (!session.profile) return;
-    listGroups().then((rows) => (groups = rows), (error: unknown) => console.warn('Groups not available', error));
+    loadGroups().then((rows) => (groups = rows), (error: unknown) => console.warn('Groups not available', error));
   });
 
   const importFile = (file: File | undefined) =>

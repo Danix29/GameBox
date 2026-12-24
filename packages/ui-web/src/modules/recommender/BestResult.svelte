@@ -2,6 +2,11 @@
   import type { RecommendationResult } from '@gamebox/core';
   import Cover from '../../lib/components/Cover.svelte';
   import { openPlayForm, toPlayedGame, type PlayDraft } from '../../lib/play-draft.ts';
+  import { gameHash } from '../../lib/game-link.ts';
+  import { library } from '../../lib/library.svelte.ts';
+  import { formatNumber } from '../../lib/formats.ts';
+  import { formatMinutes, playersLabel } from '../../lib/labels.ts';
+  import { share } from '../../lib/share.ts';
   import { playNowHash } from '../../lib/shelf.ts';
   import { shortRange } from './explain.ts';
   import ResultNotes from './ResultNotes.svelte';
@@ -13,6 +18,7 @@
     isDetailed,
     canDecide,
     ondecide,
+    onskip,
     onpeople,
   }: {
     result: RecommendationResult;
@@ -22,6 +28,7 @@
     isDetailed: boolean;
     canDecide: boolean;
     ondecide: () => void;
+    onskip: () => void;
     /** Missing where the questions are already on the screen. */
     onpeople?: (() => void) | undefined;
   } = $props();
@@ -30,10 +37,18 @@
   const { game, specs } = $derived(result);
   const playNow = $derived(playNowHash(game));
   const lead = $derived(result.reasons[0]?.message);
+  const propose = () =>
+    void share({
+      title: game.title,
+      text: `¿Jugamos hoy a ${game.title}? ${[
+        playersLabel(specs.min_players, specs.max_players),
+        specs.duration_min && formatMinutes(specs.duration_min),
+      ].filter(Boolean).join(', ')}`.trim(),
+    });
   const facts = $derived([
     ['Jugadores', shortRange(specs.min_players, specs.max_players)],
-    ['Minutos', specs.duration_min?.toLocaleString('es')],
-    ['Dificultad', specs.weight?.toLocaleString('es', { maximumFractionDigits: 1 })],
+    ['Minutos', specs.duration_min === null ? null : formatNumber(specs.duration_min)],
+    ['Dificultad', specs.weight === null ? null : formatNumber(specs.weight, 'rounded')],
   ] as const);
 </script>
 
@@ -60,6 +75,11 @@
         Apuntar partida
       </button>
     {/if}
+    <div class="more">
+      <button type="button" onclick={propose}>Proponerlo</button>
+      {#if library.shelved.has(game.id)}<a href={gameHash(game.id)}>Ver ficha</a>{/if}
+      <button type="button" onclick={onskip}>Hoy no</button>
+    </div>
   </div>
 
   <div class="tiles">
@@ -91,6 +111,22 @@
 </article>
 
 <style>
+  .more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.25rem;
+  }
+
+  .more > * {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    cursor: pointer;
+  }
+
   .best {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

@@ -130,7 +130,7 @@
     {#if action.error}<p class="text-danger" role="alert">{action.error}</p>{/if}
     <div class="flex flex-wrap gap-3">
       <button class="btn" disabled={!isReady || action.busy}>
-        {room ? 'Guardar' : isLocal ? 'Repartir las cartas' : 'Crear la sala'}
+        {action.busy ? 'Un momento…' : room ? 'Guardar' : isLocal ? 'Repartir las cartas' : 'Crear la sala'}
       </button>
       {#if room}
         <button type="button" class="btn btn-quiet" onclick={() => onsaved?.()}>Cancelar</button>

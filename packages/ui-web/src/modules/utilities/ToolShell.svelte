@@ -11,9 +11,11 @@
 <script lang="ts" generics="S, A">
   import type { Snippet } from 'svelte';
   import { LocalBoard, type Board, type Logic } from '../../lib/board.svelte.ts';
+  import LoadFailed from '../../lib/components/LoadFailed.svelte';
   import SoundButton from '../../lib/components/SoundButton.svelte';
   import ToolHeader from '../../lib/components/ToolHeader.svelte';
   import { toolboxHash, type TableTool } from '../../lib/toolbox-view.ts';
+  import { keepAwake } from '../../lib/wake-lock.ts';
 
   const {
     title,
@@ -37,6 +39,8 @@
 
   const ALONE: Crew = { me: '', names: null };
   let isSharing = $state(false);
+  // Nobody touches the phone while it is somebody else's turn.
+  $effect(keepAwake);
   // svelte-ignore state_referenced_locally
   const opening = LocalBoard.open(tool, logic, seed);
 </script>
@@ -74,5 +78,7 @@
 {#if isSharing}
   {#await import('../../lib/live/LiveDoor.svelte') then { default: LiveDoor }}
     <LiveDoor {game} onclose={() => (isSharing = false)} />
+  {:catch}
+    <LoadFailed onclose={() => (isSharing = false)} />
   {/await}
 {/if}

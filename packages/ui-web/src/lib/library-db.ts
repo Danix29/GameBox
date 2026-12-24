@@ -11,6 +11,7 @@ import {
 } from '@gamebox/core';
 import { listGuestTables, type GameBoxDatabase, type OutboxEntry } from './db.ts';
 import { isNetworkError } from './errors.ts';
+import { replaceRows } from './table-writes.ts';
 
 /** The server side of the sync. Tests replace it with a fake. */
 export interface LibraryRemote {
@@ -30,6 +31,8 @@ const gameKey = (id: string) => `game:${id}`;
 
 /** Prepares the device for an account and forgets whatever another one left behind. */
 export async function ensureOwner(db: GameBoxDatabase, profileId: string): Promise<void> {
+  // Nearly always. Locking every table would hold back whoever is already reading them.
+  if (await isOwner(db, profileId)) return;
   await db.transaction('rw', db.tables, async () => {
     if (await isOwner(db, profileId)) return;
     // The profile was read a moment ago for this same account.
@@ -172,10 +175,8 @@ async function deleteCovers(db: GameBoxDatabase, remote: LibraryRemote) {
 
 /** Sends the queue, games before the items that use them. Returns whether the server won any. */
 async function pushOutbox(db: GameBoxDatabase, remote: LibraryRemote, report: SyncReport) {
-  const queued = [
-    ...(await db.sync_outbox.where('type').equals('game').toArray()),
-    ...(await db.sync_outbox.where('type').equals('item').toArray()),
-  ];
+  // By type, and `game` goes before `item`.
+  const queued = await db.sync_outbox.where('type').anyOf('game', 'item').toArray();
   let serverWon = false;
   for (let start = 0; start < queued.length; start += PUSH_BATCH_MAX) {
     const batch = queued.slice(start, start + PUSH_BATCH_MAX);
@@ -184,15 +185,18 @@ async function pushOutbox(db: GameBoxDatabase, remote: LibraryRemote, report: Sy
       batch.flatMap((entry) => (entry.type === 'item' ? [entry.payload] : [])),
     );
     const sent = new Map(batch.map((entry): [string, OutboxEntry] => [entry.key, entry]));
+    const answered: OutboxEntry[] = [];
+    for (const { type, id, status, reason } of results) {
+      const entry = sent.get(`${type}:${id}`);
+      if (!entry) continue;
+      if (status === 'rejected') report.rejected.push({ type, reason: reason ?? 'unknown' });
+      if (status !== 'ok') serverWon = true;
+      answered.push(entry);
+    }
     await db.transaction('rw', db.sync_outbox, async () => {
-      for (const { type, id, status, reason } of results) {
-        const entry = sent.get(`${type}:${id}`);
-        if (!entry) continue;
-        if (status === 'rejected') report.rejected.push({ type, reason: reason ?? 'unknown' });
-        if (status !== 'ok') serverWon = true;
-        const current = await db.sync_outbox.get(entry.key);
-        if (current?.version === entry.version) await db.sync_outbox.delete(entry.key);
-      }
+      const current = await db.sync_outbox.bulkGet(answered.map(({ key }) => key));
+      const done = answered.filter(({ version }, index) => current[index]?.version === version);
+      await db.sync_outbox.bulkDelete(done.map(({ key }) => key));
     });
   }
   return serverWon;
@@ -223,41 +227,45 @@ async function applyDelta(
     const queue = await db.sync_outbox.toArray();
     const queued = new Set(queue.map((entry) => entry.key));
     const canReplaceGame = (id: string) => !queued.has(gameKey(id));
-
-    if (isFull) {
-      const needed = new Set(
-        queue.flatMap((entry) => (entry.type === 'item' ? [entry.payload.game_id] : [])),
-      );
-      const isObsolete = (id: string) => canReplaceGame(id) && !needed.has(id);
-      await db.user_library_items.filter((item) => !queued.has(itemKey(item.id))).delete();
-      await db.games.filter((game) => isObsolete(game.id)).delete();
-      await db.game_crossplay_matrix.filter((row) => isObsolete(row.game_id)).delete();
-      await db.game_translations.filter((row) => isObsolete(row.game_id)).delete();
-    }
+    const needed = new Set(
+      queue.flatMap((entry) => (entry.type === 'item' ? [entry.payload.game_id] : [])),
+    );
+    const isObsolete = (id: string) => canReplaceGame(id) && !needed.has(id);
 
     const games = delta.games.filter((game) => canReplaceGame(game.id));
-    const gameIds = games.map((game) => game.id);
-    await db.game_crossplay_matrix.where('game_id').anyOf(gameIds).delete();
-    await db.game_translations.where('game_id').anyOf(gameIds).delete();
-    await db.games.bulkPut(games);
-    await db.game_crossplay_matrix.bulkPut(
-      delta.crossplay.filter((row) => canReplaceGame(row.game_id)),
-    );
-    await db.game_translations.bulkPut(
-      delta.translations.filter((row) => canReplaceGame(row.game_id)),
-    );
-    await db.platforms.bulkPut(delta.platforms);
-
+    const gameIds = games.map(({ id }) => id);
+    const crossplay = delta.crossplay.filter((row) => canReplaceGame(row.game_id));
+    const translations = delta.translations.filter((row) => canReplaceGame(row.game_id));
     const items = delta.items.filter((item) => !queued.has(itemKey(item.id)));
-    await db.user_library_items.bulkPut(items.filter((item) => item.deleted_at === null));
-    await db.user_library_items.bulkDelete(
-      items.filter((item) => item.deleted_at !== null).map((item) => item.id),
+
+    // What the answer speaks about: everything, or only the rows it brings.
+    const [knownGames, knownCrossplay, knownTranslations, knownItems] = await Promise.all(
+      isFull
+        ? [
+            db.games.filter(({ id }) => isObsolete(id)).toArray(),
+            db.game_crossplay_matrix.filter((row) => isObsolete(row.game_id)).toArray(),
+            db.game_translations.filter((row) => isObsolete(row.game_id)).toArray(),
+            db.user_library_items.filter(({ id }) => !queued.has(itemKey(id))).toArray(),
+          ]
+        : [
+            db.games.where('id').anyOf(gameIds).toArray(),
+            db.game_crossplay_matrix.where('game_id').anyOf(gameIds).toArray(),
+            db.game_translations.where('game_id').anyOf(gameIds).toArray(),
+            db.user_library_items.where('id').anyOf(items.map(({ id }) => id)).toArray(),
+          ],
     );
-    // Shelves of groups this person has left or been removed from.
+    await replaceRows(db.games, knownGames, games);
+    await replaceRows(db.game_crossplay_matrix, knownCrossplay, crossplay);
+    await replaceRows(db.game_translations, knownTranslations, translations);
+    await replaceRows(db.user_library_items, knownItems, items.filter((item) => item.deleted_at === null));
+    const platformIds = delta.platforms.map(({ id }) => id);
+    await replaceRows(db.platforms, await db.platforms.where('id').anyOf(platformIds).toArray(), delta.platforms);
+
+    // Shelves of groups this person has left or been removed from. The index has only shelves.
     const groups = new Set(delta.group_ids);
-    await db.user_library_items
-      .filter((item) => item.owner_group_id !== null && !groups.has(item.owner_group_id))
-      .delete();
+    const shelves = await db.user_library_items.orderBy('owner_group_id').uniqueKeys();
+    const left = shelves.filter((id) => typeof id === 'string' && !groups.has(id));
+    if (left.length > 0) await db.user_library_items.where('owner_group_id').anyOf(left).delete();
     await db.meta.put({ key: 'cursor', value: delta.cursor });
   });
 }

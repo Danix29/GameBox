@@ -5,6 +5,7 @@
   import { listenToInbox } from '../inbox-channel.ts';
   import { librarySync } from '../library-sync.svelte.ts';
   import { noticeHash } from '../notice-link.ts';
+  import { whenLabel } from '../labels.ts';
   import { markRead } from '../plays-api.ts';
   import Celebration from './Celebration.svelte';
   import Icon from './Icon.svelte';
@@ -13,7 +14,6 @@
   const { profileId }: { profileId: string } = $props();
 
   const BADGE_MAX = 9;
-  const when = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
   let isOpen = $state(false);
   const reading = new Action();
@@ -23,7 +23,13 @@
   );
 
   $effect(() => activity.connect());
-  $effect(() => listenToInbox(profileId, () => void librarySync.request()));
+  // On the icon of the installed app, where the system allows it.
+  $effect(() => {
+    if (!('setAppBadge' in navigator)) return;
+    navigator.setAppBadge(unread).catch(() => undefined);
+    return () => void navigator.clearAppBadge().catch(() => undefined);
+  });
+  $effect(() => listenToInbox(profileId, () => void librarySync.request(), () => void librarySync.onconnected()));
 
   /** On the server first, so that the other devices know too. */
   const read = (ids: string[] | null) =>
@@ -87,7 +93,7 @@
                   {notice.title}{#if notice.read_at === null}<span class="sr-only"> (sin leer)</span>{/if}
                 </span>
                 <span class="break-words">{notice.body}</span>
-                <span class="hint">{when.format(new Date(notice.created_at))}</span>
+                <span class="hint">{whenLabel(new Date(notice.created_at), new Date())}</span>
               </a>
             </li>
           {/each}

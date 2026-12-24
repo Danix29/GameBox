@@ -1,8 +1,10 @@
 import type { TinderVoteKind } from '@gamebox/core';
+import { isReduced } from './spring.ts';
 
 export type Effect = TinderVoteKind | 'match' | 'handoff' | 'roll' | 'tap' | 'alarm';
 
 const STORAGE_KEY = 'gamebox.tinder-sound';
+const VIBRATION_KEY = 'gamebox.vibration';
 
 interface Note {
   /** Hertz, and where it slides to. */
@@ -49,6 +51,8 @@ const PATTERNS: Readonly<Record<Effect, number | number[]>> = {
   match: [30, 50, 30, 50, 120],
 };
 
+/** Longer than any sound. */
+const REST_MS = 2000;
 /** Peak volume. Pure tones sound louder than they are. */
 const VOLUME = 0.14;
 
@@ -71,28 +75,41 @@ function playNotes(audio: AudioContext, notes: readonly Note[]): void {
   }
 }
 
-function readChoice(): boolean {
+function readChoice(key: string, fallback: boolean): boolean {
   try {
-    return localStorage.getItem(STORAGE_KEY) === 'on';
+    const saved = localStorage.getItem(key);
+    return saved === null ? fallback : saved === 'on';
   } catch {
-    return false;
+    return fallback;
+  }
+}
+
+function saveChoice(key: string, isOn: boolean): void {
+  try {
+    localStorage.setItem(key, isOn ? 'on' : 'off');
+  } catch {
+    // The choice lasts until the page closes.
   }
 }
 
 /** Sound made on the spot, without files, and vibration where there is any. Neither can fail. */
 class Effects {
   /** Off until someone asks for it: people play with others around. */
-  soundOn = $state(readChoice());
+  soundOn = $state(readChoice(STORAGE_KEY, false));
+  vibrationOn = $state(readChoice(VIBRATION_KEY, true));
   #audio: AudioContext | undefined;
+  #rest: ReturnType<typeof setTimeout> | undefined;
 
   toggleSound(): void {
     this.soundOn = !this.soundOn;
-    try {
-      localStorage.setItem(STORAGE_KEY, this.soundOn ? 'on' : 'off');
-    } catch {
-      // The choice lasts until the page closes.
-    }
+    saveChoice(STORAGE_KEY, this.soundOn);
     if (this.soundOn) this.play('yes');
+  }
+
+  toggleVibration(): void {
+    this.vibrationOn = !this.vibrationOn;
+    saveChoice(VIBRATION_KEY, this.vibrationOn);
+    this.#vibrate('yes');
   }
 
   play(effect: Effect): void {
@@ -102,15 +119,22 @@ class Effects {
       this.#audio ??= new AudioContext();
       if (this.#audio.state === 'suspended') void this.#audio.resume();
       playNotes(this.#audio, SOUNDS[effect]);
+      this.#restLater(this.#audio);
     } catch (error) {
       console.warn('No sound on this device', error);
     }
   }
 
+  /** An open audio channel keeps part of the phone awake, also in silence. */
+  #restLater(audio: AudioContext): void {
+    clearTimeout(this.#rest);
+    this.#rest = setTimeout(() => void audio.suspend().catch(() => undefined), REST_MS);
+  }
+
   #vibrate(effect: Effect): void {
     // Before the first tap the browser refuses, and says so in the console.
     if (!('vibrate' in navigator) || navigator.userActivation?.hasBeenActive === false) return;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!this.vibrationOn || isReduced()) return;
     navigator.vibrate(PATTERNS[effect]);
   }
 }

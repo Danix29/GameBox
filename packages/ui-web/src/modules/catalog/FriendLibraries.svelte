@@ -6,6 +6,9 @@
   import { indexCatalog, type Catalog } from '../../lib/catalog-index.ts';
   import LibraryView from './LibraryView.svelte';
   import { loadPeople, type Person } from '../../lib/people.ts';
+  import Switch from '../../lib/components/Switch.svelte';
+  import { countLabel } from '../../lib/labels.ts';
+  import { library } from '../../lib/library.svelte.ts';
 
   let people = $state.raw<Person[] | null>(null);
   let personId = $state('');
@@ -14,18 +17,32 @@
 
   const person = $derived(people?.find(({ id }) => id === personId));
 
-  loadPeople(session.profile?.id ?? '').then(
-    (list) => {
-      people = list.filter(({ isGhost }) => !isGhost);
-      personId = people[0]?.id ?? '';
-    },
-    (reason: unknown) => {
+  /** To know what to ask for. */
+  let onlyNew = $state(false);
+  $effect(() => library.connect());
+  const shared = $derived(shelf?.items.filter(({ game_id, deleted_at }) => deleted_at === null && library.shelved.has(game_id)).length ?? 0);
+  const shown = $derived(onlyNew ? shelf?.items.filter(({ game_id }) => !library.shelved.has(game_id)) : shelf?.items);
+
+  let attempt = $state(0);
+
+  async function load() {
+    error = '';
+    try {
+      const list = (await loadPeople(session.profile?.id ?? '')).filter(({ isGhost }) => !isGhost);
+      if (!list.some(({ id }) => id === personId)) personId = list[0]?.id ?? '';
+      people = list;
+    } catch (reason) {
       error = toUserMessage(reason);
-    },
-  );
+    }
+  }
+  void load();
+
+  const retry = () => (people ? (attempt += 1) : void load());
 
   $effect(() => {
     const id = personId;
+    // Asking again for the same person is a new attempt.
+    void attempt;
     if (!id) return;
     shelf = null;
     error = '';
@@ -44,6 +61,8 @@
   });
 </script>
 
+<svelte:window ononline={() => error && retry()} />
+
 {#if people?.length === 0}
   <div class="grid justify-items-start gap-3">
     <p>Aquí verás los juegos de tus amigos y de la gente de tus grupos.</p>
@@ -59,14 +78,23 @@
 {/if}
 
 {#if error}
-  <p class="text-danger" role="alert">{error}</p>
+  <div class="grid justify-items-start gap-3" role="alert">
+    <p class="text-danger">{error}</p>
+    <button class="btn btn-quiet" onclick={retry}>Volver a intentarlo</button>
+  </div>
 {:else if shelf && person}
+  {#if shared > 0}
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-x-6">
+      <p class="hint">{countLabel(shared, 'juego lo tenéis', 'juegos los tenéis')} los dos.</p>
+      <Switch label="Solo los que no tengo" checked={onlyNew} onchange={(checked) => (onlyNew = checked)} />
+    </div>
+  {/if}
   {#key personId}
     <LibraryView
-      items={shelf.items}
+      items={shown ?? []}
       catalog={shelf.catalog}
       canEdit={false}
-      emptyMessage="{person.name} no comparte ningún juego contigo."
+      emptyMessage={onlyNew ? `Tienes todos los juegos de ${person.name}.` : `${person.name} no comparte ningún juego contigo.`}
     />
   {/key}
 {:else if people === null || personId}

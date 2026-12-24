@@ -1,3 +1,9 @@
+<script module lang="ts">
+  /** Coming and going between sections is not a reason to work them all out again. */
+  const REVIEW_MS = 10 * 60_000;
+  let reviewedAt = 0;
+</script>
+
 <script lang="ts">
   import type { PlaySession } from '@gamebox/core';
   import { activity } from '../../lib/activity.svelte.ts';
@@ -37,7 +43,10 @@
       console.warn('Achievements will be reviewed next time', error);
     }
   }
-  void reviewAchievements();
+  if (Date.now() - reviewedAt > REVIEW_MS) {
+    reviewedAt = Date.now();
+    void reviewAchievements();
+  }
 </script>
 
 <svelte:window onhashchange={() => (hash = location.hash)} />

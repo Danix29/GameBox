@@ -6,6 +6,7 @@ import type {
   SubscriptionSource,
   Visibility,
 } from '@gamebox/core/constants';
+import { formatDate, formatNumber } from './formats.ts';
 
 export { MOTIVATION_LABELS } from '@gamebox/core/constants';
 
@@ -90,8 +91,33 @@ export const options = <K extends string>(labels: Record<K, string>): [K, string
 
 export function playersLabel(min: number | null, max: number | null): string | null {
   if (min === null && max === null) return null;
-  if (min === null) return `Hasta ${max}`;
-  if (max === null) return `Desde ${min}`;
+  if (min === null) return `Hasta ${max} jugadores`;
+  if (max === null) return `${min} jugadores o más`;
   if (min === max) return min === 1 ? '1 jugador' : `${min} jugadores`;
   return `${min} a ${max} jugadores`;
+}
+
+export function formatMinutes(minutes: number): string {
+  if (minutes < 60) return `${minutes}\u00a0min`;
+  const rest = minutes % 60;
+  return `${Math.floor(minutes / 60)}\u00a0h${rest ? ` ${rest}\u00a0min` : ''}`;
+}
+
+/** "1 juego", "3 juegos". */
+export const countLabel = (count: number, one: string, many: string): string =>
+  `${formatNumber(count)} ${count === 1 ? one : many}`;
+
+let relative: Intl.RelativeTimeFormat | undefined;
+const MINUTE = 60_000;
+
+/** «Hace 5 minutos», «ayer»; from a week on, the date. */
+export function whenLabel(date: Date, now: Date): string {
+  relative ??= new Intl.RelativeTimeFormat('es', { numeric: 'auto' });
+  const minutes = Math.max(0, Math.round((now.getTime() - date.getTime()) / MINUTE));
+  if (minutes < 1) return 'ahora mismo';
+  if (minutes < 60) return relative.format(-minutes, 'minute');
+  const midnight = (day: Date) => Date.UTC(day.getFullYear(), day.getMonth(), day.getDate());
+  const days = Math.round((midnight(now) - midnight(date)) / (24 * 60 * MINUTE));
+  if (days === 0) return relative.format(-Math.round(minutes / 60), 'hour');
+  return days < 7 ? relative.format(-days, 'day') : formatDate(date, 'day');
 }

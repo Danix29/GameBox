@@ -9,14 +9,18 @@ import {
 } from '@gamebox/core';
 import { liveQuery } from 'dexie';
 import { db } from './db.ts';
+import { shareView } from './shared-view.ts';
 
 async function readMetrics(): Promise<Partial<AchievementMetrics>> {
   const stored = await db.meta.get('metrics');
   return achievementMetricsSchema.safeParse(JSON.parse(stored?.value ?? '{}')).data ?? {};
 }
 
-const newestFirst = <T extends { created_at: string }>(rows: T[]): T[] =>
-  rows.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+const newestFirst = <T extends { created_at: string }>(rows: readonly T[]): T[] =>
+  rows
+    .map((row) => ({ row, at: Date.parse(row.created_at) }))
+    .sort((a, b) => b.at - a.at)
+    .map(({ row }) => row);
 
 /** Live view of ratings, achievements, loans and notices on this device. */
 class ActivityView {
@@ -29,7 +33,7 @@ class ActivityView {
   notices = $state.raw<readonly AppNotification[]>([]);
 
   /** Call from an effect: returns the function that stops listening. */
-  connect(): () => void {
+  readonly connect = shareView(() => {
     const onError = (error: unknown) => console.error(error);
     const subscriptions = [
       liveQuery(() => db.player_ratings.toArray()).subscribe((rows) => (this.ratings = rows), onError),
@@ -52,7 +56,7 @@ class ActivityView {
       ),
     ];
     return () => subscriptions.forEach((subscription) => subscription.unsubscribe());
-  }
+  });
 }
 
 export const activity = new ActivityView();

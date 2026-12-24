@@ -271,5 +271,5 @@ describe('cover compression', () => {
 
 it('describes player counts', () => {
   expect([[1, 1], [2, 2], [3, 6], [null, 4], [2, null], [null, null]].map(([min = null, max = null]) => playersLabel(min, max)))
-    .toEqual(['1 jugador', '2 jugadores', '3 a 6 jugadores', 'Hasta 4', 'Desde 2', null]);
+    .toEqual(['1 jugador', '2 jugadores', '3 a 6 jugadores', 'Hasta 4 jugadores', '2 jugadores o más', null]);
 });

@@ -119,7 +119,14 @@ export class GameNight {
       playerCount: this.players,
     };
   });
-  readonly results = $derived(rankForToday(this.candidates, this.participants, this.filters));
+  /** Not today. It lasts until the page closes. */
+  #skipped = $state.raw<readonly string[]>([]);
+  get skippedCount(): number {
+    return this.#skipped.length;
+  }
+  readonly results = $derived(
+    rankForToday(this.candidates, this.participants, this.filters).filter(({ game }) => !this.#skipped.includes(game.id)),
+  );
 
   // Changes -------------------------------------------------------------------
 
@@ -169,6 +176,18 @@ export class GameNight {
     this.change({ guests: this.setup.guests.filter((guest) => guest.id !== id) });
   }
 
+  skip(gameId: string): void {
+    this.#skipped = [...this.#skipped, gameId];
+  }
+
+  unskipAll(): void {
+    this.#skipped = [];
+  }
+
+  unskip(gameId: string): void {
+    this.#skipped = this.#skipped.filter((id) => id !== gameId);
+  }
+
   /** Never fewer than the people chosen by name. */
   setPlayers(count: number): void {
     const named = this.participants.length;
@@ -177,6 +196,7 @@ export class GameNight {
   }
 
   resetFilters(): void {
+    this.#skipped = [];
     this.#save({ ...this.setup, filters: DEFAULT_SETUP.filters });
   }
 

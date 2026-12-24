@@ -6,7 +6,10 @@
   import ConfirmDialog from '../../lib/components/ConfirmDialog.svelte';
   import CopyCode from '../../lib/components/CopyCode.svelte';
   import { preferences } from '../../lib/preferences.svelte.ts';
+  import { countLabel } from '../../lib/labels.ts';
   import { session } from '../../lib/session.svelte.ts';
+  import { share } from '../../lib/share.ts';
+  import { groupInvite } from './invite.ts';
 
   const ROLES: Record<GroupRole, string> = {
     owner: 'creó el grupo',
@@ -56,6 +59,13 @@
     });
   }
 
+  const invite = () =>
+    void share({
+      title: group.name,
+      text: `Únete a «${group.name}» en GameBox con el código ${group.invite_code}.`,
+      url: groupInvite(group.invite_code),
+    });
+
   const showClaimCode = (ghost: GroupMemberCard) =>
     action.run(async () => {
       claim = { name: ghost.display_name, code: await api.createClaimCode(ghost.id) };
@@ -64,7 +74,10 @@
 
 <article class="panel grid gap-5" aria-labelledby="group-{group.id}">
   <div class="flex flex-wrap items-start justify-between gap-3">
-    <h3 id="group-{group.id}" class="min-w-0 break-words">{group.name}</h3>
+    <div class="min-w-0">
+      <h3 id="group-{group.id}" class="break-words">{group.name}</h3>
+      {#if members}<p class="hint">{countLabel(members.length, 'persona', 'personas')}</p>{/if}
+    </div>
     <button class="btn btn-quiet" onclick={() => (leaving = true)}>
       {isOwner ? 'Borrar grupo' : 'Salir del grupo'}
     </button>
@@ -72,7 +85,10 @@
 
   <div class="grid gap-1">
     <p class="hint">Código para invitar</p>
-    <CopyCode code={group.invite_code} label="Copiar código" />
+    <div class="flex flex-wrap items-center gap-3">
+      <CopyCode code={group.invite_code} label="Copiar código" />
+      <button type="button" class="btn btn-quiet" onclick={invite}>Compartir invitación</button>
+    </div>
   </div>
 
   {#if members === null}

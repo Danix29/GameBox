@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { evaluateAchievements, type Achievement } from '@gamebox/core';
+  import { compareNames, evaluateAchievements, type Achievement } from '@gamebox/core';
+  import { formatDate } from '../../lib/formats.ts';
   import { activity } from '../../lib/activity.svelte.ts';
   import Chip from '../../lib/components/Chip.svelte';
   import ConfirmDialog from '../../lib/components/ConfirmDialog.svelte';
@@ -21,7 +22,6 @@
   let isBuilding = $state(false);
   let deleting = $state.raw<Achievement | null>(null);
 
-  const day = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', year: 'numeric' });
   const wonAt = $derived(
     new Map(activity.unlocked.map(({ achievement_id, unlocked_at }) => [achievement_id, unlocked_at])),
   );
@@ -44,7 +44,7 @@
         (a, b) =>
           Number(wonAt.has(b.id)) - Number(wonAt.has(a.id)) ||
           (progress.get(b.id)?.percent ?? 100) - (progress.get(a.id)?.percent ?? 100) ||
-          a.title.localeCompare(b.title, 'es'),
+          compareNames(a.title, b.title),
       ),
   );
   const won = $derived(shown.filter(({ id }) => wonAt.has(id)).length);
@@ -82,7 +82,7 @@
           <p class="text-sm break-words">{achievement.description}</p>
           <p class="hint">{[TIER_LABELS[achievement.tier], about(achievement)].filter(Boolean).join(', ')}</p>
           {#if wonAt.has(achievement.id)}
-            <p class="hint font-semibold">Conseguido el {day.format(new Date(wonAt.get(achievement.id) ?? 0))}</p>
+            <p class="hint font-semibold">Conseguido el {formatDate(wonAt.get(achievement.id) ?? 0, 'full')}</p>
           {:else}
             <div class="flex items-center gap-2">
               <progress max="100" value={progress.get(achievement.id)?.percent ?? 0} aria-label="Progreso de {achievement.title}"></progress>

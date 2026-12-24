@@ -5,6 +5,9 @@ export const PEN_COLORS = ['var(--ink)', '#e03545', '#f08a1d', '#e8b400', '#1f9d
 export const PEN_NAMES = ['Tinta', 'Rojo', 'Naranja', 'Amarillo', 'Verde', 'Azul', 'Morado', 'Marrón'] as const;
 export const PEN_WIDTHS = [6, 14, 30, 60] as const;
 
+/** Beyond this nobody sees the difference in a line, and the memory keeps growing with the square. */
+const SHARPNESS_MAX = 2;
+
 /** Draws strokes on a canvas. It only adds what is new, so a long drawing costs the same. */
 export class Painter {
   readonly #canvas: HTMLCanvasElement;
@@ -22,7 +25,7 @@ export class Painter {
 
   /** Follows the size and the theme. The whole drawing has to be painted again. */
   fit(): void {
-    const side = Math.round(this.#canvas.clientWidth * Math.min(devicePixelRatio, 3));
+    const side = Math.round(this.#canvas.clientWidth * Math.min(devicePixelRatio, SHARPNESS_MAX));
     if (side > 0 && this.#canvas.width !== side) this.#canvas.width = this.#canvas.height = side;
     const style = getComputedStyle(this.#canvas);
     this.#ground = style.backgroundColor;

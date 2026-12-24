@@ -130,8 +130,11 @@ export type PlaySummaryRow = z.infer<typeof playSummaryRowSchema>;
  * Same sum as get_play_history(). When it differs from the one of the server, a match I used to
  * see is gone and the device has to read them all again.
  */
-export const historyChecksum = (sessionIds: Iterable<string>): number =>
-  [...sessionIds].reduce((sum, id) => sum + Number.parseInt(id.slice(0, 8), 16), 0);
+export function historyChecksum(sessionIds: Iterable<string>): number {
+  let sum = 0;
+  for (const id of sessionIds) sum += Number.parseInt(id.slice(0, 8), 16);
+  return sum;
+}
 
 export interface PlayScope {
   /** The people at the table today. */

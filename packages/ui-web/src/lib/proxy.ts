@@ -70,19 +70,20 @@ function describe(body: FailureBody): string {
   }
 }
 
-const proxyUrl = () => URL.parse(String(import.meta.env['VITE_PROXY_URL'] ?? ''));
+let base: URL | null | undefined;
+const proxyUrl = () => (base ??= URL.parse(String(import.meta.env['VITE_PROXY_URL'] ?? '')));
 export const hasProxy = () => proxyUrl() !== null;
 
 const wait = (seconds: number) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
 
 async function call<T>(path: string, schema: z.ZodType<T>, init: RequestInit = {}): Promise<T> {
-  const base = proxyUrl();
-  if (!base) throw new UserError('Esta copia de GameBox no tiene conectados los servicios externos.');
+  const proxy = proxyUrl();
+  if (!proxy) throw new UserError('Esta copia de GameBox no tiene conectados los servicios externos.');
   const { data } = await supabase().auth.getSession();
   if (!data.session) throw new ProxyFailure({ code: 'UNAUTHORIZED' });
 
   for (let attempt = 1; ; attempt += 1) {
-    const response = await fetch(new URL(path, base), {
+    const response = await fetch(new URL(path, proxy), {
       ...init,
       headers: { ...init.headers, Authorization: `Bearer ${data.session.access_token}` },
     });

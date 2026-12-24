@@ -24,6 +24,7 @@
     if (code) typed = code;
   });
   const action = new Action();
+  const isOver = ({ status }: TinderRoomSummary) => status === 'finished' || status === 'cancelled';
   let rooms = $state.raw<TinderRoomSummary[] | null>(null);
   let error = $state('');
   let hasLocalGame = $state(false);
@@ -57,6 +58,24 @@
 </script>
 
 <svelte:window ononline={() => void load()} />
+
+{#snippet list(shown: readonly TinderRoomSummary[])}
+  <ul class="grid gap-2">
+    {#each shown as room (room.id)}
+      <li>
+        <a class="room" href={viewHash({ name: 'room', id: room.id })}>
+          <span class="min-w-0">
+            <span class="block truncate font-semibold">
+              {room.is_host ? 'Tu' : 'La'} {room.mode === 'async' ? 'quedada' : 'sala'}{room.is_host ? '' : ` de ${room.host_name}`}{room.group_name ? ` con ${room.group_name}` : ''}
+            </span>
+            <span class="hint block truncate">{describe(room)}</span>
+          </span>
+          <span class="status">{STATUS[room.status]}</span>
+        </a>
+      </li>
+    {/each}
+  </ul>
+{/snippet}
 
 <h1 class="mb-5">Tinder</h1>
 
@@ -92,37 +111,34 @@
   <form class="panel grid gap-3" onsubmit={join}>
     <label class="field">
       ¿Te han pasado un código?
-      <input class="input" bind:value={typed} maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="10 letras y números" required />
+      <input class="input" bind:value={typed} maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="10 letras y números" required />
     </label>
     <p class="hint">En la sala verán tu nombre y, al terminar, tus votos.</p>
     {#if action.error}<p class="text-danger" role="alert">{action.error}</p>{/if}
-    <button class="btn justify-self-start" disabled={action.busy}>Entrar en la sala</button>
+    <button class="btn justify-self-start" disabled={action.busy}>{action.busy ? 'Entrando…' : 'Entrar en la sala'}</button>
   </form>
 
   <section class="grid gap-3" aria-labelledby="rooms-title">
     <h2 id="rooms-title">Tus salas</h2>
     {#if error}
-      <p class="hint" role="status">{error}</p>
+      <div class="grid justify-items-start gap-3" role="status">
+        <p class="hint">{error}</p>
+        <button type="button" class="btn btn-quiet" onclick={() => void load()}>Volver a intentarlo</button>
+      </div>
     {:else if rooms === null}
       <p class="text-muted" role="status">Buscando tus salas…</p>
     {:else if rooms.length === 0}
       <p class="text-muted">Todavía no has jugado ninguna.</p>
     {:else}
-      <ul class="grid gap-2">
-        {#each rooms as room (room.id)}
-          <li>
-            <a class="room" href={viewHash({ name: 'room', id: room.id })}>
-              <span class="min-w-0">
-                <span class="block truncate font-semibold">
-                  {room.is_host ? 'Tu' : 'La'} {room.mode === 'async' ? 'quedada' : 'sala'}{room.is_host ? '' : ` de ${room.host_name}`}{room.group_name ? ` con ${room.group_name}` : ''}
-                </span>
-                <span class="hint block truncate">{describe(room)}</span>
-              </span>
-              <span class="status">{STATUS[room.status]}</span>
-            </a>
-          </li>
-        {/each}
-      </ul>
+      {const open = $derived(rooms.filter((room) => !isOver(room)))}
+      {const over = $derived(rooms.filter(isOver))}
+      {#if open.length > 0}{@render list(open)}{:else}<p class="text-muted">No tienes ninguna en marcha.</p>{/if}
+      {#if over.length > 0}
+        <details open={open.length === 0}>
+          <summary class="w-fit cursor-pointer py-1 font-semibold">Terminadas ({over.length})</summary>
+          <div class="mt-3">{@render list(over)}</div>
+        </details>
+      {/if}
     {/if}
   </section>
 </div>

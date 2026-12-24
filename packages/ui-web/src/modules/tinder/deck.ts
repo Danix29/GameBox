@@ -31,7 +31,7 @@ export interface RankedCard {
 }
 
 export function gatherRoomCandidates(pool: TinderPool): RecommenderCandidate[] {
-  const { games, crossplay } = indexCatalog({ ...pool, translations: [] });
+  const { games, crossplay } = indexCatalog(pool);
   const plays = readPlaySummaries(pool.plays);
   const owned = buildRecommenderCandidates({
     items: pool.copies,

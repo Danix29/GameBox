@@ -7,6 +7,7 @@
     createLeague,
     KNOCKOUT_MAX,
     LEAGUE_MAX,
+    rankLeague,
     recordResult,
     type Bracket,
     type TournamentMatch,
@@ -19,6 +20,7 @@
   import Switch from '../../lib/components/Switch.svelte';
   import { effects } from '../../lib/effects.svelte.ts';
   import { UserError } from '../../lib/errors.ts';
+  import { share } from '../../lib/share.ts';
   import KnockoutView from './KnockoutView.svelte';
   import LeagueView from './LeagueView.svelte';
   import PeoplePicker from './PeoplePicker.svelte';
@@ -41,6 +43,19 @@
   let people = $state.raw<PersonRef[]>([...crowd]);
   let isShuffled = $state(true);
   const creating = new Action();
+  const progressOf = ({ matches }: Bracket) => {
+    // A bye has no rival: nobody plays it.
+    const real = matches.filter(({ home, away, winner: won }) => !(won !== null && (home === null || away === null)));
+    return `${real.filter(({ home_score }) => home_score !== null).length} de ${real.length} partidos jugados`;
+  };
+  function shareTable({ title: name, bracket }: Row) {
+    const champion = championOf(bracket);
+    const lines =
+      bracket.format === 'league'
+        ? rankLeague(bracket).map(({ player, points }, index) => `${index + 1}. ${player.name}, ${points} puntos`)
+        : [progressOf(bracket)];
+    void share({ title: name, text: [champion ? `${name}: gana ${champion.name}` : name, ...lines].join('\n') });
+  }
 
   const create = (event: SubmitEvent) => {
     event.preventDefault();
@@ -69,6 +84,7 @@
   {const champion = $derived(championOf(open.bracket))}
   <div class="mb-4 flex flex-wrap items-center gap-3">
     <h2 class="min-w-0 flex-1 basis-48 break-words">{open.title}</h2>
+    <button type="button" class="btn btn-quiet" onclick={() => shareTable(open)}>Compartir</button>
     <button type="button" class="btn btn-quiet" onclick={() => (openId = null)}>Todos los torneos</button>
   </div>
   {#if champion}
@@ -95,7 +111,7 @@
         <h2 class="text-lg break-words">{row.title}</h2>
         <p class="hint">
           {row.bracket.format === 'knockout' ? 'Eliminatoria' : 'Liga'} de {row.bracket.players.length}.
-          {champion ? `Ganó ${champion.name}` : 'En juego'}
+          {champion ? `Ganó ${champion.name}` : progressOf(row.bracket)}
         </p>
         <div class="flex gap-2">
           <button type="button" class="btn" aria-label="Abrir {row.title}" onclick={() => (openId = row.id)}>Abrir</button>
@@ -107,14 +123,14 @@
 {/if}
 
 {#if isCreating}
-  <Modal title="Crear torneo" onclose={() => (isCreating = false)}>
+  <Modal title="Crear torneo" isDirty={title.trim() !== ''} onclose={() => (isCreating = false)}>
     <form class="grid gap-5" onsubmit={create}>
       <label class="field">Nombre<input class="input" bind:value={title} maxlength="80" autocomplete="off" required /></label>
       <div class="flex flex-wrap gap-2" role="group" aria-label="Formato">
         <Chip pressed={format === 'knockout'} onclick={() => (format = 'knockout')}>Eliminatoria</Chip>
-        <Chip pressed={format === 'league'} onclick={() => (format = 'league')}>Liga, todos contra todos</Chip>
+        <Chip pressed={format === 'league'} onclick={() => ((format = 'league'), (people = people.slice(0, LEAGUE_MAX)))}>Liga, todos contra todos</Chip>
       </div>
-      <PeoplePicker label="Participantes ({people.length})" {crowd} chosen={people} max={KNOCKOUT_MAX} onchange={(next) => (people = next)} />
+      <PeoplePicker label="Participantes ({people.length})" {crowd} chosen={people} max={format === 'knockout' ? KNOCKOUT_MAX : LEAGUE_MAX} onchange={(next) => (people = next)} />
       <Switch
         label="Sortear los cruces"
         hint="Si no, se respeta el orden de la lista y los primeros se cruzan más tarde."
