@@ -49,7 +49,7 @@
           lent_to_name: isLent && !draft.lent_to_profile_id ? text(draft.lent_to_name) : null,
         },
       ]);
-      void librarySync.request();
+      void librarySync.request('library');
       toasts.show('Cambios guardados.');
       ondone();
     });
@@ -60,10 +60,10 @@
     action.run(async () => {
       const latest = (await db.user_library_items.get(item.id)) ?? item;
       await deleteItem(db, latest);
-      void librarySync.request();
+      void librarySync.request('library');
       const restore = async () => {
         await saveItems(db, [{ ...latest, client_updated_at: new Date().toISOString(), deleted_at: null }]);
-        void librarySync.request();
+        void librarySync.request('library');
       };
       toasts.show(`Has quitado ${title}.`, { label: 'Deshacer', run: () => void restore() });
       ondone();

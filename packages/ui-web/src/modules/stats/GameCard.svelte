@@ -3,6 +3,7 @@
   import { WEIGHT_LABELS } from './labels.ts';
   import { formatMinutes } from '../../lib/labels.ts';
   import { summarizeGame } from './summary.ts';
+  import { formatNumber } from '../../lib/formats.ts';
 
   const {
     game,
@@ -16,7 +17,7 @@
     [
       ['Partidas', String(summary.plays)],
       ['Suele durar', summary.avgMinutes !== null && formatMinutes(summary.avgMinutes)],
-      ['Gusta', summary.avgFun !== null && `${summary.avgFun.toLocaleString('es')} de 5`],
+      ['Gusta', summary.avgFun !== null && `${formatNumber(summary.avgFun)} de 5`],
       ['Os parece', summary.avgWeight !== null && WEIGHT_LABELS[Math.round(summary.avgWeight) - 1]],
     ].flatMap(([label, value]) => (label && value ? [{ label, value }] : [])),
   );

@@ -71,7 +71,7 @@
           { ...destination, visibility },
           (message) => (progress = message),
         );
-        void librarySync.request();
+        void librarySync.request('library');
         scan.clear();
         notice = added === 1 ? 'Hemos añadido 1 juego.' : `Hemos añadido ${added} juegos.`;
         if (repeated > 0) notice += repeated === 1 ? ' 1 ya estaba.' : ` ${repeated} ya estaban.`;

@@ -4,6 +4,7 @@
     isHeld,
     resolveOwnedSpecs,
     type CrossplayEntry,
+    type GameTranslation,
     type LibraryItem,
   } from '@gamebox/core';
   import { Action } from '../../lib/action.svelte.ts';
@@ -18,6 +19,7 @@
   import CrossplayEditor from './CrossplayEditor.svelte';
   import BorrowPanel from './BorrowPanel.svelte';
   import ItemForm from './ItemForm.svelte';
+  import { formatDate, formatNumber } from '../../lib/formats.ts';
   import {
     countLabel,
     formatMinutes,
@@ -31,7 +33,7 @@
     TABLE_SPACE_LABELS,
     TEXT_DEPENDENCY_LABELS,
   } from '../../lib/labels.ts';
-  import { library } from '../../lib/library.svelte.ts';
+  import { library, watchTranslations } from '../../lib/library.svelte.ts';
   import Modal from '../../lib/components/Modal.svelte';
   import LoadFailed from '../../lib/components/LoadFailed.svelte';
   import { openPlayForm, toPlayedGame } from '../../lib/play-draft.ts';
@@ -69,7 +71,11 @@
   const game = $derived(catalog.games.get(item.game_id));
   const parent = $derived(catalog.games.get(game?.parent_game_id ?? ''));
   const matrix = $derived(catalog.crossplay.get(item.game_id) ?? []);
-  const translations = $derived(catalog.translations.get(item.game_id) ?? []);
+  /** Null until they have been read from this device. A friend's shelf brings its own. */
+  let stored = $state.raw<GameTranslation[] | null>(null);
+  $effect(() => (catalog.translations ? undefined : watchTranslations(item.game_id, (rows) => (stored = rows))));
+  const translations = $derived((catalog.translations ? catalog.translations.get(item.game_id) : stored) ?? []);
+  const spanish = $derived(translations.find(({ lang }) => lang === 'es')?.description ?? '');
   const description = $derived(pickDescription(translations));
   const expansions = $derived(
     items.flatMap((other) => {
@@ -89,7 +95,6 @@
 
   /** An expansion that cannot be played alone is a match of its base game. */
   const played = $derived(game && !game.standalone_playable && parent ? parent : game);
-  const day = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long', year: 'numeric' });
   $effect(() => plays.connect());
   const matches = $derived((plays.sessions ?? []).filter(({ game_id }) => game_id === played?.id));
 
@@ -98,7 +103,7 @@
     const about = [
       playersLabel(specs.min_players, specs.max_players),
       specs.duration_min && formatMinutes(specs.duration_min),
-      specs.weight && `dificultad ${specs.weight.toLocaleString('es')} de 5`,
+      specs.weight && `dificultad ${formatNumber(specs.weight)} de 5`,
     ].filter(Boolean);
     const url = links.find(([, href]) => /boardgamegeek|steampowered/.test(href))?.[1];
     void share({
@@ -119,7 +124,7 @@
       ['Mejor con', game.best_players?.join(', '), true],
       ['Duración', specs.duration_min && formatMinutes(specs.duration_min), true],
       ['Preparación', game.setup_min && formatMinutes(game.setup_min), isAdvanced],
-      ['Dificultad', specs.weight && `${specs.weight.toLocaleString('es')} de 5`, true],
+      ['Dificultad', specs.weight && `${formatNumber(specs.weight)} de 5`, true],
       ['Edad', game.min_age === null ? null : `Desde ${game.min_age} años`, true],
       ['PEGI', game.pegi_rating && String(game.pegi_rating), true],
       ['Cómo se juega', MODES[game.multiplayer_mode], true],
@@ -184,13 +189,13 @@
       );
       if (!match) throw new UserError('IGDB no tiene datos de este juego.');
       await upsertGames([{ ...match, parent_game_id: null }]);
-      await librarySync.request();
+      await librarySync.request('library');
     });
 
   const saveMatrix = () =>
     savingMatrix.run(async () => {
       await setCrossplay(item.game_id, newMatrix);
-      await librarySync.request();
+      await librarySync.request('library');
     });
 
   function closeEditor() {
@@ -202,7 +207,7 @@
 {#if game && isEditing}
   {#await import('./GameEditor.svelte') then { default: GameEditor }}
     <Modal title="Editar {game.title}" {isDirty} onclose={closeEditor}>
-      <GameEditor {game} ondirty={(value) => (isDirty = value)} ondone={closeEditor} />
+      <GameEditor {game} description={spanish} ondirty={(value) => (isDirty = value)} ondone={closeEditor} />
     </Modal>
   {:catch}
     <LoadFailed onclose={closeEditor} />
@@ -243,13 +248,13 @@
           </div>
           <p class="hint">
             {#if matches[0]}
-              {countLabel(matches.length, 'partida apuntada', 'partidas apuntadas')}, la última el {day.format(new Date(matches[0].played_at))}.
+              {countLabel(matches.length, 'partida apuntada', 'partidas apuntadas')}, la última el {formatDate(matches[0].played_at, 'long')}.
               <a class="font-semibold text-ink underline underline-offset-4" href="#/partidas?ver=historial&juego={played?.id}">Verlas</a>
             {:else if plays.sessions}
               Todavía no has apuntado ninguna partida{played === game ? '' : ` de ${played?.title}`}.
             {/if}
           </p>
-          {#if game.is_mine && game.is_custom && canEdit}
+          {#if game.is_mine && game.is_custom && canEdit && stored}
             <button class="btn btn-quiet justify-self-start" onclick={() => (isEditing = true)}>
               Editar ficha
             </button>

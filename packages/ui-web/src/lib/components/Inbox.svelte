@@ -29,7 +29,7 @@
     navigator.setAppBadge(unread).catch(() => undefined);
     return () => void navigator.clearAppBadge().catch(() => undefined);
   });
-  $effect(() => listenToInbox(profileId, () => void librarySync.request()));
+  $effect(() => listenToInbox(profileId, () => void librarySync.request(), () => void librarySync.onconnected()));
 
   /** On the server first, so that the other devices know too. */
   const read = (ids: string[] | null) =>

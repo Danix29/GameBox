@@ -100,7 +100,7 @@
     await action.run(async () => {
       try {
         const message = await task();
-        void librarySync.request();
+        void librarySync.request('library');
         notice = message;
         // A long import goes on after closing, and its result still matters.
         if (!isOpen && message) toasts.show(message);

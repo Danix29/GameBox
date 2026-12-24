@@ -9,6 +9,7 @@
     type Transfer,
   } from '@gamebox/core/hangouts/expenses';
   import type { Hangouts } from '@gamebox/core/hangouts/plans';
+  import { formatDate } from '../../lib/formats.ts';
   import { share } from '../../lib/share.ts';
   import ConfirmDialog from '../../lib/components/ConfirmDialog.svelte';
   import Modal from '../../lib/components/Modal.svelte';
@@ -26,7 +27,6 @@
   const transfers = $derived(simplifyDebts(expenses));
   const balances = $derived(computeBalances(expenses).filter(({ cents }) => cents !== 0));
   const most = $derived(Math.max(1, ...balances.map(({ cents }) => Math.abs(cents))));
-  const day = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' });
 
   const total = $derived(
     expenses.reduce((sum, { kind, amount_cents }) => sum + (kind === 'expense' ? amount_cents : 0), 0),
@@ -120,7 +120,7 @@
             <span class="text-lg font-semibold whitespace-nowrap tabular-nums">{formatEuros(expense.amount_cents)}</span>
           </div>
           <p class="hint break-words">
-            {day.format(new Date(expense.spent_at))}{expense.kind === 'payment'
+            {formatDate(expense.spent_at, 'short')}{expense.kind === 'payment'
               ? ''
               : `. Pagó ${expense.paid_by.name}, entre ${expense.shares.map(({ name }) => name).join(', ')}`}
           </p>

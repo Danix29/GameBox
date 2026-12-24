@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { ACHIEVEMENT_TIERS, RULE_CHILDREN_MAX, type AchievementMetric } from '@gamebox/core';
+  import { ACHIEVEMENT_TIERS, compareNames, RULE_CHILDREN_MAX, type AchievementMetric } from '@gamebox/core';
   import { Action } from '../../lib/action.svelte.ts';
-  import { listGroups } from '../../lib/api.ts';
+  import { loadGroups } from '../../lib/people.ts';
   import Chip from '../../lib/components/Chip.svelte';
   import Icon from '../../lib/components/Icon.svelte';
   import Medal from '../../lib/components/Medal.svelte';
@@ -39,11 +39,11 @@
   const games = $derived(
     [...library.catalog.games.values()]
       .filter(({ parent_game_id }) => parent_game_id === null)
-      .sort((a, b) => a.title.localeCompare(b.title, 'es')),
+      .sort((a, b) => compareNames(a.title, b.title)),
   );
   const metrics = $derived(options(metricsFor(draft) as Record<AchievementMetric, string>));
 
-  listGroups().then(
+  loadGroups().then(
     (list) => (groups = list),
     (error: unknown) => console.warn('No groups to choose from', error),
   );

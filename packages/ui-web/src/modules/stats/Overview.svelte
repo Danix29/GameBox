@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { computeProfileStats } from '@gamebox/core';
+  import { computeCompetitiveStats, computeFamilyStats, listMyMatches } from '@gamebox/core';
   import { activity } from '../../lib/activity.svelte.ts';
   import { library } from '../../lib/library.svelte.ts';
   import { plays } from '../../lib/plays.svelte.ts';
@@ -14,6 +14,7 @@
   import { gameHash } from '../../lib/game-link.ts';
   import Tile from './Tile.svelte';
   import { viewHash } from './view.ts';
+  import { formatNumber } from '../../lib/formats.ts';
 
   const RESCUE_SHOWN = 6;
   const TRENDS_SHOWN = 4;
@@ -33,17 +34,16 @@
   );
   const person = $derived(people.find(({ id }) => id === personId) ?? people[0]);
   const isMe = $derived(person?.id === myId);
-  const stats = $derived(
-    computeProfileStats(sessions, activity.ratings, library.items ?? [], person?.id ?? myId),
-  );
-  const { family, competitive } = $derived(stats);
+  const played = $derived(listMyMatches(sessions, person?.id ?? myId));
+  // Each one is worked out only if it is on the screen.
+  const family = $derived(computeFamilyStats(played, library.items ?? [], person?.id ?? myId));
+  const competitive = $derived(computeCompetitiveStats(played, activity.ratings, person?.id ?? myId));
   const titles = $derived(new Map(listPlayedGames(sessions).map(({ id, title }) => [id, title])));
   const nameOf = (gameId: string) =>
     library.catalog.games.get(gameId)?.title ?? titles.get(gameId) ?? 'Un juego que no puedes ver';
   const months = $derived(playsByMonth(sessions, person?.id ?? myId, new Date()));
   const companions = $derived(listCompanions(sessions, person?.id ?? myId).slice(0, COMPANIONS_SHOWN));
   let showsAllRescue = $state(false);
-  const decimal = (value: number) => value.toLocaleString('es', { minimumFractionDigits: 1 });
 </script>
 
 {#if plays.sessions === null}
@@ -111,7 +111,7 @@
                 id: gameId,
                 name: nameOf(gameId),
                 value: fun,
-                text: `${decimal(fun)} de 5`,
+                text: `${formatNumber(fun, 'tenths')} de 5`,
                 detail: countLabel(total, 'partida', 'partidas'),
               }))}
             />

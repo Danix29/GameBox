@@ -64,7 +64,7 @@ export async function gatherTable(
         ? items.filter((item) => item.owner_user_id === myId)
         : [],
       shelves: items.filter(({ owner_group_id: id }) => id !== null && libraries.groupIds.includes(id)),
-      catalog: indexCatalog({ games, crossplay, translations: [] }),
+      catalog: indexCatalog({ games, crossplay }),
       theirs: others.map((id) => pools.get(id)).filter((pool) => pool !== undefined),
       overrides: overrides.filter(({ group_id }) => libraries.groupIds.includes(group_id)),
       players: playerIds.length,

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { RecommendationResult } from '@gamebox/core';
   import Cover from '../../lib/components/Cover.svelte';
+  import { formatNumber } from '../../lib/formats.ts';
   import { formatMinutes, playersLabel } from '../../lib/labels.ts';
   import { library } from '../../lib/library.svelte.ts';
   import { gameHash } from '../../lib/game-link.ts';
@@ -26,7 +27,7 @@
     [
       playersLabel(specs.min_players, specs.max_players),
       specs.duration_min && formatMinutes(specs.duration_min),
-      isDetailed && specs.weight && `Dificultad ${specs.weight.toLocaleString('es')} de 5`,
+      isDetailed && specs.weight && `Dificultad ${formatNumber(specs.weight)} de 5`,
     ].filter(Boolean),
   );
   const warning = $derived(result.warnings[0]);

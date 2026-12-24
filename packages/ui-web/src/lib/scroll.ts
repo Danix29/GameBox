@@ -3,13 +3,16 @@ const FRAMES_MAX = 60;
 
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
+let isReturning = false;
+/** Someone went back to a place where they had been, instead of opening it. */
+export const isComingBack = (): boolean => isReturning;
+
 /**
  * A link opens a section at the top, and going back returns to where one was. The browser cannot
  * do it alone because the sections arrive after the address changes.
  */
 export function trackScroll() {
   const places = new Map<string, number>();
-  let isReturning = false;
   let visit = 0;
   history.scrollRestoration = 'manual';
   if ('navigation' in window) {

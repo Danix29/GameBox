@@ -4,10 +4,9 @@
   import ToolHeader from '../../lib/components/ToolHeader.svelte';
   import { readNames } from '../../lib/names.ts';
   import { toasts } from '../../lib/toasts.svelte.ts';
-  import { readTool, writeTool } from '../../lib/tool-store.ts';
+  import { readTool, writeToolSoon } from '../../lib/tool-store.ts';
 
   const KEY = 'notas';
-  const SAVE_MS = 300;
   const MARKS: Readonly<Record<DeductionMark, { sign: string; label: string }>> = {
     '': { sign: '', label: 'sin marcar' },
     no: { sign: '✕', label: 'no' },
@@ -18,7 +17,6 @@
 
   let sheet = $state.raw<DeductionSheet>({ text: '', rows: [], columns: [], marks: {} });
   let isClearing = $state(false);
-  let timer: ReturnType<typeof setTimeout> | undefined;
 
   const fresh = async (): Promise<DeductionSheet> => ({
     text: '',
@@ -30,20 +28,10 @@
     sheet = (await readTool(KEY, deductionSheetSchema)) ?? (await fresh());
   })();
 
-  const save = () => {
-    clearTimeout(timer);
-    timer = undefined;
-    void writeTool(KEY, sheet);
-  };
   function change(next: DeductionSheet) {
     sheet = next;
-    clearTimeout(timer);
-    timer = setTimeout(save, SAVE_MS);
+    writeToolSoon(KEY, next);
   }
-  // Leaving the page must not lose the last letters.
-  $effect(() => () => {
-    if (timer !== undefined) save();
-  });
 
   /** The marks stay in the sheet, so putting the line back brings them too. */
   function dropLast(side: 'rows' | 'columns') {

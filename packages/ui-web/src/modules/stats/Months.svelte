@@ -1,23 +1,22 @@
 <script lang="ts">
+  import { formatDate } from '../../lib/formats.ts';
   import { countLabel } from '../../lib/labels.ts';
 
   const { months }: { months: readonly { month: Date; plays: number }[] } = $props();
 
-  const short = new Intl.DateTimeFormat('es', { month: 'narrow' });
-  const long = new Intl.DateTimeFormat('es', { month: 'long', year: 'numeric' });
   const most = $derived(Math.max(1, ...months.map(({ plays }) => plays)));
 </script>
 
 <ol class="months" aria-label="Partidas de cada mes">
   {#each months as { month, plays } (month.getTime())}
-    {const text = $derived(`${long.format(month)}: ${countLabel(plays, 'partida', 'partidas')}`)}
+    {const text = $derived(`${formatDate(month, 'month')}: ${countLabel(plays, 'partida', 'partidas')}`)}
     <li title={text}>
       <span class="sr-only">{text}</span>
       <span class="well" aria-hidden="true">
         <span class="column" style:transform="scaleY({plays / most})"></span>
       </span>
       <span class="data text-sm font-semibold" aria-hidden="true">{plays || ''}</span>
-      <span class="hint" aria-hidden="true">{short.format(month)}</span>
+      <span class="hint" aria-hidden="true">{formatDate(month, 'initial')}</span>
     </li>
   {/each}
 </ol>

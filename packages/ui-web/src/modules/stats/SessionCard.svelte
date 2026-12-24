@@ -7,6 +7,7 @@
   import { librarySync } from '../../lib/library-sync.svelte.ts';
   import { deletePlay, ratePlay } from '../../lib/plays-api.ts';
   import { discardPlay, isPendingPlay } from '../../lib/plays-db.ts';
+  import { formatDate, formatNumber, joinWords } from '../../lib/formats.ts';
   import { FUN_LABELS, WEIGHT_LABELS } from './labels.ts';
   import Rating from './Rating.svelte';
   import { formatMinutes } from '../../lib/labels.ts';
@@ -23,7 +24,6 @@
     isDetailed,
   }: { session: PlaySession; myId: string; isDetailed: boolean } = $props();
 
-  const date = new Intl.DateTimeFormat('es', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
   let isDeleting = $state(false);
   let isRating = $state(false);
@@ -53,7 +53,7 @@
   );
   const facts = $derived(
     [
-      date.format(new Date(session.played_at)),
+      formatDate(session.played_at, 'weekday'),
       session.duration_actual_min !== null && formatMinutes(session.duration_actual_min),
       outcome,
     ].filter(Boolean),
@@ -75,8 +75,8 @@
     const winners = players.filter(({ is_winner }) => is_winner).map(({ name }) => name);
     const lines = [
       `${title}, ${facts.join(', ')}.`,
-      !session.is_coop && winners.length > 0 && `Gana ${new Intl.ListFormat('es').format(winners)}.`,
-      ...players.map((player) => player.score !== null && `${player.name}: ${player.score.toLocaleString('es')}`),
+      !session.is_coop && winners.length > 0 && `Gana ${joinWords(winners)}.`,
+      ...players.map((player) => player.score !== null && `${player.name}: ${formatNumber(player.score)}`),
     ];
     void share({ title, text: lines.filter(Boolean).join('\n') });
   }
@@ -84,9 +84,9 @@
   function describe({ score, faction_or_role, elo_before, elo_after }: SessionPlayer): string {
     const delta = elo_before !== null && elo_after !== null ? elo_after - elo_before : null;
     return [
-      score !== null && `${score.toLocaleString('es')} puntos`,
+      score !== null && `${formatNumber(score)} puntos`,
       faction_or_role,
-      isDetailed && delta !== null && `Elo ${delta.toLocaleString('es', { signDisplay: 'always' })}`,
+      isDetailed && delta !== null && `Elo ${formatNumber(delta, 'signed')}`,
     ]
       .filter(Boolean)
       .join(', ');

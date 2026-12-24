@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isReduced } from '../../lib/spring.ts';
   import { WHEEL_COLORS } from '../../lib/tiebreak.ts';
 
   const {
@@ -24,7 +25,7 @@
 
   /** Tumbles when it appears. The number is already decided. */
   function tumble(element: HTMLElement) {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (isReduced()) return;
     element.animate(
       [
         { transform: `translate3d(${index % 2 ? 40 : -40}px, -90px, 0) rotate(${index % 2 ? 420 : -420}deg)`, opacity: 0 },

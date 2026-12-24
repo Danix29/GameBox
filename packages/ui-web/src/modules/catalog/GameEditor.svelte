@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { canReuseGame, customGameInputSchema, libraryStatusSchema, normalizeTitle, type Game } from '@gamebox/core';
+  import { canReuseGame, compareNames, customGameInputSchema, libraryStatusSchema, normalizeTitle, type Game } from '@gamebox/core';
   import { z } from 'zod';
   import { PEGI_RATINGS, type GameKind, type LibraryStatus } from '@gamebox/core/constants';
   import { Action } from '../../lib/action.svelte.ts';
@@ -26,6 +26,7 @@
 
   const {
     game,
+    description,
     destination,
     focusesTitle = false,
     ondone,
@@ -33,6 +34,8 @@
   }: {
     /** The game to edit. Without it, a new one is created and added to `destination`. */
     game?: Game;
+    /** Its text in Spanish, which is kept apart. */
+    description?: string;
     destination?: Destination;
     /** After adding one, the next name can be typed at once. */
     focusesTitle?: boolean;
@@ -58,9 +61,6 @@
   // svelte-ignore state_referenced_locally
   const original = game;
   const originalCrossplay = library.catalog.crossplay.get(original?.id ?? '') ?? [];
-  const originalText = library.catalog.translations
-    .get(original?.id ?? '')
-    ?.find(({ lang }) => lang === 'es')?.description;
 
   /** Games are usually added in a row, and they tend to be alike. */
   const LAST_KEY = 'added-game';
@@ -79,7 +79,7 @@
     return {
       ...blank,
       ...known,
-      description: originalText ?? '',
+      description: description ?? '',
       crossplay: originalCrossplay.map(({ platform_id, platform_group_id }) => ({ platform_id, platform_group_id })),
     };
   }
@@ -115,7 +115,7 @@
     [...library.catalog.games.values()]
       .filter((other) =>
         other.id !== draft.id && other.parent_game_id === null && other.kind === draft.kind && canReuseGame(other))
-      .sort((a, b) => a.normalized_title.localeCompare(b.normalized_title, 'es')),
+      .sort((a, b) => compareNames(a.normalized_title, b.normalized_title)),
   );
 
   function changeKind(kind: GameKind) {
@@ -177,7 +177,7 @@
         await saveItems(db, [createItem(input.data.id, { platform_id: platformId, status }, destination)]);
         remember(LAST_KEY, { kind: input.data.kind, platformId, status });
       }
-      void librarySync.request();
+      void librarySync.request('library');
       ondone(input.data.title);
     });
   }

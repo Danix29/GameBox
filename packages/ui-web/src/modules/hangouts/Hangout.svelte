@@ -3,7 +3,7 @@
   import type { PersonRef } from '@gamebox/core/hangouts/expenses';
   import type { Component } from 'svelte';
   import { z } from 'zod';
-  import { listGroups } from '../../lib/api.ts';
+  import { loadGroups } from '../../lib/people.ts';
   import ToolHeader from '../../lib/components/ToolHeader.svelte';
   import { DEVICE_SCOPE } from '../../lib/db.ts';
   import { session } from '../../lib/session.svelte.ts';
@@ -34,7 +34,7 @@
   async function loadScope(isSignedIn: boolean) {
     const saved = await readTool(KEY, z.string());
     if (!isSignedIn) return DEVICE_SCOPE;
-    groups = await listGroups();
+    groups = await loadGroups();
     return groups.some(({ id }) => id === saved) && saved ? saved : DEVICE_SCOPE;
   }
   $effect(() => {

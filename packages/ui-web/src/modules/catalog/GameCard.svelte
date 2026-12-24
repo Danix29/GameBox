@@ -2,6 +2,7 @@
   import { isHeld, isPlayableNow, type LibraryEntry } from '@gamebox/core';
   import { preferences } from '../../lib/preferences.svelte.ts';
   import Cover from '../../lib/components/Cover.svelte';
+  import { formatNumber } from '../../lib/formats.ts';
   import { formatMinutes, playersLabel, STATUSES, SUBSCRIPTIONS } from '../../lib/labels.ts';
   import { library } from '../../lib/library.svelte.ts';
 
@@ -28,7 +29,7 @@
     <span class="hint">{library.platformName(item.platform_id)}</span>
     <span class="hint">{status}</span>
     {#if specs.duration_min}<span class="hint">{formatMinutes(specs.duration_min)}</span>{/if}
-    {#if specs.weight}<span class="hint">Dificultad {specs.weight.toLocaleString('es')} de 5</span>{/if}
+    {#if specs.weight}<span class="hint">Dificultad {formatNumber(specs.weight)} de 5</span>{/if}
   {/if}
 </button>
 

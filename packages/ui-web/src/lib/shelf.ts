@@ -57,19 +57,25 @@ export function pickOverrides(rows: readonly CommunityOverride[]): Map<string, C
   return best;
 }
 
+/** The copy on this device wins: it may hold edits that have not been sent yet. */
+function joinCatalogs(mine: ShelfSources['catalog'], theirs: readonly PersonPool[]): ShelfSources['catalog'] {
+  if (theirs.length === 0) return mine;
+  const games = new Map(mine.games);
+  const crossplay = new Map(mine.crossplay);
+  for (const pool of theirs) {
+    const catalog = indexCatalog(pool);
+    for (const [id, game] of catalog.games) if (!games.has(id)) games.set(id, game);
+    for (const [id, matrix] of catalog.crossplay) if (!crossplay.has(id)) crossplay.set(id, matrix);
+  }
+  return { games, crossplay };
+}
+
 /** Everything that is on the table tonight, from this device and from other people. O(items). */
 export function gatherCandidates(sources: ShelfSources): RecommenderCandidate[] {
   const items = sources.mine.filter((item) => isShownTo(sources.players, item));
   items.push(...sources.shelves);
-  const games = new Map(sources.catalog.games);
-  const crossplay = new Map(sources.catalog.crossplay);
-  for (const pool of sources.theirs) {
-    items.push(...pool.items);
-    const catalog = indexCatalog({ ...pool, translations: [] });
-    // The copy on this device wins: it may hold edits that have not been sent yet.
-    for (const [id, game] of catalog.games) if (!games.has(id)) games.set(id, game);
-    for (const [id, matrix] of catalog.crossplay) if (!crossplay.has(id)) crossplay.set(id, matrix);
-  }
+  for (const pool of sources.theirs) items.push(...pool.items);
+  const { games, crossplay } = joinCatalogs(sources.catalog, sources.theirs);
   const owned = buildRecommenderCandidates({
     items: items.filter((item) => item.deleted_at === null),
     games,

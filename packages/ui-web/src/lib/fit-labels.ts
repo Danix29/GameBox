@@ -14,10 +14,15 @@ export function fitScale(boxWidth: number, nameWidths: readonly number[]): numbe
  */
 export function fitLabels(row: HTMLElement): () => void {
   const fit = () => {
-    row.style.setProperty('--fit', '1');
+    // Measured as they are now and undone with a sum: enlarging them first would draw the row twice.
+    const before = Number(row.style.getPropertyValue('--fit')) || 1;
     const box = row.querySelector<HTMLElement>('[data-fit-box]');
-    const names = [...row.querySelectorAll<HTMLElement>('[data-fit-name]')].map((name) => name.offsetWidth);
-    row.style.setProperty('--fit', fitScale(box?.clientWidth ?? 0, names).toFixed(3));
+    const names = [...row.querySelectorAll<HTMLElement>('[data-fit-name]')].map(
+      (name) => name.getBoundingClientRect().width / before,
+    );
+    const scale = fitScale(box?.clientWidth ?? 0, names).toFixed(3);
+    // Less than this nobody sees it, and following it could go on for ever.
+    if (Math.abs(Number(scale) - before) > 0.005) row.style.setProperty('--fit', scale);
   };
   // Also when the person comes back after changing the size of the letters: the row grows.
   // In the next frame, because fitting changes the height that is being watched.

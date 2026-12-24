@@ -6,6 +6,7 @@ import type {
   SubscriptionSource,
   Visibility,
 } from '@gamebox/core/constants';
+import { formatDate, formatNumber } from './formats.ts';
 
 export { MOTIVATION_LABELS } from '@gamebox/core/constants';
 
@@ -104,19 +105,19 @@ export function formatMinutes(minutes: number): string {
 
 /** "1 juego", "3 juegos". */
 export const countLabel = (count: number, one: string, many: string): string =>
-  `${count.toLocaleString('es')} ${count === 1 ? one : many}`;
+  `${formatNumber(count)} ${count === 1 ? one : many}`;
 
-const relative = new Intl.RelativeTimeFormat('es', { numeric: 'auto' });
-const fullDate = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long' });
+let relative: Intl.RelativeTimeFormat | undefined;
 const MINUTE = 60_000;
 
 /** «Hace 5 minutos», «ayer»; from a week on, the date. */
 export function whenLabel(date: Date, now: Date): string {
+  relative ??= new Intl.RelativeTimeFormat('es', { numeric: 'auto' });
   const minutes = Math.max(0, Math.round((now.getTime() - date.getTime()) / MINUTE));
   if (minutes < 1) return 'ahora mismo';
   if (minutes < 60) return relative.format(-minutes, 'minute');
   const midnight = (day: Date) => Date.UTC(day.getFullYear(), day.getMonth(), day.getDate());
   const days = Math.round((midnight(now) - midnight(date)) / (24 * 60 * MINUTE));
   if (days === 0) return relative.format(-Math.round(minutes / 60), 'hour');
-  return days < 7 ? relative.format(-days, 'day') : fullDate.format(date);
+  return days < 7 ? relative.format(-days, 'day') : formatDate(date, 'day');
 }

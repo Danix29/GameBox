@@ -1,4 +1,5 @@
 import type { TinderVoteKind } from '@gamebox/core';
+import { isReduced } from './spring.ts';
 
 export type Effect = TinderVoteKind | 'match' | 'handoff' | 'roll' | 'tap' | 'alarm';
 
@@ -49,6 +50,8 @@ const PATTERNS: Readonly<Record<Effect, number | number[]>> = {
   match: [30, 50, 30, 50, 120],
 };
 
+/** Longer than any sound. */
+const REST_MS = 2000;
 /** Peak volume. Pure tones sound louder than they are. */
 const VOLUME = 0.14;
 
@@ -84,6 +87,7 @@ class Effects {
   /** Off until someone asks for it: people play with others around. */
   soundOn = $state(readChoice());
   #audio: AudioContext | undefined;
+  #rest: ReturnType<typeof setTimeout> | undefined;
 
   toggleSound(): void {
     this.soundOn = !this.soundOn;
@@ -102,15 +106,22 @@ class Effects {
       this.#audio ??= new AudioContext();
       if (this.#audio.state === 'suspended') void this.#audio.resume();
       playNotes(this.#audio, SOUNDS[effect]);
+      this.#restLater(this.#audio);
     } catch (error) {
       console.warn('No sound on this device', error);
     }
   }
 
+  /** An open audio channel keeps part of the phone awake, also in silence. */
+  #restLater(audio: AudioContext): void {
+    clearTimeout(this.#rest);
+    this.#rest = setTimeout(() => void audio.suspend().catch(() => undefined), REST_MS);
+  }
+
   #vibrate(effect: Effect): void {
     // Before the first tap the browser refuses, and says so in the console.
     if (!('vibrate' in navigator) || navigator.userActivation?.hasBeenActive === false) return;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (isReduced()) return;
     navigator.vibrate(PATTERNS[effect]);
   }
 }

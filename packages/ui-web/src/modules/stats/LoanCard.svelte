@@ -5,6 +5,7 @@
     type BorrowRequest,
     type BorrowStatus,
   } from '@gamebox/core';
+  import { formatDate } from '../../lib/formats.ts';
   import { Action } from '../../lib/action.svelte.ts';
   import Cover from '../../lib/components/Cover.svelte';
   import { librarySync } from '../../lib/library-sync.svelte.ts';
@@ -31,7 +32,6 @@
   const { loan }: { loan: BorrowRequest } = $props();
 
   const moving = new Action();
-  const day = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long' });
   const today = toLocalInput(new Date()).slice(0, 10);
   // svelte-ignore state_referenced_locally
   let dueDate = $state(loan.due_date ?? '');
@@ -41,7 +41,7 @@
   const setsDate = $derived(steps.some((step) => step === 'approved' || step === 'handed_over'));
   const due = $derived.by(() => {
     if (loan.due_date === null) return '';
-    const date = day.format(new Date(`${loan.due_date}T12:00`));
+    const date = formatDate(`${loan.due_date}T12:00`, 'day');
     if (loan.status !== 'handed_over') return `Hasta el ${date}`;
     const days = daysUntilDue(loan.due_date, today);
     if (days < 0) return `Había que devolverlo el ${date}`;

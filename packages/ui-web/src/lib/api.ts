@@ -16,6 +16,7 @@ import {
 import type { Session } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { clearLocalData, networkFirst, readSnapshot } from './cache.ts';
+import { forgetBrief } from './brief.ts';
 import { UserError } from './errors.ts';
 import { deleteAllCovers } from './library-api.ts';
 import { check, rpc, supabase, unwrap } from './supabase.ts';
@@ -101,6 +102,9 @@ export async function deleteMyAccount(profileId: string): Promise<void> {
   await signOut().catch(() => undefined);
 }
 
+/** What was read a moment ago about people and groups is no longer true. */
+const changing = <T>(change: PromiseLike<T>): Promise<T> => Promise.resolve(change).finally(forgetBrief);
+
 // Friends -------------------------------------------------------------------
 
 export const listConnections = () =>
@@ -117,10 +121,10 @@ export async function requestFriendship(username: string): Promise<'pending' | '
     .parse(await rpc('request_friendship', { target_profile_id: target.id }));
 }
 
-export const acceptFriendship = (id: string) => rpc('accept_friendship', { friendship_id: id });
-export const blockProfile = (id: string) => rpc('block_profile', { target_profile_id: id });
+export const acceptFriendship = (id: string) => changing(rpc('accept_friendship', { friendship_id: id }));
+export const blockProfile = (id: string) => changing(rpc('block_profile', { target_profile_id: id }));
 export const removeFriendship = (id: string) =>
-  unwrap(supabase().from('friendships').delete().eq('id', id));
+  changing(unwrap(supabase().from('friendships').delete().eq('id', id)));
 
 // Groups --------------------------------------------------------------------
 
@@ -135,45 +139,45 @@ export const listGroupMembers = (groupId: string) =>
   );
 
 export const createGroup = (name: string) =>
-  rpc('create_group', {
+  changing(rpc('create_group', {
     group_name: check(
       groupNameSchema,
       name,
       'El nombre del grupo debe tener entre 2 y 60 caracteres.',
     ),
-  });
+  }));
 
 export const joinGroup = (code: string) =>
-  rpc('join_group_by_code', {
+  changing(rpc('join_group_by_code', {
     code: check(
       inviteCodeSchema,
       code,
       'El código tiene 10 letras y números. Revisa que esté completo.',
     ),
-  });
+  }));
 
-export const deleteGroup = (id: string) => unwrap(supabase().from('groups').delete().eq('id', id));
+export const deleteGroup = (id: string) => changing(unwrap(supabase().from('groups').delete().eq('id', id)));
 
 export const removeGroupMember = (groupId: string, profileId: string) =>
-  unwrap(
+  changing(unwrap(
     supabase().from('group_members').delete().eq('group_id', groupId).eq('profile_id', profileId),
-  );
+  ));
 
 // Ghost profiles ------------------------------------------------------------
 
 export const createGhost = (name: string, groupId: string) =>
-  rpc('create_ghost_profile', {
+  changing(rpc('create_ghost_profile', {
     ghost_display_name: checkDisplayName(name),
     target_group_id: groupId,
-  });
+  }));
 
 export const deleteGhost = (id: string) =>
-  unwrap(supabase().from('profiles').delete().eq('id', id));
+  changing(unwrap(supabase().from('profiles').delete().eq('id', id)));
 
 export const createClaimCode = async (ghostId: string) =>
   claimCodeSchema.parse(await rpc('create_ghost_claim_code', { ghost_id: ghostId }));
 
 export const claimGhost = (code: string) =>
-  rpc('claim_ghost_profile', {
+  changing(rpc('claim_ghost_profile', {
     claim_code: check(claimCodeSchema, code, 'El código tiene 32 caracteres. Cópialo entero.'),
-  });
+  }));

@@ -5,6 +5,7 @@
     DISPLAY_NAME_MAX,
     type Visibility,
   } from '@gamebox/core/constants';
+  import { formatDate } from '../../lib/formats.ts';
   import { Action } from '../../lib/action.svelte.ts';
   import * as api from '../../lib/api.ts';
   import ShareApp from '../../lib/components/ShareApp.svelte';
@@ -46,7 +47,6 @@
       experience !== profile.experience_level || privacy !== profile.privacy_default,
   );
   const LEVELS = ['Estoy empezando', 'Juego de vez en cuando', 'Juego a menudo', 'Juego a cosas difíciles', 'Me atrevo con todo'];
-  const moment = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
   let confirmingDelete = $state(false);
   let pendingChanges = $state(0);
 
@@ -164,7 +164,7 @@
             {#if librarySync.status === 'syncing'}Sincronizando…
             {:else if librarySync.status === 'offline'}Sin conexión.
             {:else if librarySync.status === 'error'}No se ha podido sincronizar. {librarySync.error}
-            {:else if librarySync.lastSync}Todo guardado en tu cuenta el {moment.format(librarySync.lastSync)}.{/if}
+            {:else if librarySync.lastSync}Todo guardado en tu cuenta el {formatDate(librarySync.lastSync, 'moment')}.{/if}
           </p>
           <button class="btn btn-quiet" disabled={librarySync.status === 'syncing'} onclick={() => librarySync.request()}>
             Sincronizar ahora

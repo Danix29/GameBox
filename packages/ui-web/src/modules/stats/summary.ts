@@ -1,4 +1,4 @@
-import { normalizeTitle, type PlayedGame, type PlayerRating, type PlaySession } from '@gamebox/core';
+import { compareNames, normalizeTitle, type PlayedGame, type PlayerRating, type PlaySession } from '@gamebox/core';
 
 export interface SessionFilter {
   gameId: string;
@@ -11,8 +11,17 @@ export interface SessionFilter {
 }
 export const NO_FILTER: SessionFilter = { gameId: '', personId: '', groupId: '', mode: '', text: '' };
 
-const textOf = ({ game, participants, notes }: PlaySession): string =>
-  normalizeTitle([game?.title ?? '', ...participants.map(({ name }) => name), notes ?? ''].join(' '));
+/** Every letter typed looks at all the matches: their text is prepared once. */
+const texts = new WeakMap<PlaySession, string>();
+
+function textOf(session: PlaySession): string {
+  const known = texts.get(session);
+  if (known !== undefined) return known;
+  const { game, participants, notes } = session;
+  const text = normalizeTitle([game?.title ?? '', ...participants.map(({ name }) => name), notes ?? ''].join(' '));
+  texts.set(session, text);
+  return text;
+}
 
 export const filterSessions = (
   sessions: readonly PlaySession[],
@@ -69,7 +78,7 @@ export function listCompanions(
       people.set(id, known);
     }
   }
-  return [...people.values()].sort((a, b) => b.plays - a.plays || a.name.localeCompare(b.name, 'es'));
+  return [...people.values()].sort((a, b) => b.plays - a.plays || compareNames(a.name, b.name));
 }
 
 /** Consecutive matches of the same month, to put a heading over them. */
@@ -89,7 +98,7 @@ export function groupByMonth(sessions: readonly PlaySession[]): { key: string; m
 export function listPlayedGames(sessions: readonly PlaySession[]): PlayedGame[] {
   const games = new Map<string, PlayedGame>();
   for (const { game } of sessions) if (game && !games.has(game.id)) games.set(game.id, game);
-  return [...games.values()].sort((a, b) => a.title.localeCompare(b.title, 'es'));
+  return [...games.values()].sort((a, b) => compareNames(a.title, b.title));
 }
 
 /** People with an account or a profile who have played, me first and then by name. */
@@ -105,7 +114,7 @@ export function listPlayers(
     me,
     ...[...people]
       .map(([id, name]) => ({ id, name }))
-      .sort((a, b) => a.name.localeCompare(b.name, 'es')),
+      .sort((a, b) => compareNames(a.name, b.name)),
   ];
 }
 

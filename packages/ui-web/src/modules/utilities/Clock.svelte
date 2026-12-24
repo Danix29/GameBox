@@ -7,6 +7,7 @@
   import { effects } from '../../lib/effects.svelte.ts';
   import { readNames, saveNames } from '../../lib/names.ts';
   import { WHEEL_COLORS } from '../../lib/tiebreak.ts';
+  import { follow, untilNextStep } from '../../lib/ticker.ts';
   import { toasts } from '../../lib/toasts.svelte.ts';
   import { CLOCK } from './clock.ts';
   import Stepper from '../../lib/components/Stepper.svelte';
@@ -29,13 +30,15 @@
   let known = $state.raw<string[]>([]);
   const ready = readNames().then((names) => (known = names.slice(0, 2)));
 
-  /** Only while it runs. The state stores moments, so a late tick changes nothing. */
-  function follow(clock: ClockState) {
-    if (clock.runningSince === null) return;
-    now = Date.now();
-    const timer = setInterval(() => (now = Date.now()), 100);
-    return () => clearInterval(timer);
-  }
+  /** Only while it runs, and only when a figure changes: tenths in the last seconds. */
+  const run = (clock: ClockState) =>
+    follow(() => {
+      now = Date.now();
+      const left = remainingAt(clock, clock.active, now);
+      if (clock.runningSince === null || left === 0) return null;
+      const next = left > LOW_MS ? Math.min(untilNextStep(left, 1000), left - LOW_MS) : untilNextStep(left, 100);
+      return { next, end: left > LOW_MS ? left - LOW_MS + 1 : left };
+    });
 
   function reset(board: Board<ClockState, Parameters<typeof CLOCK.play>[1]>) {
     // Paused, so that the turn that was running keeps what it had already spent.
@@ -74,7 +77,7 @@
 {#await ready then}
   <ToolShell title="Reloj" tool="reloj" game="clock" {roomId} logic={CLOCK} seed={() => createClock(known, 5, 0)}>
     {#snippet children(board, { names })}
-      <div class={['faces', { 'is-duel': board.state.players.length === 2 }]} {@attach () => follow(board.state)} {@attach () => warn(board.state)}>
+      <div class={['faces', { 'is-duel': board.state.players.length === 2 }]} {@attach () => run(board.state)} {@attach () => warn(board.state)}>
         {#each board.state.players as player, index (player.id)}
           {const color = $derived(WHEEL_COLORS[index % WHEEL_COLORS.length] ?? WHEEL_COLORS[0])}
           {const left = $derived(remainingAt(board.state, index, now))}

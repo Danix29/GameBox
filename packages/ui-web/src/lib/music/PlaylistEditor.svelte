@@ -4,7 +4,7 @@
   import { PLAYLIST_TITLE_MAX, TRACK_TITLE_MAX, type GamePlaylist } from '@gamebox/core/music';
   import { untrack } from 'svelte';
   import { Action } from '../action.svelte.ts';
-  import { listGroups } from '../api.ts';
+  import { loadGroups } from '../people.ts';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Icon from '../components/Icon.svelte';
   import { VISIBILITY_LABELS } from '../labels.ts';
@@ -35,7 +35,7 @@
   const saving = new Action();
 
   // Without them the list is just mine.
-  listGroups().then((found) => (groups = found), () => undefined);
+  loadGroups().then((found) => (groups = found), () => undefined);
 
   const links = $derived([
     ...(draft.links.spotify_url ? [{ label: 'Lista de Spotify', clear: { spotify_url: null } }] : []),

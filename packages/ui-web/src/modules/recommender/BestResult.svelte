@@ -4,6 +4,7 @@
   import { openPlayForm, toPlayedGame, type PlayDraft } from '../../lib/play-draft.ts';
   import { gameHash } from '../../lib/game-link.ts';
   import { library } from '../../lib/library.svelte.ts';
+  import { formatNumber } from '../../lib/formats.ts';
   import { formatMinutes, playersLabel } from '../../lib/labels.ts';
   import { share } from '../../lib/share.ts';
   import { playNowHash } from '../../lib/shelf.ts';
@@ -46,8 +47,8 @@
     });
   const facts = $derived([
     ['Jugadores', shortRange(specs.min_players, specs.max_players)],
-    ['Minutos', specs.duration_min?.toLocaleString('es')],
-    ['Dificultad', specs.weight?.toLocaleString('es', { maximumFractionDigits: 1 })],
+    ['Minutos', specs.duration_min === null ? null : formatNumber(specs.duration_min)],
+    ['Dificultad', specs.weight === null ? null : formatNumber(specs.weight, 'rounded')],
   ] as const);
 </script>
 

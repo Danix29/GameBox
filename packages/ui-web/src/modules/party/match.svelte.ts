@@ -15,7 +15,7 @@ import { pickOne, shuffle, type Random } from '@gamebox/core/random';
 import type { Seat } from '@gamebox/core/table/seats';
 import { z } from 'zod';
 import type { Board, Logic } from '../../lib/board.svelte.ts';
-import { dropTool, readTool, writeTool } from '../../lib/tool-store.ts';
+import { dropTool, readTool, writeToolSoon } from '../../lib/tool-store.ts';
 import type { Choices } from './choices.ts';
 import { teamName } from './team-colors.ts';
 
@@ -97,7 +97,8 @@ export class LocalMatch {
 
   set(match: Match | null): void {
     this.match = match;
-    void (match ? writeTool(keyOf(this.#game), match) : dropTool(keyOf(this.#game)));
+    if (match) writeToolSoon(keyOf(this.#game), match);
+    else void dropTool(keyOf(this.#game));
   }
 
   /** The table of the current game, for the screens that also work in a room. */

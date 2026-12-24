@@ -2,9 +2,9 @@ import { supabase } from './supabase.ts';
 
 /**
  * Listens to my private channel, which the database feeds. Messages carry no data: they only say
- * that there is something to read, also after every (re)connection. Returns how to stop.
+ * that there is something to read. `onconnected` runs after every (re)connection. Returns how to stop.
  */
-export function listenToInbox(profileId: string, onchange: () => void): () => void {
+export function listenToInbox(profileId: string, onchange: () => void, onconnected: () => void): () => void {
   const client = supabase();
   const channel = client.channel(`inbox:${profileId}`, { config: { private: true } });
   let isOpen = true;
@@ -18,7 +18,7 @@ export function listenToInbox(profileId: string, onchange: () => void): () => vo
     .then(() => {
       if (!isOpen) return;
       channel.subscribe((status) => {
-        if (isOpen && status === 'SUBSCRIBED') onchange();
+        if (isOpen && status === 'SUBSCRIBED') onconnected();
       });
     });
 

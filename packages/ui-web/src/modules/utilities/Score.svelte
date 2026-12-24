@@ -20,6 +20,7 @@
   import { toasts } from '../../lib/toasts.svelte.ts';
   import { SCORE } from './score.ts';
   import ToolShell from './ToolShell.svelte';
+  import { formatNumber } from '../../lib/formats.ts';
 
   const TEMPLATES = Object.entries(SCORE_TEMPLATES) as [ScoreTemplateId, (typeof SCORE_TEMPLATES)[ScoreTemplateId]][];
   const QUICK = [-10, -5, -1, 1, 5, 10];
@@ -59,7 +60,7 @@
   const shareScore = (sheet: ScoreSheet) =>
     void share({
       title: 'Marcador',
-      text: rankScores(sheet).map(({ player, total, place }) => `${place}.º ${player.name}: ${total.toLocaleString('es')}`).join('\n'),
+      text: rankScores(sheet).map(({ player, total, place }) => `${place}.º ${player.name}: ${formatNumber(total)}`).join('\n'),
     });
   /** The rest of the table goes in as guests: here they are only names. */
   const writeMatch = (sheet: ScoreSheet) =>

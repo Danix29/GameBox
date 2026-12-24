@@ -1,7 +1,15 @@
+<script module lang="ts">
+  /** Enough to fill a screen. The rest arrives as one goes down. */
+  const PAGE = 24;
+  /** How many there were, so that going back finds the same place. */
+  let lastLimit = PAGE;
+</script>
+
 <script lang="ts">
   import {
-    buildLibraryEntries,
     EMPTY_LIBRARY_FILTERS,
+    filterLibrary,
+    indexLibrary,
     isPlayableNow,
     LIBRARY_SORTS,
     type LibraryFilters,
@@ -21,8 +29,9 @@
   import { plays } from '../../lib/plays.svelte.ts';
   import { recall, remember } from '../../lib/remember.ts';
   import { pickIndex } from '../../lib/tiebreak.ts';
+  import { whenNear } from '../../lib/near.ts';
+  import { isComingBack } from '../../lib/scroll.ts';
 
-  const PAGE = 60;
   /** With fewer games, a big one would leave holes. */
   const BIG_FROM = 4;
   const TABLE_SIZES = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12];
@@ -58,7 +67,10 @@
 
   let filters = $state<LibraryFilters>({ ...EMPTY_LIBRARY_FILTERS });
   let sort = $state(recall('library-sort', z.enum(LIBRARY_SORTS), 'title'));
-  let limit = $state(PAGE);
+  let limit = $state(isComingBack() ? lastLimit : PAGE);
+  $effect(() => void (lastLimit = limit));
+  /** Attached again with each page, in case the next one does not fill the screen either. */
+  const grow = (shown: number) => whenNear(() => (limit = shown + 2 * PAGE));
   let openItemId = $state('');
   let surpriseId = '';
   let searchBox = $state<HTMLInputElement>();
@@ -72,13 +84,16 @@
     onwanted?.();
   });
 
+  // Apart from the filters: typing does not read, join and sort the whole library again.
+  const index = $derived.by(() => {
+    const names = new Map(library.platforms.map(({ id, name }) => [id, name]));
+    return indexLibrary(items, catalog.games, {
+      hideMature: preferences.parentalFilter,
+      platformName: (id) => names.get(id) ?? id,
+    });
+  });
   const entries = $derived(
-    buildLibraryEntries(
-      items,
-      catalog.games,
-      { ...filters, hideMature: preferences.parentalFilter },
-      { sort, platformName: (id) => library.platformName(id), lastPlayed: plays.lastPlayed },
-    ),
+    filterLibrary(index, filters, sort === 'played' ? { sort, lastPlayed: plays.lastPlayed } : { sort }),
   );
   const expansions = $derived(entries.reduce((total, entry) => total + entry.expansions.length, 0));
   const playable = $derived(entries.filter(({ item }) => isPlayableNow(item)));
@@ -284,7 +299,7 @@
     </ul>
     <div class="mt-8 flex flex-wrap gap-3">
       {#if entries.length > limit}
-        <button class="btn btn-quiet" onclick={() => (limit += PAGE)}>Ver más ({entries.length - limit})</button>
+        <button class="btn btn-quiet" {@attach grow(limit)} onclick={() => (limit += 2 * PAGE)}>Ver más ({entries.length - limit})</button>
       {/if}
       {#if canEdit}
         <button class="btn btn-quiet" onclick={() => downloadLibrary(entries, (id) => library.platformName(id))}>

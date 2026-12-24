@@ -2,6 +2,7 @@ import type { PlaySession } from '@gamebox/core';
 import { liveQuery } from 'dexie';
 import { db } from './db.ts';
 import { readSessions } from './plays-db.ts';
+import { shareView } from './shared-view.ts';
 
 /** Live view of the matches on this device, those still to be sent included. */
 class Plays {
@@ -18,7 +19,7 @@ class Plays {
   });
 
   /** Call from an effect: returns the function that stops listening. */
-  connect(): () => void {
+  readonly connect = shareView(() => {
     const subscription = liveQuery(() => readSessions(db)).subscribe(
       (sessions) => {
         this.sessions = sessions;
@@ -26,7 +27,7 @@ class Plays {
       (error: unknown) => console.error(error),
     );
     return () => subscription.unsubscribe();
-  }
+  });
 }
 
 export const plays = new Plays();
