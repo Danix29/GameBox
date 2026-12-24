@@ -3,6 +3,7 @@ import { isNetworkError, toUserMessage } from './errors.ts';
 import { libraryRemote } from './library-api.ts';
 import { ensureOwner, syncLibrary } from './library-db.ts';
 import { playsRemote } from './plays-api.ts';
+import { unsentPacks } from './table-writes.ts';
 import { syncPlays, type PlaysReport } from './plays-db.ts';
 
 /** Coming back to the app reads the server again, but not every time someone looks at a message. */
@@ -104,10 +105,9 @@ class LibrarySync {
         if (this.#owner !== owner) return null;
         const { rejected, plays } = await this.#exchange(owner, isWhole);
         // Written down without connection in screens that may not be open now.
-        if ((await db.party_packs.where('state').notEqual('synced').count()) > 0) {
-          await (await import('./pack-sync.ts')).syncPacks(db);
-        }
-        if ((await db.hangout_outbox.count()) > 0) {
+        const [packs, changes] = await Promise.all([unsentPacks(db), db.hangout_outbox.count()]);
+        if (packs.length > 0) await (await import('./pack-sync.ts')).syncPacks(db);
+        if (changes > 0) {
           await (await import('./hangout-sync.ts')).syncPendingHangouts(db);
         }
         return { rejected: [...rejected, ...plays.rejected], unlocked: plays.unlocked };
@@ -132,10 +132,8 @@ class LibrarySync {
 
   async #exchange(owner: string, isWhole: boolean) {
     const nothing: PlaysReport = { rejected: [], unlocked: [] };
-    const [queued, matches] = await Promise.all([
-      db.sync_outbox.count(),
-      db.sync_outbox.where('type').equals('play').count(),
-    ]);
+    const queued = await db.sync_outbox.count();
+    const matches = queued === 0 ? 0 : await db.sync_outbox.where('type').equals('play').count();
     const readPlays = () => (isWhole || matches > 0 ? syncPlays(db, playsRemote, owner) : Promise.resolve(nothing));
     if (queued === 0) {
       const [{ rejected }, plays] = await Promise.all([syncLibrary(db, libraryRemote, owner), readPlays()]);
@@ -152,7 +150,7 @@ export const librarySync = new LibrarySync();
 export async function countPendingChanges(): Promise<number> {
   const counts = await Promise.all([
     db.sync_outbox.count(),
-    db.party_packs.where('state').notEqual('synced').count(),
+    unsentPacks(db).then(({ length }) => length),
     db.hangout_outbox.count(),
   ]);
   return counts.reduce((total, count) => total + count, 0);

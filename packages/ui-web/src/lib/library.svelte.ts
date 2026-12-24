@@ -23,9 +23,13 @@ class Library {
       console.error(error);
       this.failed = true;
     };
+    // The first time, the copies wait for their games: one drawing instead of two.
+    let hasCatalog = false;
+    let early: LibraryItem[] | null = null;
     const subscriptions = [
       liveQuery(() => db.user_library_items.toArray()).subscribe((items) => {
-        this.items = items;
+        if (hasCatalog) this.items = items;
+        else early = items;
       }, onError),
       liveQuery(async () => {
         const [games, crossplay] = await Promise.all([
@@ -35,6 +39,9 @@ class Library {
         return indexCatalog({ games, crossplay });
       }).subscribe((catalog) => {
         this.catalog = catalog;
+        hasCatalog = true;
+        if (early) this.items = early;
+        early = null;
       }, onError),
       liveQuery(() => db.platforms.toArray()).subscribe((platforms) => {
         this.platforms = platforms.sort((a, b) => a.sort_order - b.sort_order);

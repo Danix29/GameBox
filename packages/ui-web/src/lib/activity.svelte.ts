@@ -22,6 +22,8 @@ const newestFirst = <T extends { created_at: string }>(rows: readonly T[]): T[] 
     .sort((a, b) => b.at - a.at)
     .map(({ row }) => row);
 
+const onError = (error: unknown) => console.error(error);
+
 /** Live view of ratings, achievements, loans and notices on this device. */
 class ActivityView {
   ratings = $state.raw<readonly PlayerRating[]>([]);
@@ -32,9 +34,17 @@ class ActivityView {
   loans = $state.raw<readonly BorrowRequest[] | null>(null);
   notices = $state.raw<readonly AppNotification[]>([]);
 
+  /** Only the notices, which are always on the screen. */
+  readonly connectNotices = shareView(() => {
+    const subscription = liveQuery(() => db.notification_inbox.toArray()).subscribe(
+      (rows) => (this.notices = newestFirst(rows)),
+      onError,
+    );
+    return () => subscription.unsubscribe();
+  });
+
   /** Call from an effect: returns the function that stops listening. */
   readonly connect = shareView(() => {
-    const onError = (error: unknown) => console.error(error);
     const subscriptions = [
       liveQuery(() => db.player_ratings.toArray()).subscribe((rows) => (this.ratings = rows), onError),
       liveQuery(readMetrics).subscribe((metrics) => (this.metrics = metrics), onError),
@@ -48,10 +58,6 @@ class ActivityView {
       ),
       liveQuery(() => db.borrow_requests.toArray()).subscribe(
         (rows) => (this.loans = newestFirst(rows)),
-        onError,
-      ),
-      liveQuery(() => db.notification_inbox.toArray()).subscribe(
-        (rows) => (this.notices = newestFirst(rows)),
         onError,
       ),
     ];

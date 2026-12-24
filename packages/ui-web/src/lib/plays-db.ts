@@ -10,7 +10,7 @@ import type { Table } from 'dexie';
 import type { GameBoxDatabase, OutboxEntry, QueuedPlay, SessionPlayerRow } from './db.ts';
 import { errorCode, isNetworkError } from './errors.ts';
 import { isOwner, type SyncReport } from './library-db.ts';
-import { replaceRows } from './table-writes.ts';
+import { replaceRows, rowsWhere, rowsWithKeys } from './table-writes.ts';
 
 /** The server side of the matches. Tests replace it with a fake. */
 export interface PlaysRemote {
@@ -124,8 +124,8 @@ const putSessions = async (
     replaces === 'all'
       ? [db.play_sessions.toArray(), db.session_participants.toArray()]
       : [
-          db.play_sessions.where('id').anyOf(ids).toArray(),
-          db.session_participants.where('session_id').anyOf(ids).toArray(),
+          rowsWithKeys(db.play_sessions, ids),
+          rowsWhere(db.session_participants, 'session_id', ids),
         ],
   );
   const players: SessionPlayerRow[] = [];
@@ -133,8 +133,10 @@ const putSessions = async (
     for (const player of participants) players.push({ ...player, session_id: row.id });
     return row;
   });
-  await replaceRows(db.play_sessions, knownRows, rows);
-  await replaceRows(db.session_participants, knownPlayers, players);
+  await Promise.all([
+    replaceRows(db.play_sessions, knownRows, rows),
+    replaceRows(db.session_participants, knownPlayers, players),
+  ]);
 };
 
 // Sync -----------------------------------------------------------------------
@@ -197,6 +199,8 @@ async function applyHistory(
   { sessions, cursor }: PlayHistory,
   isFull: boolean,
 ): Promise<void> {
+  // Nearly every round. The next one asks from the same moment and gets the same nothing.
+  if (!isFull && sessions.length === 0) return;
   await db.transaction('rw', db.play_sessions, db.session_participants, db.meta, async () => {
     if (!(await isOwner(db, owner))) return;
     if (isFull) await db.meta.put({ key: 'play_full_at', value: String(Date.now()) });

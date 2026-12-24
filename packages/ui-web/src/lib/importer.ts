@@ -174,11 +174,12 @@ async function addItems(
   destination: Destination,
 ): Promise<ImportSummary> {
   const { owner_user_id, owner_group_id } = destination.owner;
-  const taken = new Set<string>();
-  await db.user_library_items
-    .filter((item) =>
-      item.owner_user_id === owner_user_id && item.owner_group_id === owner_group_id && item.deleted_at === null)
-    .each((item) => { taken.add(slot(item.game_id, item.platform_id)); });
+  const shelf = await db.user_library_items
+    .where(owner_group_id ? { owner_group_id } : { owner_user_id: owner_user_id ?? '' })
+    .toArray();
+  const taken = new Set(
+    shelf.filter(({ deleted_at }) => deleted_at === null).map((item) => slot(item.game_id, item.platform_id)),
+  );
 
   const items: LibraryItem[] = [];
   for (const { gameId, item, isExtraCopy = false } of entries) {
@@ -292,10 +293,8 @@ type UnknownGame = Pick<ImportedRow, 'kind' | 'title'> &
 /** Rows without a known id reuse a game with the same name, or become a game of my own. */
 async function saveUnknownGames(rows: readonly UnknownGame[]): Promise<string[]> {
   return db.transaction('rw', db.games, db.sync_outbox, async () => {
-    const byName = new Map<string, string>();
-    await db.games.each((game) => {
-      if (canReuseGame(game)) byName.set(`${game.kind} ${game.normalized_title}`, game.id);
-    });
+    const byName = new Map((await db.games.toArray()).filter(canReuseGame)
+      .map((game) => [`${game.kind} ${game.normalized_title}`, game.id]));
     const created: CustomGameInput[] = [];
     const ids = rows.map((row) => {
       const name = `${row.kind} ${normalizeTitle(row.title)}`;

@@ -107,7 +107,8 @@ export type GameBoxDatabase = Dexie & {
 };
 
 export function createDatabase(name: string): GameBoxDatabase {
-  const database = new Dexie(name) as GameBoxDatabase;
+  // Its cache keeps a second copy of every table in memory, and copies it again for each reader.
+  const database = new Dexie(name, { cache: 'disabled' }) as GameBoxDatabase;
   database.version(1).stores({ snapshots: 'key' });
   database.version(2).stores({
     games: 'id, parent_game_id',

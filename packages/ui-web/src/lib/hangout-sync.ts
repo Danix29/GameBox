@@ -29,7 +29,8 @@ export async function syncHangouts(
   const { hangouts, hangout_outbox: outbox } = database;
   try {
     for (;;) {
-      const queued = (await outbox.where('scope').equals(scope).sortBy('id')).slice(0, BATCH);
+      // Within a scope the index keeps the order in which they were written.
+      const queued = await outbox.where('scope').equals(scope).limit(BATCH).toArray();
       if (queued.length === 0) break;
       const changes = compactChanges(queued.map(({ change }) => change));
       const results = await remote.push(scope, changes);
@@ -74,8 +75,8 @@ export async function syncHangouts(
 
 /** Every group with something waiting, whichever screen is open. */
 export async function syncPendingHangouts(database: GameBoxDatabase, remote: HangoutRemote = REMOTE): Promise<void> {
-  const scopes = new Set((await database.hangout_outbox.toArray()).map(({ scope }) => scope));
-  for (const scope of scopes) {
+  const scopes = await database.hangout_outbox.orderBy('scope').uniqueKeys();
+  for (const scope of scopes.map(String)) {
     try {
       const refusal = await syncHangouts(database, scope, remote);
       if (refusal) console.warn('The server refused a change of a hangout', refusal);
