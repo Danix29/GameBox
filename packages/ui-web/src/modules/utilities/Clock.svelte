@@ -99,6 +99,7 @@
           </button>
         {/each}
       </div>
+      {#if board.state.turns > 0}<p class="hint mt-3" role="status">Turno {board.state.turns + 1}</p>{/if}
       <div class="mt-4 flex flex-wrap gap-3">
         {#if board.state.runningSince !== null}
           <button type="button" class="btn" onclick={() => board.play({ type: 'pause' })}>Pausa</button>

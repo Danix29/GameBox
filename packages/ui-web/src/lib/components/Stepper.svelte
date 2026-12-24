@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import { holdToRepeat } from '../hold-repeat.ts';
+
   const {
     label,
     value,
@@ -10,33 +13,12 @@
     $props();
 
   const id = $props.id();
-  const HOLD_MS = 400;
-  const REPEAT_MS = 80;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  /** Holding the button already moved it, so letting go must not add one more. */
-  let hasRepeated = false;
 
-  const move = (by: number) => onchange(Math.min(max, Math.max(min, value + by)));
-  const release = () => clearTimeout(timer);
-  $effect(() => release);
-
-  function hold(by: number) {
-    hasRepeated = false;
-    const repeat = () => {
-      const isOver = by < 0 ? value <= min : value >= max;
-      if (isOver) return;
-      hasRepeated = true;
-      move(by);
-      timer = setTimeout(repeat, REPEAT_MS);
-    };
-    release();
-    timer = setTimeout(repeat, HOLD_MS);
-  }
-
-  function press({ detail }: MouseEvent, by: number) {
-    // From the keyboard there is no pointer, and `detail` is 0.
-    if (!hasRepeated || detail === 0) move(by);
-    hasRepeated = false;
+  function move(by: number): boolean {
+    const next = Math.min(max, Math.max(min, value + by));
+    if (next === value) return false;
+    onchange(next);
+    return true;
   }
 </script>
 
@@ -55,12 +37,7 @@
     class="btn btn-quiet px-4 text-xl select-none"
     aria-label={name}
     disabled={isDisabled}
-    onpointerdown={() => hold(by)}
-    onpointerup={release}
-    onpointerleave={release}
-    onpointercancel={release}
-    oncontextmenu={(event) => event.preventDefault()}
-    onclick={(event) => press(event, by)}
+    {@attach untrack(() => holdToRepeat(() => move(by)))}
   >
     {sign}
   </button>

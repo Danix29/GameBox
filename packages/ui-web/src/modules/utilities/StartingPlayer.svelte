@@ -8,8 +8,17 @@
   import { readNames, saveNames } from '../../lib/names.ts';
   import { pickIndex, WHEEL_COLORS } from '../../lib/tiebreak.ts';
   import { FingerPicker, FINGERS_MIN, HOLD_MS, type Finger } from './fingers.ts';
+  import { z } from 'zod';
+  import { recall, remember } from '../../lib/remember.ts';
+  import { share } from '../../lib/share.ts';
+  import { keepAwake } from '../../lib/wake-lock.ts';
 
-  let mode = $state<'touch' | 'list'>(matchMedia('(pointer: coarse)').matches ? 'touch' : 'list');
+  let mode = $state(
+    recall('first-player', z.enum(['touch', 'list']), matchMedia('(pointer: coarse)').matches ? 'touch' : 'list'),
+  );
+  const choose = (next: 'touch' | 'list') => remember('first-player', (mode = next));
+  // Nobody wants the screen to go dark under the fingers.
+  $effect(keepAwake);
   let names = $state.raw<string[]>([]);
   let order = $state.raw<readonly string[]>([]);
   const ready = readNames().then((known) => (names = known));
@@ -50,7 +59,10 @@
     };
   };
 
-  function choose() {
+  const shareOrder = () =>
+    void share({ title: '¿Quién empieza?', text: order.map((name, index) => `${index + 1}. ${name}`).join('\n') });
+
+  function draw() {
     // The order of play, with the same chance for everyone.
     const seats = names.map((name, index) => name.trim() || `Jugador ${index + 1}`);
     order = shuffle(seats, () => pickIndex(2 ** 30) / 2 ** 30);
@@ -62,8 +74,8 @@
 <ToolHeader title="¿Quién empieza?" area="mesa"><SoundButton /></ToolHeader>
 
 <div class="mb-4 flex flex-wrap gap-2" role="group" aria-label="Cómo elegir">
-  <Chip pressed={mode === 'touch'} onclick={() => (mode = 'touch')}>Con los dedos</Chip>
-  <Chip pressed={mode === 'list'} onclick={() => (mode = 'list')}>Con una lista</Chip>
+  <Chip pressed={mode === 'touch'} onclick={() => choose('touch')}>Con los dedos</Chip>
+  <Chip pressed={mode === 'list'} onclick={() => choose('list')}>Con una lista</Chip>
 </div>
 
 {#if mode === 'touch'}
@@ -111,7 +123,7 @@
     <div class="grid gap-4 md:grid-cols-2 md:items-start">
       <section class="panel"><NameList {names} min={2} onchange={(next) => (names = next)} /></section>
       <section class="grid gap-4" aria-live="polite">
-        <button type="button" class="btn min-h-16 text-xl" onclick={choose}>{order.length === 0 ? 'Elegir' : 'Elegir otra vez'}</button>
+        <button type="button" class="btn min-h-16 text-xl" onclick={draw}>{order.length === 0 ? 'Elegir' : 'Elegir otra vez'}</button>
         {#key order}
           {#if order[0] !== undefined}
             <div class="chosen">
@@ -123,6 +135,12 @@
                 <li class="flex gap-3"><span class="w-7 flex-none text-right font-semibold">{index + 2}.</span><span class="min-w-0 break-words">{name}</span></li>
               {/each}
             </ol>
+            <div class="flex flex-wrap gap-3">
+              {#if order.length > 1}
+                <button type="button" class="btn btn-quiet" onclick={() => (order = [...order.slice(1), ...order.slice(0, 1)])}>Siguiente ronda</button>
+              {/if}
+              <button type="button" class="btn btn-quiet" onclick={shareOrder}>Compartir el orden</button>
+            </div>
           {/if}
         {/key}
       </section>

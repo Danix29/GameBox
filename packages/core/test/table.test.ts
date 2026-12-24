@@ -16,10 +16,12 @@ import {
   addRoll,
   DICE_HISTORY_MAX,
   DICE_SIDES,
+  diceRange,
   diceRollSchema,
   formatDice,
   parseDice,
   rollDice,
+  summarizeRolls,
   type DiceState,
 } from '../src/table/dice.ts';
 import {
@@ -31,12 +33,14 @@ import {
   createCounterBoard,
   createScoreSheet,
   rankScores,
+  removeScoreRound,
+  restartCounters,
   SCORE_ROWS_MAX,
   scoreSheetSchema,
   setScore,
 } from '../src/table/score.ts';
 import { createSeats, SEATS_MAX } from '../src/table/seats.ts';
-import { balanceTeams, type TeamPlayer } from '../src/table/teams.ts';
+import { balanceTeams, swapPlayers, type TeamPlayer } from '../src/table/teams.ts';
 import { sequence, seeded } from './random.ts';
 
 describe('random', () => {
@@ -64,6 +68,21 @@ describe('random', () => {
 });
 
 describe('dice', () => {
+  it('tells what can be expected', () => {
+    expect(diceRange({ count: 2, sides: 6, modifier: 3 })).toEqual({ min: 5, max: 15, average: 10 });
+    expect(diceRange({ count: 1, sides: 20, modifier: -1 })).toEqual({ min: 0, max: 19, average: 9.5 });
+  });
+  it('sums up only the rolls with the same dice', () => {
+    const spec = { count: 1, sides: 6, modifier: 0 } as const;
+    const roll = (total: number, changes = {}) => ({ ...rollDice(spec, 'normal', () => 0), total, ...changes });
+    const rolls = [roll(6), roll(1), roll(5), roll(20, { sides: 20 }), roll(9, { modifier: 4 }), roll(8, { count: 2 })];
+    expect(summarizeRolls(rolls, spec)).toEqual({ rolls: 3, average: 4, best: 6, worst: 1 });
+    expect(summarizeRolls(rolls, { ...spec, sides: 4 })).toBeNull();
+  });
+  it('tosses a coin', () => {
+    expect(parseDice('3d2')).toEqual({ count: 3, sides: 2, modifier: 0 });
+    expect(rollDice({ count: 2, sides: 2, modifier: 0 }, 'normal', sequence(0, 0.9)).kept).toEqual([1, 2]);
+  });
   it('reads and writes the usual notation', () => {
     expect(parseDice('2d6+3')).toEqual({ count: 2, sides: 6, modifier: 3 });
     expect(parseDice(' D20 ')).toEqual({ count: 1, sides: 20, modifier: 0 });
@@ -112,6 +131,21 @@ describe('dice', () => {
 });
 
 describe('teams', () => {
+  it('changes two people of different teams', () => {
+    const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((id, index) => ({ id, name: id, elo: 1000 + index * 100 }));
+    if (!a || !b || !c || !d) throw new Error('Four people');
+    const split = {
+      teams: [{ players: [a, b], averageElo: 1050 }, { players: [c, d], averageElo: 1250 }],
+      difference: 200,
+    };
+    expect(swapPlayers(split, 'a', 'd')).toEqual({
+      teams: [{ players: [d, b], averageElo: 1200 }, { players: [c, a], averageElo: 1100 }],
+      difference: 100,
+    });
+    for (const [one, other] of [['a', 'b'], ['a', 'a'], ['a', 'z'], ['z', 'a']] as const) {
+      expect(swapPlayers(split, one, other)).toBe(split);
+    }
+  });
   const people = (...elos: (number | null)[]): TeamPlayer[] =>
     elos.map((elo, index) => ({ id: `p${index}`, name: `P${index}`, elo }));
 
@@ -204,6 +238,26 @@ describe('clock', () => {
 });
 
 describe('score', () => {
+  it('takes away the last round, but never the first', () => {
+    const one = createScoreSheet('rounds', ['Ana', 'Leo']);
+    const two = setScore(addScoreRound(one), 1, 0, 7);
+    expect(removeScoreRound(two)).toEqual(one);
+    expect(removeScoreRound(one)).toBe(one);
+    const fixed = createScoreSheet('catan', ['Ana', 'Leo']);
+    expect(removeScoreRound(fixed)).toBe(fixed);
+  });
+  it('tells how far each one is from the first', () => {
+    const sheet = { ...createScoreSheet('free', ['Ana', 'Leo', 'Eva']), cells: [[10, 25, 25]] };
+    expect(rankScores(sheet).map(({ behind }) => behind)).toEqual([0, 0, 15]);
+    expect(rankScores({ ...sheet, lowestWins: true }).map(({ behind }) => behind)).toEqual([0, 15, 15]);
+  });
+  it('puts the counters back as they were at the beginning', () => {
+    const board = createCounterBoard(['Ana', 'Leo'], ['Vidas', 'Oro'], 20);
+    const [first] = board.players;
+    const used = changeCounter(changeCounter(board, first?.id ?? '', 0, -20), first?.id ?? '', 1, 3);
+    expect(used).not.toEqual(board);
+    expect(restartCounters(used)).toEqual(board);
+  });
   it('adds up and shares places on ties', () => {
     let sheet = createScoreSheet('carcassonne', ['Ana', 'Leo', 'Eva']);
     sheet = setScore(addScore(addScore(sheet, 0, 0, 5), 0, 0, 3), 1, 1, 8);
