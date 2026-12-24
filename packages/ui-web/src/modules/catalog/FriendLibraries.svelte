@@ -6,6 +6,9 @@
   import { indexCatalog, type Catalog } from '../../lib/catalog-index.ts';
   import LibraryView from './LibraryView.svelte';
   import { loadPeople, type Person } from '../../lib/people.ts';
+  import Switch from '../../lib/components/Switch.svelte';
+  import { countLabel } from '../../lib/labels.ts';
+  import { library } from '../../lib/library.svelte.ts';
 
   let people = $state.raw<Person[] | null>(null);
   let personId = $state('');
@@ -13,6 +16,12 @@
   let error = $state('');
 
   const person = $derived(people?.find(({ id }) => id === personId));
+
+  /** To know what to ask for. */
+  let onlyNew = $state(false);
+  $effect(() => library.connect());
+  const shared = $derived(shelf?.items.filter(({ game_id, deleted_at }) => deleted_at === null && library.shelved.has(game_id)).length ?? 0);
+  const shown = $derived(onlyNew ? shelf?.items.filter(({ game_id }) => !library.shelved.has(game_id)) : shelf?.items);
 
   let attempt = $state(0);
 
@@ -74,12 +83,18 @@
     <button class="btn btn-quiet" onclick={retry}>Volver a intentarlo</button>
   </div>
 {:else if shelf && person}
+  {#if shared > 0}
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-x-6">
+      <p class="hint">{countLabel(shared, 'juego lo tenéis', 'juegos los tenéis')} los dos.</p>
+      <Switch label="Solo los que no tengo" checked={onlyNew} onchange={(checked) => (onlyNew = checked)} />
+    </div>
+  {/if}
   {#key personId}
     <LibraryView
-      items={shelf.items}
+      items={shown ?? []}
       catalog={shelf.catalog}
       canEdit={false}
-      emptyMessage="{person.name} no comparte ningún juego contigo."
+      emptyMessage={onlyNew ? `Tienes todos los juegos de ${person.name}.` : `${person.name} no comparte ningún juego contigo.`}
     />
   {/key}
 {:else if people === null || personId}

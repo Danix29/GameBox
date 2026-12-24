@@ -1,5 +1,5 @@
 import type { Game, LibraryItem } from './catalog.ts';
-import { MATURE_AGE, type GameKind, type LibraryStatus, type SubscriptionSource } from './constants.ts';
+import { MATURE_AGE, type GameKind, type LibraryStatus, type Motivation, type SubscriptionSource } from './constants.ts';
 import { resolveEffectiveGameSpecs, type GameSpecs } from './specs.ts';
 import { compareNames, normalizeTitle } from './title.ts';
 
@@ -15,6 +15,11 @@ export interface LibraryFilters {
   maxDuration: number | null;
   /** From 1 to 5. Games without a rating are left out. */
   minRating: number | null;
+  /** From 1 to 5. Games that do not say it are left out. */
+  maxWeight: number | null;
+  /** Age of the youngest at the table. Games that do not say it are left out. */
+  youngest: number | null;
+  motivation: Motivation | null;
   onlyKnownRules: boolean;
   onlyUnplayed: boolean;
   hideMature: boolean;
@@ -29,12 +34,15 @@ export const EMPTY_LIBRARY_FILTERS: LibraryFilters = {
   players: null,
   maxDuration: null,
   minRating: null,
+  maxWeight: null,
+  youngest: null,
+  motivation: null,
   onlyKnownRules: false,
   onlyUnplayed: false,
   hideMature: false,
 };
 
-export const LIBRARY_SORTS = ['title', 'added', 'shortest', 'easiest', 'rating', 'played'] as const;
+export const LIBRARY_SORTS = ['title', 'added', 'shortest', 'easiest', 'rating', 'played', 'forgotten', 'crowd'] as const;
 export type LibrarySort = (typeof LIBRARY_SORTS)[number];
 
 /** What the shelf needs to know that is not in the library itself. */
@@ -97,25 +105,28 @@ type ItemFilter = (owned: OwnedGame) => boolean;
 
 /** Only the filters that are on, so that a shelf without filters asks nothing. */
 function listItemFilters(filters: ShelfFilters, lastPlayed: LibraryContext['lastPlayed']): ItemFilter[] {
-  const { kind, platformId, status, subscription, minRating } = filters;
+  const { kind, platformId, status, subscription, minRating, motivation } = filters;
   const all: ItemFilter[] = [];
   if (kind !== null) all.push(({ game }) => game.kind === kind);
   if (platformId !== null) all.push(({ item }) => item.platform_id === platformId);
   if (status !== null) all.push(({ item }) => item.status === status);
   if (subscription !== null) all.push(({ item }) => item.subscription_source === subscription);
   if (minRating !== null) all.push(({ item }) => (item.personal_rating ?? 0) >= minRating);
+  if (motivation !== null) all.push(({ game }) => game.motivations.includes(motivation));
   if (filters.onlyKnownRules) all.push(({ item }) => item.knows_rules);
   if (filters.onlyUnplayed) all.push(({ game }) => !lastPlayed?.has(game.id));
   return all;
 }
 
 /** Counts the expansions that are really there: they may add players or make it longer. */
-function fitsTable({ specs }: LibraryEntry, { players, maxDuration }: ShelfFilters): boolean {
-  const { min_players: min, max_players: max, duration_min: minutes } = specs;
+function fitsTable({ game, specs }: LibraryEntry, { players, maxDuration, maxWeight, youngest }: ShelfFilters): boolean {
+  const { min_players: min, max_players: max, duration_min: minutes, weight } = specs;
   if (players !== null) {
     if (min === null && max === null) return false;
     if (players < (min ?? 1) || players > (max ?? Infinity)) return false;
   }
+  if (maxWeight !== null && (weight === null || weight > maxWeight)) return false;
+  if (youngest !== null && (game.min_age === null || game.min_age > youngest)) return false;
   return maxDuration === null || (minutes !== null && minutes <= maxDuration);
 }
 
@@ -134,6 +145,10 @@ function sortValue(sort: Exclude<LibrarySort, 'title'>, { item, game, specs }: L
       const moment = lastPlayed?.get(game.id);
       return moment === undefined ? null : -moment;
     }
+    case 'forgotten':
+      return lastPlayed?.get(game.id) ?? null;
+    case 'crowd':
+      return specs.max_players === null ? null : -specs.max_players;
   }
 }
 

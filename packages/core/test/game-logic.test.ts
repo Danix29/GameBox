@@ -188,6 +188,32 @@ describe('buildLibraryEntries', () => {
     expect(titles({ maxDuration: 59 })).toEqual([]);
     expect(titles({ maxDuration: 60 }, [own(3, catan)])).toEqual(['Catan']);
   });
+  it('filters by difficulty, by the youngest and by what the game offers', () => {
+    const easy = makeGame({ id: uuid(9), title: 'Fácil', weight: 1.5, min_age: 6, motivations: ['risas_caos'] });
+    const hard = makeGame({ id: uuid(0xa), title: 'Difícil', weight: 4, min_age: 14, motivations: ['tension_competitiva'] });
+    const unknown = makeGame({ id: uuid(0xb), title: 'Sin datos', weight: null, min_age: null, motivations: [] });
+    const known = new Map([easy, hard, unknown].map((game) => [game.id, game]));
+    const shelf = [easy, hard, unknown].map((game, index) => own(9 + index, game));
+    const find = (changes: Partial<LibraryFilters>) =>
+      buildLibraryEntries(shelf, known, { ...all, ...changes }).map(({ game }) => game.title);
+    expect(find({ maxWeight: 2 })).toEqual(['Fácil']);
+    expect(find({ maxWeight: 4 })).toEqual(['Difícil', 'Fácil']);
+    expect(find({ youngest: 8 })).toEqual(['Fácil']);
+    expect(find({ youngest: 14 })).toEqual(['Difícil', 'Fácil']);
+    expect(find({ motivation: 'tension_competitiva' })).toEqual(['Difícil']);
+  });
+  it('puts the games for more people first, and those that do not say it last', () => {
+    const games = [2, null, 8].map((max_players, index) =>
+      makeGame({ id: uuid(9 + index), title: `Para ${max_players}`, min_players: null, max_players }),
+    );
+    const known = new Map(games.map((game) => [game.id, game]));
+    const shelf = games.map((game, index) => own(9 + index, game));
+    expect(buildLibraryEntries(shelf, known, all, { sort: 'crowd' }).map(({ game }) => game.title)).toEqual([
+      'Para 8',
+      'Para 2',
+      'Para null',
+    ]);
+  });
   it('leaves out what is unknown when the filter needs it', () => {
     const blank = makeGame({ id: uuid(9), title: 'Sin datos', min_players: null, max_players: null, duration_min: null });
     const from = (changes: Partial<LibraryFilters>) =>
@@ -220,6 +246,8 @@ describe('buildLibraryEntries', () => {
     ['easiest', ['Catan', 'Ándara', 'Doom']],
     ['rating', ['Doom', 'Ándara', 'Catan']],
     ['played', ['Catan', 'Ándara', 'Doom']],
+    ['forgotten', ['Catan', 'Ándara', 'Doom']],
+    ['crowd', ['Ándara', 'Catan', 'Doom']],
   ] as const)('sorts by %s, with the unknown at the end', (sort, expected) => {
     const quick = { ...modpack, duration_min: 10, weight: null };
     const slow = { ...doom, duration_min: null, weight: null };

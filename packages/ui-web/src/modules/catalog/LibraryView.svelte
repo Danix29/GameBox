@@ -1,8 +1,10 @@
 <script module lang="ts">
+  import type { LibraryFilters } from '@gamebox/core';
+
   /** Enough to fill a screen. The rest arrives as one goes down. */
   const PAGE = 24;
-  /** How many there were, so that going back finds the same place. */
-  let lastLimit = PAGE;
+  /** What was on the screen, so that going back finds the same place. */
+  let last: { limit: number; filters: LibraryFilters } | null = null;
 </script>
 
 <script lang="ts">
@@ -12,7 +14,7 @@
     indexLibrary,
     isPlayableNow,
     LIBRARY_SORTS,
-    type LibraryFilters,
+    type LibraryEntry,
     type LibraryItem,
     type LibrarySort,
   } from '@gamebox/core';
@@ -23,7 +25,8 @@
   import LoadFailed from '../../lib/components/LoadFailed.svelte';
   import Switch from '../../lib/components/Switch.svelte';
   import GameCard from './GameCard.svelte';
-  import { countLabel, formatMinutes, KINDS, options, STATUSES, SUBSCRIPTIONS } from '../../lib/labels.ts';
+  import GameRow from './GameRow.svelte';
+  import { countLabel, formatMinutes, KINDS, MOTIVATION_LABELS, options, playersLabel, STATUSES, SUBSCRIPTIONS } from '../../lib/labels.ts';
   import { library } from '../../lib/library.svelte.ts';
   import { downloadLibrary } from '../../lib/library-export.ts';
   import { plays } from '../../lib/plays.svelte.ts';
@@ -31,19 +34,30 @@
   import { pickIndex } from '../../lib/tiebreak.ts';
   import { whenNear } from '../../lib/near.ts';
   import { isComingBack } from '../../lib/scroll.ts';
+  import { share } from '../../lib/share.ts';
+  import { runtime } from '../../lib/native/runtime.ts';
 
   /** With fewer games, a big one would leave holes. */
   const BIG_FROM = 4;
   const TABLE_SIZES = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12];
   const DURATIONS = [15, 30, 45, 60, 90, 120, 180];
   const RATINGS = [5, 4, 3, 2];
+  const WEIGHTS = [
+    [1.5, 'Muy fácil'],
+    [2.5, 'Fácil'],
+    [3.5, 'Media'],
+  ] as const;
+  const AGES = [4, 6, 8, 10, 12, 14];
+  const SHARED_MAX = 60;
   const SORTS: Record<LibrarySort, string> = {
     title: 'Por nombre',
     added: 'Los últimos añadidos',
     played: 'Los últimos jugados',
+    forgotten: 'Más tiempo sin jugar',
     shortest: 'Los más cortos',
     easiest: 'Los más fáciles',
     rating: 'Los mejor puntuados',
+    crowd: 'Para más gente',
   };
 
   const {
@@ -65,10 +79,12 @@
     onadd?: () => void;
   } = $props();
 
-  let filters = $state<LibraryFilters>({ ...EMPTY_LIBRARY_FILTERS });
+  const before = isComingBack() ? last : null;
+  let filters = $state.raw<LibraryFilters>(before?.filters ?? EMPTY_LIBRARY_FILTERS);
   let sort = $state(recall('library-sort', z.enum(LIBRARY_SORTS), 'title'));
-  let limit = $state(isComingBack() ? lastLimit : PAGE);
-  $effect(() => void (lastLimit = limit));
+  let look = $state(recall('library-look', z.enum(['covers', 'list']), 'covers'));
+  let limit = $state(before?.limit ?? PAGE);
+  $effect(() => void (last = { limit, filters }));
   /** Attached again with each page, in case the next one does not fill the screen either. */
   const grow = (shown: number) => whenNear(() => (limit = shown + 2 * PAGE));
   let openItemId = $state('');
@@ -92,8 +108,10 @@
       platformName: (id) => names.get(id) ?? id,
     });
   });
+  /** Otherwise a new match would sort the shelf again for nothing. */
+  const needsMatches = $derived(sort === 'played' || sort === 'forgotten' || filters.onlyUnplayed);
   const entries = $derived(
-    filterLibrary(index, filters, sort === 'played' ? { sort, lastPlayed: plays.lastPlayed } : { sort }),
+    filterLibrary(index, filters, { sort, ...(needsMatches && { lastPlayed: plays.lastPlayed }) }),
   );
   const expansions = $derived(entries.reduce((total, entry) => total + entry.expansions.length, 0));
   const playable = $derived(entries.filter(({ item }) => isPlayableNow(item)));
@@ -103,7 +121,7 @@
     return library.platforms.filter((platform) => used.has(platform.id));
   });
   const active = $derived.by(() => {
-    const { kind, platformId, status, subscription, players, maxDuration, minRating } = filters;
+    const { kind, platformId, status, subscription, players, maxDuration, minRating, maxWeight, youngest, motivation } = filters;
     const all: [string | null | false, Partial<LibraryFilters>][] = [
       [kind && KINDS[kind], { kind: null }],
       [platformId && library.platformName(platformId), { platformId: null }],
@@ -112,6 +130,9 @@
       [players !== null && countLabel(players, 'jugador', 'jugadores'), { players: null }],
       [maxDuration !== null && `Hasta ${formatMinutes(maxDuration)}`, { maxDuration: null }],
       [minRating !== null && ratingLabel(minRating), { minRating: null }],
+      [maxWeight !== null && weightLabel(maxWeight), { maxWeight: null }],
+      [youngest !== null && `Desde ${youngest} años`, { youngest: null }],
+      [motivation && MOTIVATION_LABELS[motivation], { motivation: null }],
       [filters.onlyKnownRules && RULES, { onlyKnownRules: false }],
       [filters.onlyUnplayed && 'Sin estrenar', { onlyUnplayed: false }],
     ];
@@ -120,6 +141,7 @@
   const openItem = $derived(items.find((item) => item.id === openItemId && item.deleted_at === null));
 
   const RULES = $derived(canEdit ? 'Me sé las reglas' : 'Se sabe las reglas');
+  const weightLabel = (weight: number) => `Dificultad ${WEIGHTS.find(([max]) => max === weight)?.[1].toLowerCase() ?? ''}`;
   const ratingLabel = (rating: number) => (rating === 5 ? 'Nota 5' : `Nota ${rating} o más`);
 
   function filter(patch: Partial<LibraryFilters>) {
@@ -134,6 +156,22 @@
     const others = playable.filter(({ item }) => item.id !== surpriseId);
     surpriseId = others[pickIndex(others.length)]?.item.id ?? '';
     openItemId = surpriseId;
+  }
+
+  const place = $derived(entries.findIndex(({ item }) => item.id === openItemId));
+  const step = (by: number) => {
+    const next = place < 0 ? undefined : entries[place + by];
+    return next && { title: next.game.title, open: () => (openItemId = next.item.id) };
+  };
+
+  /** For a chat: names and how many can play. Without what is only wanted or already sold. */
+  function shareList(list: readonly LibraryEntry[]) {
+    const lines = list.slice(0, SHARED_MAX).map(({ game, specs }) => {
+      const seats = playersLabel(specs.min_players, specs.max_players);
+      return `- ${game.title}${seats ? ` (${seats})` : ''}`;
+    });
+    const more = list.length - lines.length;
+    void share({ title: 'Juegos', text: [...lines, ...(more > 0 ? [`Y ${more} más.`] : [])].join('\n') });
   }
 
   /** The key that searches in most websites. */
@@ -226,6 +264,15 @@
           'Todas',
           (subscription) => filter({ subscription }),
         )}
+        {@render select('Dificultad', filters.maxWeight, WEIGHTS, 'Da igual', (maxWeight) => filter({ maxWeight }))}
+        {@render select(
+          'Edad del más pequeño',
+          filters.youngest,
+          AGES.map((age) => [age, `${age} años`] as const),
+          'Da igual',
+          (youngest) => filter({ youngest }),
+        )}
+        {@render select('Qué ofrece', filters.motivation, options(MOTIVATION_LABELS), 'De todo', (motivation) => filter({ motivation }))}
         {#if canEdit}
           {@render select(
             'Tu nota',
@@ -263,9 +310,20 @@
   {/if}
 
   <div class="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-    <p class="hint" role="status">
-      {countLabel(entries.length, 'juego', 'juegos')}{expansions > 0 ? ` y ${countLabel(expansions, 'expansión', 'expansiones')}` : ''}
-    </p>
+    <!-- On a phone it has a line of its own, so that the order fits whole in the next one. -->
+    <div class="flex grow items-center justify-between gap-4 md:grow-0">
+      <p class="hint" role="status">
+        {countLabel(entries.length, 'juego', 'juegos')}{expansions > 0 ? ` y ${countLabel(expansions, 'expansión', 'expansiones')}` : ''}
+      </p>
+      <button
+        type="button"
+        class="btn btn-quiet px-3"
+        aria-label={look === 'covers' ? 'Ver como lista' : 'Ver las portadas'}
+        onclick={() => remember('library-look', (look = look === 'covers' ? 'list' : 'covers'))}
+      >
+        <Icon name={look === 'covers' ? 'list' : 'grid'} size={18} />
+      </button>
+    </div>
     <div class="flex min-w-0 gap-2">
       {#if canEdit && playable.length > 1}
         <button type="button" class="btn btn-quiet px-3" onclick={surprise}>
@@ -292,19 +350,31 @@
       <button class="btn btn-quiet" onclick={clearFilters}>Ver todos los juegos</button>
     </div>
   {:else}
-    <ul class={['grid-games', { 'is-wide': entries.length >= BIG_FROM }]}>
-      {#each entries.slice(0, limit) as entry (entry.item.id)}
-        <li><GameCard {entry} onopen={() => (openItemId = entry.item.id)} /></li>
-      {/each}
-    </ul>
+    {#if look === 'list'}
+      <ul class="rows">
+        {#each entries.slice(0, limit) as entry (entry.item.id)}
+          <li><GameRow {entry} onopen={() => (openItemId = entry.item.id)} /></li>
+        {/each}
+      </ul>
+    {:else}
+      <ul class={['grid-games', { 'is-wide': entries.length >= BIG_FROM }]}>
+        {#each entries.slice(0, limit) as entry (entry.item.id)}
+          <li><GameCard {entry} onopen={() => (openItemId = entry.item.id)} /></li>
+        {/each}
+      </ul>
+    {/if}
     <div class="mt-8 flex flex-wrap gap-3">
       {#if entries.length > limit}
         <button class="btn btn-quiet" {@attach grow(limit)} onclick={() => (limit += 2 * PAGE)}>Ver más ({entries.length - limit})</button>
       {/if}
-      {#if canEdit}
+      <!-- The Android app cannot save files. -->
+      {#if canEdit && runtime !== 'android'}
         <button class="btn btn-quiet" onclick={() => downloadLibrary(entries, (id) => library.platformName(id))}>
           Descargar esta lista
         </button>
+      {/if}
+      {#if playable.length > 0}
+        <button class="btn btn-quiet" onclick={() => shareList(playable)}>Compartir esta lista</button>
       {/if}
     </div>
   {/if}
@@ -323,6 +393,8 @@
         {items}
         {catalog}
         {canEdit}
+        previous={step(-1)}
+        next={step(1)}
         onopen={(id) => (openItemId = id)}
         onclose={() => (openItemId = '')}
       />
@@ -363,12 +435,29 @@
     font-size: 0.875rem;
   }
 
+  .rows {
+    border-block: 1px solid var(--ink);
+  }
+
+  .rows li + li {
+    border-top: 1px solid var(--line);
+  }
+
   /* The first one opens the shelf, like the cover of a magazine. */
   .is-wide li:first-child {
     grid-column: span 2;
     grid-row: span 2;
     font-size: 1.625rem;
     letter-spacing: -0.025em;
+  }
+
+  @media (min-width: 900px) {
+    .rows {
+      /* Not columns: they would move every game each time more are shown. */
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 2rem;
+    }
   }
 
   @media (min-width: 640px) {

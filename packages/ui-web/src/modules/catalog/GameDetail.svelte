@@ -19,7 +19,7 @@
   import CrossplayEditor from './CrossplayEditor.svelte';
   import BorrowPanel from './BorrowPanel.svelte';
   import ItemForm from './ItemForm.svelte';
-  import { formatDate, formatNumber } from '../../lib/formats.ts';
+  import { formatDate, formatNumber, joinWords } from '../../lib/formats.ts';
   import {
     countLabel,
     formatMinutes,
@@ -41,12 +41,15 @@
   import { share } from '../../lib/share.ts';
   import { session } from '../../lib/session.svelte.ts';
   import { pickDescription, translateDescription } from './translation.ts';
+  import { matchFacts } from '../../lib/match-facts.ts';
 
   const {
     item,
     items,
     catalog,
     canEdit,
+    previous,
+    next,
     onopen,
     onclose,
   }: {
@@ -54,6 +57,9 @@
     items: readonly LibraryItem[];
     catalog: Catalog;
     canEdit: boolean;
+    /** The ones beside it in the list it was opened from. */
+    previous?: { title: string; open: () => void } | undefined;
+    next?: { title: string; open: () => void } | undefined;
     onopen: (itemId: string) => void;
     onclose: () => void;
   } = $props();
@@ -97,6 +103,26 @@
   const played = $derived(game && !game.standalone_playable && parent ? parent : game);
   $effect(() => plays.connect());
   const matches = $derived((plays.sessions ?? []).filter(({ game_id }) => game_id === played?.id));
+
+  const ours = $derived(matchFacts(matches));
+  /** The same game in another place, mine or of my groups. */
+  const elsewhere = $derived.by(() => {
+    const copies = (library.items ?? []).filter(
+      ({ id, game_id, deleted_at, ...copy }) => game_id === item.game_id && id !== item.id && deleted_at === null && isHeld(copy),
+    );
+    const places = copies.map(({ owner_group_id, platform_id }) =>
+      owner_group_id ? 'en una estantería de grupo' : `en ${library.platformName(platform_id)}`,
+    );
+    return [...new Set(places)];
+  });
+
+  /** The arrows go through the list, unless they mean something where the focus is. */
+  function onkeydown({ key, target, altKey, ctrlKey, metaKey }: KeyboardEvent) {
+    if (isDirty || altKey || ctrlKey || metaKey || document.querySelectorAll('dialog[open]').length > 1) return;
+    if (target instanceof Element && target.closest('input, select, textarea, [role="radiogroup"]')) return;
+    if (key === 'ArrowLeft') previous?.open();
+    if (key === 'ArrowRight') next?.open();
+  }
 
   function shareGame() {
     if (!game || !specs) return;
@@ -204,6 +230,8 @@
   }
 </script>
 
+<svelte:window {onkeydown} />
+
 {#if game && isEditing}
   {#await import('./GameEditor.svelte') then { default: GameEditor }}
     <Modal title="Editar {game.title}" {isDirty} onclose={closeEditor}>
@@ -253,7 +281,12 @@
             {:else if plays.sessions}
               Todavía no has apuntado ninguna partida{played === game ? '' : ` de ${played?.title}`}.
             {/if}
+            {#if ours.avgMinutes !== null}Os dura {formatMinutes(ours.avgMinutes)} de media.{/if}
+            {#if ours.champion && ours.champion.wins > 1}Quien más gana es {ours.champion.name}, {ours.champion.wins} veces.{/if}
           </p>
+          {#if elsewhere.length > 0}
+            <p class="hint">{canEdit ? 'También lo tienes' : 'Tú también lo tienes'} {joinWords(elsewhere)}.</p>
+          {/if}
           {#if game.is_mine && game.is_custom && canEdit && stored}
             <button class="btn btn-quiet justify-self-start" onclick={() => (isEditing = true)}>
               Editar ficha
@@ -364,6 +397,13 @@
           </dl>
         {/if}
       </section>
+
+      {#if (previous || next) && !isDirty}
+        <nav class="flex flex-wrap justify-between gap-3" aria-label="Otros juegos de la lista">
+          {#if previous}<button type="button" class="btn btn-quiet" onclick={previous.open}>Anterior: {previous.title}</button>{/if}
+          {#if next}<button type="button" class="btn btn-quiet ml-auto" onclick={next.open}>Siguiente: {next.title}</button>{/if}
+        </nav>
+      {/if}
 
       {#if game.external_ids.bgg_id}
         <BggCredit />

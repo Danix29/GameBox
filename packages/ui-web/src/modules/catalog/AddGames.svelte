@@ -30,6 +30,7 @@
   import { recall, remember } from '../../lib/remember.ts';
   import { toasts } from '../../lib/toasts.svelte.ts';
   import { z } from 'zod';
+  import { runtime } from '../../lib/native/runtime.ts';
 
   const { owner, groups, onclose }: { owner: Owner; groups: readonly Group[]; onclose: () => void } =
     $props();
@@ -321,13 +322,15 @@
           CSV con una columna «Nombre». También entiende Plataforma, Estado, Idioma, Notas, y mínimo y
           máximo de jugadores. Con una columna «BGG ID», completamos portada, edad y dificultad.
         </p>
-        <button
-          type="button"
-          class="btn btn-quiet justify-self-start"
-          onclick={() => downloadText('gamebox-plantilla.csv', TEMPLATE, 'text/csv')}
-        >
-          Descargar una plantilla
-        </button>
+        {#if runtime !== 'android'}
+          <button
+            type="button"
+            class="btn btn-quiet justify-self-start"
+            onclick={() => downloadText('gamebox-plantilla.csv', TEMPLATE, 'text/csv')}
+          >
+            Descargar una plantilla
+          </button>
+        {/if}
         <BggCredit />
       </div>
     {/if}
