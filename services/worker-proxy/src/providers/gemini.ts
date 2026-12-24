@@ -17,6 +17,7 @@ const API = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 /** A full shelf takes longer to read than a normal request. */
 const TIMEOUT_MS = 45_000;
+const BASE64_PIECE = 0x8000;
 
 export interface Photo {
   type: (typeof SCAN_IMAGE_TYPES)[number];
@@ -36,6 +37,16 @@ export async function readPhoto(request: Request): Promise<Photo> {
   const bytes = await readLimitedBytes(request, SCAN_IMAGE_MAX_BYTES, () => new ProxyError(413, 'PAYLOAD_TOO_LARGE'));
   if (sniff(bytes) !== type) throw new ProxyError(400, 'INVALID_REQUEST');
   return { type, bytes };
+}
+
+/** `Uint8Array.toBase64` is missing in Node 22, the oldest version this repository supports. */
+function toBase64(bytes: Uint8Array): string {
+  let binary = '';
+  // In pieces: a function does not take 400,000 arguments.
+  for (let at = 0; at < bytes.length; at += BASE64_PIECE) {
+    binary += String.fromCharCode(...bytes.subarray(at, at + BASE64_PIECE));
+  }
+  return btoa(binary);
 }
 
 const INSTRUCTIONS = `You catalogue physical games from one photo of a shelf, a pile or a single box.
@@ -101,7 +112,7 @@ export function createGemini(deps: Deps) {
             system_instruction: INSTRUCTIONS,
             input: [
               { type: 'text', text: 'List the physical games in this photo.' },
-              { type: 'image', mime_type: photo.type, data: photo.bytes.toBase64() },
+              { type: 'image', mime_type: photo.type, data: toBase64(photo.bytes) },
             ],
             response_format: { type: 'text', mime_type: 'application/json', schema: OUTPUT_SCHEMA },
             generation_config: { thinking_level: 'minimal', max_output_tokens: 8192 },
