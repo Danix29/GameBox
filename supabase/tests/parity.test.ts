@@ -171,9 +171,9 @@ describe('parity between the database and packages/core', () => {
       const { sessions, checksum, total } = await readHistory();
       expect([historyChecksum(sessions.map(({ id }) => id)), sessions.length]).toEqual([checksum, total]);
       for (const [profileIds, groupId] of [[[people[0]], null], [[people[1], people[2]], group], [[], group]] as [string[], string | null][]) {
-        const rows = playSummaryRowSchema.array().parse(
-          (await db.query('select game_id, play_count, avg_fun_rating::float8, last_played_at::text::timestamptz from public.get_play_summaries($1, $2, $3)',
-            [games, profileIds, groupId])).rows.map((row) => ({ ...(row as object), last_played_at: (row as { last_played_at: Date }).last_played_at.toISOString() })));
+        const rows = (await db.query('select game_id, play_count, avg_fun_rating::float8, last_played_at::text::timestamptz from public.get_play_summaries($1, $2, $3)',
+            [games, profileIds, groupId])).rows.map((row) =>
+              playSummaryRowSchema.parse({ ...(row as object), last_played_at: (row as { last_played_at: Date }).last_played_at.toISOString() }));
         const mine = buildPlaySummariesFromSessions(sessions, { profileIds, groupId });
         const server = readPlaySummaries(rows);
         expect(mine.size).toBe(server.size);

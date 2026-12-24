@@ -1,7 +1,7 @@
 import type { Game, LibraryItem } from './catalog.ts';
 import { MATURE_AGE, type GameKind, type LibraryStatus, type Motivation, type SubscriptionSource } from './constants.ts';
 import { resolveEffectiveGameSpecs, type GameSpecs } from './specs.ts';
-import { compareNames, normalizeTitle } from './title.ts';
+import { compareKeys, normalizeTitle } from './title.ts';
 
 export interface LibraryFilters {
   text: string;
@@ -181,7 +181,7 @@ export function indexLibrary(
   }
 
   const entries = roots
-    .sort((a, b) => compareNames(a.game.normalized_title, b.game.normalized_title))
+    .sort((a, b) => compareKeys(a.game.normalized_title, b.game.normalized_title))
     .map(({ item, game }) => {
       const children = expansions.get(game.id) ?? [];
       return { entry: { item, game, expansions: children, specs: resolveOwnedSpecs(game, children) }, texts: null };
@@ -211,10 +211,9 @@ export function filterLibrary(
     if (!fitsTable(entry, filters)) return false;
     if (words.length === 0 && itemFilters.length === 0) return true;
     const texts = words.length > 0 ? readTexts(indexed, platformName) : [];
-    return [entry, ...entry.expansions].some(
-      (owned, place) =>
-        itemFilters.every((matches) => matches(owned)) && words.every((word) => texts[place]?.includes(word)),
-    );
+    const matches = (owned: OwnedGame, place: number) =>
+      itemFilters.every((filter) => filter(owned)) && words.every((word) => texts[place]?.includes(word));
+    return matches(entry, 0) || entry.expansions.some((owned, index) => matches(owned, index + 1));
   };
   const found: LibraryEntry[] = [];
   for (const indexed of entries) if (isFound(indexed)) found.push(indexed.entry);

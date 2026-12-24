@@ -13,8 +13,8 @@
   }: { game: PlayedGame; sessions: readonly PlaySession[]; ratings: readonly PlayerRating[] } =
     $props();
 
-  const summary = $derived(summarizeGame(sessions, ratings, game.id));
   const matches = $derived(sessions.filter(({ game_id }) => game_id === game.id));
+  const summary = $derived(summarizeGame(matches, ratings, game.id));
   const { record } = $derived(matchFacts(matches));
   const facts = $derived(
     [

@@ -34,7 +34,7 @@
   let shown = -1;
   let motion: Motion | null = null;
   let speed = 0;
-  let grip: { id: number; startX: number; from: number; at: number; isDragging: boolean; tracker: Tracker } | null = null;
+  let grip: { id: number; startX: number; from: number; at: number; cell: number; isDragging: boolean; tracker: Tracker } | null = null;
 
   const cell = () => thumb.offsetWidth;
   const place = (position: number) => `translate3d(${position}px, 0, 0)`;
@@ -66,7 +66,7 @@
 
   function hold(event: PointerEvent) {
     if (event.button !== 0 || grip || disabled) return;
-    grip = { id: event.pointerId, startX: event.clientX, from: 0, at: 0, isDragging: false, tracker: new Tracker(event) };
+    grip = { id: event.pointerId, startX: event.clientX, from: 0, at: 0, cell: 0, isDragging: false, tracker: new Tracker(event) };
   }
 
   function move(event: PointerEvent) {
@@ -78,10 +78,12 @@
       // Only now: captured from the start, a tap would never reach the option under it.
       track.setPointerCapture(event.pointerId);
       grip.startX = event.clientX;
-      grip.from = shown * cell() + (motion?.stop().x ?? 0);
+      // Measured once: asking on every move would make the browser lay the page out each time.
+      grip.cell = cell();
+      grip.from = shown * grip.cell + (motion?.stop().x ?? 0);
     }
     grip.tracker.add(event);
-    const last = (options.length - 1) * cell();
+    const last = (options.length - 1) * grip.cell;
     const free = grip.from + event.clientX - grip.startX;
     // Past the ends it gives way less and less instead of stopping dead.
     grip.at = free < 0 ? free * 0.2 : free > last ? last + (free - last) * 0.2 : free;
@@ -96,7 +98,7 @@
       return;
     }
     speed = held.tracker.release(event).x;
-    const aim = event.type === 'pointerup' ? (held.at + speed * MOMENTUM_S) / cell() : shown;
+    const aim = event.type === 'pointerup' ? (held.at + speed * MOMENTUM_S) / held.cell : shown;
     const target = Math.min(options.length - 1, Math.max(0, Math.round(aim)));
     const from = held.at;
     grip = null;
@@ -178,6 +180,10 @@
     inset: 0 auto 0 0;
     width: calc(100% / var(--n));
     background: var(--accent);
+  }
+
+  /* A layer of its own only while a finger moves it. */
+  .slide:active .thumb {
     will-change: transform;
   }
 </style>

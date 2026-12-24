@@ -21,6 +21,7 @@
   import * as z from 'zod/mini';
   import { preferences } from '../../lib/preferences.svelte.ts';
   import type { Catalog } from '../../lib/catalog-index.ts';
+  import Fold from '../../lib/components/Fold.svelte';
   import Icon from '../../lib/components/Icon.svelte';
   import LoadFailed from '../../lib/components/LoadFailed.svelte';
   import Switch from '../../lib/components/Switch.svelte';
@@ -225,14 +226,14 @@
         spellcheck="false"
       />
     </label>
-    <details bind:open={showFilters}>
-      <summary class="w-fit cursor-pointer py-2 font-semibold">
+    <Fold bind:open={showFilters} summaryClass="w-fit cursor-pointer py-2 font-semibold">
+      {#snippet summary()}
         Filtros
         {#if active.length > 0}
           <span class="count data" aria-hidden="true">{active.length}</span>
           <span class="sr-only">{countLabel(active.length, 'activo', 'activos')}</span>
         {/if}
-      </summary>
+      {/snippet}
       <div class="grid grid-cols-2 gap-3 pt-1 lg:grid-cols-4">
         {@render select(
           'Cuántos sois',
@@ -293,7 +294,7 @@
           />
         {/if}
       </div>
-    </details>
+    </Fold>
   </search>
 
   {#if active.length > 0}

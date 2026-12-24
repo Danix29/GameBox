@@ -122,11 +122,11 @@ export const nameStrangers = (
 
 /** Places by points, the highest first unless fewer is better. Equal points share the place. */
 export function rankByScore(players: readonly PlayerRow[], lowestWins = false): PlayerRow[] {
-  const isBetter = (one: number, other: number) => (lowestWins ? one < other : one > other);
+  const scores = players.flatMap(({ score }) => score ?? []).sort((a, b) => (lowestWins ? a - b : b - a));
   return players.map((player) => {
     if (player.score === null) return { ...player, rank: null, isWinner: false };
     const { score } = player;
-    const rank = 1 + players.filter((other) => other.score !== null && isBetter(other.score, score)).length;
+    const rank = 1 + scores.indexOf(score);
     return { ...player, rank, isWinner: rank === 1 };
   });
 }

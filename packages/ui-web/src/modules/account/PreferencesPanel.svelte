@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { UiMode } from '@gamebox/core/constants';
+  import Fold from '../../lib/components/Fold.svelte';
   import { Action } from '../../lib/action.svelte.ts';
   import SlideSelector from '../../lib/components/SlideSelector.svelte';
   import { choicePatch, type PreferenceValues } from '../../lib/preferences-storage.ts';
@@ -107,12 +108,11 @@
   </div>
 
   {#if hasKeyboard}
-    <details>
-      <summary class="w-fit cursor-pointer font-semibold">Atajos de teclado</summary>
+    <Fold label="Atajos de teclado" summaryClass="w-fit cursor-pointer font-semibold">
       <dl class="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
         {#each SHORTCUTS as [keys, action] (keys)}<dt class="font-semibold">{keys}</dt><dd>{action}</dd>{/each}
       </dl>
-    </details>
+    </Fold>
   {/if}
 
   {#if action.error}<p class="text-danger" role="alert">{action.error}</p>{/if}

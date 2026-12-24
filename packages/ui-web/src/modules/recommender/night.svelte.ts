@@ -77,8 +77,17 @@ export class GameNight {
 
   // Games ---------------------------------------------------------------------
 
+  // Each part of the setup on its own: a new filter puts the games in another order, but they are
+  // the same games, and neither the history nor the libraries are gone through again.
+  readonly #usesMine = $derived(this.setup.usesMine);
+  readonly #usesTheirs = $derived(this.setup.usesTheirs);
+  readonly #personIds = $derived(this.setup.personIds);
+  readonly #skippedGroupIds = $derived(this.setup.skippedGroupIds);
+  readonly #includesBuiltin = $derived(this.setup.filters.includeBuiltinParty);
+  readonly #everyone = $derived(this.participants.map(({ id }) => id).join(' '));
+
   readonly #mine = $derived(
-    this.setup.usesMine
+    this.#usesMine
       ? (library.items ?? []).filter(
           (item) => item.owner_user_id === this.myId && item.deleted_at === null,
         )
@@ -89,22 +98,21 @@ export class GameNight {
   );
   readonly #plays = $derived(
     buildPlaySummariesFromSessions(plays.sessions ?? [], {
-      profileIds: this.participants.map(({ id }) => id),
+      profileIds: this.#everyone ? this.#everyone.split(' ') : [],
     }),
   );
   readonly candidates = $derived.by(() => {
-    const { skippedGroupIds, usesTheirs, personIds } = this.setup;
     const isUsed = (groupId: string | null) =>
-      groupId !== null && !skippedGroupIds.includes(groupId);
+      groupId !== null && !this.#skippedGroupIds.includes(groupId);
     return gatherCandidates({
       mine: this.#mine,
       shelves: (library.items ?? []).filter((item) => isUsed(item.owner_group_id)),
       catalog: library.catalog,
-      theirs: usesTheirs ? personIds.flatMap((id) => this.#pools?.get(id) ?? []) : [],
+      theirs: this.#usesTheirs ? this.#personIds.flatMap((id) => this.#pools?.get(id) ?? []) : [],
       overrides: this.#overrides.filter((row) => isUsed(row.group_id)),
       players: this.players,
       plays: this.#plays,
-      includesBuiltin: this.setup.filters.includeBuiltinParty,
+      includesBuiltin: this.#includesBuiltin,
     });
   });
 

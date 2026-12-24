@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Fold from '../../lib/components/Fold.svelte';
   import type { TinderRoomSummary, TinderStatus } from '@gamebox/core';
   import { untrack } from 'svelte';
   import { Action } from '../../lib/action.svelte.ts';
@@ -134,10 +135,9 @@
       {const over = $derived(rooms.filter(isOver))}
       {#if open.length > 0}{@render list(open)}{:else}<p class="text-muted">No tienes ninguna en marcha.</p>{/if}
       {#if over.length > 0}
-        <details open={open.length === 0}>
-          <summary class="w-fit cursor-pointer py-1 font-semibold">Terminadas ({over.length})</summary>
+        <Fold label="Terminadas ({over.length})" open={open.length === 0}>
           <div class="mt-3">{@render list(over)}</div>
-        </details>
+        </Fold>
       {/if}
     {/if}
   </section>

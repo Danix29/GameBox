@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { RecommendationResult } from '@gamebox/core';
+  import Fold from '../../lib/components/Fold.svelte';
   import { library } from '../../lib/library.svelte.ts';
   import { explainWarning, isStrong, scoreParts } from './explain.ts';
 
@@ -25,15 +26,14 @@
   </ul>
 {/if}
 {#if isDetailed}
-  <details class="text-sm">
-    <summary class="w-fit cursor-pointer py-1 font-semibold">Cómo sale esta nota</summary>
+  <Fold label="Cómo sale esta nota" class="text-sm">
     <dl class="data grid max-w-sm grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 pt-1">
       {#each scoreParts(result) as { label, value } (label)}
         <dt>{label}</dt>
         <dd class="text-right font-semibold">{value}</dd>
       {/each}
     </dl>
-  </details>
+  </Fold>
 {/if}
 
 <style>

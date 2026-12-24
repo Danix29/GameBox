@@ -1,6 +1,13 @@
+<script module lang="ts">
+  import { session } from '../../lib/session.svelte.ts';
+
+  const load = () => import('./Tinder.svelte');
+  // It comes at the same time as the profile, not after it.
+  if (session.status !== 'signed-out') load().catch(() => undefined);
+</script>
+
 <script lang="ts">
   import EmptyState from '../../lib/components/EmptyState.svelte';
-  import { session } from '../../lib/session.svelte.ts';
 </script>
 
 {#if session.status === 'signed-out'}
@@ -19,7 +26,7 @@
     <button class="btn" onclick={() => session.refresh()}>Volver a intentarlo</button>
   </div>
 {:else if session.profile}
-  {#await import('./Tinder.svelte') then { default: Tinder }}
+  {#await load() then { default: Tinder }}
     {#key session.profile.id}<Tinder myId={session.profile.id} />{/key}
   {:catch}
     <p role="alert">No se ha podido abrir Tinder. Recarga la página.</p>
