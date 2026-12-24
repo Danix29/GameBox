@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  findDownloads,
   evaluateDesktopUpdate,
   evaluateUpdateDecision,
   isReleaseDownloadUrl,
@@ -57,6 +58,31 @@ describe('download addresses', () => {
     expect(isReleaseDownloadUrl(url)).toBe(false);
     expect(accepts(makeManifest({ web: { url, sha256: HASH } }))).toBe(false);
   });
+});
+
+describe('findDownloads', () => {
+  const file = (name: string, version = '1.2.0') => ({
+    browser_download_url: `https://github.com/Danix29/GameBox/releases/download/v${version}/${name}`,
+  });
+
+  it('finds the file of each device', () => {
+    const assets = [file('SHA256SUMS.txt'), file('GameBox-1.2.0-setup.exe'), file('GameBox-1.2.0.apk')];
+    expect(findDownloads({ tag_name: 'v1.2.0', assets })).toEqual({
+      version: '1.2.0',
+      android: file('GameBox-1.2.0.apk').browser_download_url,
+      windows: file('GameBox-1.2.0-setup.exe').browser_download_url,
+    });
+  });
+  it('ignores files from another place or another release', () => {
+    const assets = [{ browser_download_url: 'https://example.com/GameBox-1.2.0.apk' }, file('GameBox.exe', '1.1.0')];
+    expect(findDownloads({ tag_name: 'v1.2.0', assets })).toEqual({ version: '1.2.0', android: null, windows: null });
+  });
+  it.each([null, {}, { tag_name: '1.2.0', assets: [] }, { tag_name: 'v1.2', assets: [] }, { tag_name: 'v1.2.0' }])(
+    'does not trust %j',
+    (release) => {
+      expect(findDownloads(release)).toBeNull();
+    },
+  );
 });
 
 describe('release manifest', () => {

@@ -3,6 +3,7 @@ import {
   arePlatformsCompatible,
   buildLibraryEntries,
   canReuseGame,
+  EMPTY_LIBRARY_FILTERS,
   findSharedCrossplayGroup,
   inferMotivationsFromTags,
   isMature,
@@ -115,7 +116,7 @@ describe('canReuseGame', () => {
 });
 
 describe('buildLibraryEntries', () => {
-  const all: LibraryFilters = { text: '', kind: null, platformId: null, status: null, subscription: null, hideMature: false };
+  const all: LibraryFilters = EMPTY_LIBRARY_FILTERS;
   const catan = makeGame();
   const seafarers = makeGame({
     id: uuid(2), title: 'Catan: Navegantes', parent_game_id: catan.id, standalone_playable: false, max_players: 6,
@@ -170,6 +171,66 @@ describe('buildLibraryEntries', () => {
     expect(titles({ platformId: 'steam' })).toEqual(['Ándara', 'Doom']);
     expect(titles({ status: 'installed' })).toEqual(['Ándara']);
     expect(titles({ subscription: 'gamepass' })).toEqual(['Doom']);
+  });
+  it('also searches the platform and the notes', () => {
+    const context = { platformName: (id: string) => (id === 'steam' ? 'Steam' : 'Mesa (físico)') };
+    const find = (text: string) =>
+      buildLibraryEntries([own(1, doom, { platform_id: 'steam' }), own(3, catan, { notes: 'Falta un dado' })], games, { ...all, text }, context)
+        .map(({ game }) => game.title);
+    expect(find('fisico')).toEqual(['Catan']);
+    expect(find('doom steam')).toEqual(['Doom']);
+    expect(find('dado')).toEqual(['Catan']);
+  });
+  it('fits the table with the expansions that are there', () => {
+    expect(titles({ players: 6 })).toEqual(['Catan']);
+    expect(titles({ players: 6 }, [own(3, catan)])).toEqual([]);
+    expect(titles({ players: 1 }, [own(3, catan)])).toEqual([]);
+    expect(titles({ maxDuration: 59 })).toEqual([]);
+    expect(titles({ maxDuration: 60 }, [own(3, catan)])).toEqual(['Catan']);
+  });
+  it('leaves out what is unknown when the filter needs it', () => {
+    const blank = makeGame({ id: uuid(9), title: 'Sin datos', min_players: null, max_players: null, duration_min: null });
+    const from = (changes: Partial<LibraryFilters>) =>
+      buildLibraryEntries([own(9, blank)], new Map([[blank.id, blank]]), { ...all, ...changes });
+    expect(from({})).toHaveLength(1);
+    expect(from({ players: 3 })).toEqual([]);
+    expect(from({ maxDuration: 500 })).toEqual([]);
+    expect(from({ minRating: 1 })).toEqual([]);
+  });
+  it('trusts the half that is known about how many can play', () => {
+    const upTo4 = makeGame({ id: uuid(9), title: 'Hasta cuatro', min_players: null, max_players: 4 });
+    const from3 = makeGame({ id: uuid(0xa), title: 'Desde tres', min_players: 3, max_players: null });
+    const known = new Map([upTo4, from3].map((game) => [game.id, game]));
+    const withPlayers = (players: number) =>
+      buildLibraryEntries([own(9, upTo4), own(0xa, from3)], known, { ...all, players }).map(({ game }) => game.title);
+    expect(withPlayers(1)).toEqual(['Hasta cuatro']);
+    expect(withPlayers(4)).toEqual(['Desde tres', 'Hasta cuatro']);
+    expect(withPlayers(9)).toEqual(['Desde tres']);
+  });
+  it('keeps the well rated, the known and the ones without matches', () => {
+    const mine = [own(1, doom, { personal_rating: 3 }), own(3, catan, { personal_rating: 5, knows_rules: true })];
+    expect(titles({ minRating: 4 }, mine)).toEqual(['Catan']);
+    expect(titles({ onlyKnownRules: true }, mine)).toEqual(['Catan']);
+    const lastPlayed = new Map([[catan.id, 1]]);
+    expect(buildLibraryEntries(mine, games, { ...all, onlyUnplayed: true }, { lastPlayed }).map(({ game }) => game.title)).toEqual(['Doom']);
+  });
+  it.each([
+    ['added', ['Doom', 'Catan', 'Ándara']],
+    ['shortest', ['Ándara', 'Catan', 'Doom']],
+    ['easiest', ['Catan', 'Ándara', 'Doom']],
+    ['rating', ['Doom', 'Ándara', 'Catan']],
+    ['played', ['Catan', 'Ándara', 'Doom']],
+  ] as const)('sorts by %s, with the unknown at the end', (sort, expected) => {
+    const quick = { ...modpack, duration_min: 10, weight: null };
+    const slow = { ...doom, duration_min: null, weight: null };
+    const map = new Map([catan, quick, slow].map((game) => [game.id, game]));
+    const mine = [
+      own(3, catan, { created_at: '2026-02-01T10:00:00Z' }),
+      own(4, quick, { created_at: '2026-01-01T10:00:00Z', personal_rating: 2 }),
+      own(1, slow, { created_at: '2026-03-01T10:00:00Z', personal_rating: 4 }),
+    ];
+    const lastPlayed = new Map([[catan.id, 50]]);
+    expect(buildLibraryEntries(mine, map, all, { sort, lastPlayed }).map(({ game }) => game.title)).toEqual(expected);
   });
   it('hides mature games, deleted items and items without a game', () => {
     expect(titles({ hideMature: true })).toEqual(['Ándara', 'Catan']);

@@ -21,6 +21,29 @@ export function toVersionCode(version: string): number {
   return major * 10_000 + minor * 100 + patch;
 }
 
+export interface Downloads {
+  version: string;
+  android: string | null;
+  windows: string | null;
+}
+
+const publishedReleaseSchema = z.object({
+  tag_name: z.string().regex(/^v/),
+  assets: z.array(z.object({ browser_download_url: z.string() })),
+});
+
+/** The files for people inside what GitHub says about a release. Null when it is not one of ours. */
+export function findDownloads(release: unknown): Downloads | null {
+  const { data } = publishedReleaseSchema.safeParse(release);
+  const version = versionSchema.safeParse(data?.tag_name.slice(1)).data;
+  if (!data || version === undefined) return null;
+  const urls = data.assets
+    .map((asset) => asset.browser_download_url)
+    .filter((url) => DOWNLOAD_URL.exec(url)?.[1] === version);
+  const find = (extension: string) => urls.find((url) => url.endsWith(extension)) ?? null;
+  return { version, android: find('.apk'), windows: find('.exe') };
+}
+
 const versionCodeSchema = z.number().int().min(1).max(2_100_000_000);
 
 export const releaseManifestSchema = z

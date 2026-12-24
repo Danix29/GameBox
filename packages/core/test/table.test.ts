@@ -11,7 +11,7 @@ import {
   resetClock,
   startClock,
 } from '../src/table/clock.ts';
-import { cycleMark, markOf, type DeductionSheet } from '../src/table/deduction.ts';
+import { addDeductionLine, cycleMark, markOf, type DeductionSheet } from '../src/table/deduction.ts';
 import {
   addRoll,
   DICE_HISTORY_MAX,
@@ -253,6 +253,18 @@ describe('score', () => {
 
   it('never seats more people than there is room for', () => {
     expect(createSeats(Array.from({ length: 30 }, () => 'x'))).toHaveLength(SEATS_MAX);
+  });
+});
+
+it('starts a new line of the deduction sheet blank', () => {
+  const sheet: DeductionSheet = {
+    text: '', rows: ['Cocina'], columns: ['Ana'], marks: { '0:0': 'no', '1:0': 'yes', '0:1': 'maybe' },
+  };
+  expect(addDeductionLine(sheet, 'rows', 'Patio')).toMatchObject({
+    rows: ['Cocina', 'Patio'], marks: { '0:0': 'no', '0:1': 'maybe' },
+  });
+  expect(addDeductionLine(sheet, 'columns', 'Leo')).toMatchObject({
+    columns: ['Ana', 'Leo'], marks: { '0:0': 'no', '1:0': 'yes' },
   });
 });
 

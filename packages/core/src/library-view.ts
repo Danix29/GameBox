@@ -9,7 +9,41 @@ export interface LibraryFilters {
   platformId: string | null;
   status: LibraryStatus | null;
   subscription: SubscriptionSource | null;
+  /** How many people want to play. Games that do not say it are left out. */
+  players: number | null;
+  /** In minutes. Games that do not say it are left out. */
+  maxDuration: number | null;
+  /** From 1 to 5. Games without a rating are left out. */
+  minRating: number | null;
+  onlyKnownRules: boolean;
+  onlyUnplayed: boolean;
   hideMature: boolean;
+}
+
+export const EMPTY_LIBRARY_FILTERS: LibraryFilters = {
+  text: '',
+  kind: null,
+  platformId: null,
+  status: null,
+  subscription: null,
+  players: null,
+  maxDuration: null,
+  minRating: null,
+  onlyKnownRules: false,
+  onlyUnplayed: false,
+  hideMature: false,
+};
+
+export const LIBRARY_SORTS = ['title', 'added', 'shortest', 'easiest', 'rating', 'played'] as const;
+export type LibrarySort = (typeof LIBRARY_SORTS)[number];
+
+/** What the shelf needs to know that is not in the library itself. */
+export interface LibraryContext {
+  sort?: LibrarySort;
+  /** So that typing the name of a console finds its games. */
+  platformName?: (id: string) => string;
+  /** Moment of the last match of each game, in milliseconds. */
+  lastPlayed?: ReadonlyMap<string, number>;
 }
 
 export interface OwnedGame {
@@ -45,14 +79,56 @@ export const resolveOwnedSpecs = (game: Game, expansions: readonly OwnedGame[]):
 
 const needsBaseGame = (game: Game) => game.parent_game_id !== null && !game.standalone_playable;
 
-function createMatcher(filters: LibraryFilters): (owned: OwnedGame) => boolean {
+function createMatcher(
+  filters: LibraryFilters,
+  { platformName, lastPlayed }: LibraryContext,
+): (owned: OwnedGame) => boolean {
   const words = filters.text.trim() ? normalizeTitle(filters.text).split(' ') : [];
-  return ({ item, game }) =>
-    (filters.kind === null || game.kind === filters.kind) &&
-    (filters.platformId === null || item.platform_id === filters.platformId) &&
-    (filters.status === null || item.status === filters.status) &&
-    (filters.subscription === null || item.subscription_source === filters.subscription) &&
-    words.every((word) => game.normalized_title.includes(word));
+  const textOf = ({ item, game }: OwnedGame) =>
+    [game.normalized_title, normalizeTitle(platformName?.(item.platform_id) ?? ''), normalizeTitle(item.notes ?? '')].join(' ');
+  return (owned) => {
+    const { item, game } = owned;
+    if (filters.kind !== null && game.kind !== filters.kind) return false;
+    if (filters.platformId !== null && item.platform_id !== filters.platformId) return false;
+    if (filters.status !== null && item.status !== filters.status) return false;
+    if (filters.subscription !== null && item.subscription_source !== filters.subscription) return false;
+    if (filters.minRating !== null && (item.personal_rating ?? 0) < filters.minRating) return false;
+    if (filters.onlyKnownRules && !item.knows_rules) return false;
+    if (filters.onlyUnplayed && lastPlayed?.has(game.id)) return false;
+    if (words.length === 0) return true;
+    const text = textOf(owned);
+    return words.every((word) => text.includes(word));
+  };
+}
+
+/** Counts the expansions that are really there: they may add players or make it longer. */
+function fitsTable({ specs }: LibraryEntry, { players, maxDuration }: LibraryFilters): boolean {
+  const { min_players: min, max_players: max, duration_min: minutes } = specs;
+  if (players !== null) {
+    if (min === null && max === null) return false;
+    if (players < (min ?? 1) || players > (max ?? Infinity)) return false;
+  }
+  return maxDuration === null || (minutes !== null && minutes <= maxDuration);
+}
+
+/** Smaller goes first. Null means unknown, and that always goes last. */
+function sortValue(sort: LibrarySort, { item, game, specs }: LibraryEntry, lastPlayed: LibraryContext['lastPlayed']): number | null {
+  switch (sort) {
+    case 'title':
+      return 0;
+    case 'added':
+      return -Date.parse(item.created_at);
+    case 'shortest':
+      return specs.duration_min;
+    case 'easiest':
+      return specs.weight;
+    case 'rating':
+      return item.personal_rating === null ? null : -item.personal_rating;
+    case 'played': {
+      const moment = lastPlayed?.get(game.id);
+      return moment === undefined ? null : -moment;
+    }
+  }
 }
 
 /** Joins items with their games, folds expansions into their base game, then filters. */
@@ -60,6 +136,7 @@ export function buildLibraryEntries(
   items: readonly LibraryItem[],
   games: ReadonlyMap<string, Game>,
   filters: LibraryFilters,
+  context: LibraryContext = {},
 ): LibraryEntry[] {
   const owned: OwnedGame[] = [];
   for (const item of items) {
@@ -81,12 +158,18 @@ export function buildLibraryEntries(
     }
   }
 
-  const matches = createMatcher(filters);
+  const matches = createMatcher(filters, context);
+  const { sort = 'title', lastPlayed } = context;
   return roots
     .map((root) => {
       const children = expansions.get(root.game.id) ?? [];
       return { ...root, expansions: children, specs: resolveOwnedSpecs(root.game, children) };
     })
-    .filter((entry) => matches(entry) || entry.expansions.some(matches))
-    .sort((a, b) => a.game.normalized_title.localeCompare(b.game.normalized_title, 'es'));
+    .filter((entry) => fitsTable(entry, filters) && (matches(entry) || entry.expansions.some(matches)))
+    .map((entry) => ({ entry, value: sortValue(sort, entry, lastPlayed) ?? Infinity }))
+    .sort((a, b) =>
+      a.value === b.value
+        ? a.entry.game.normalized_title.localeCompare(b.entry.game.normalized_title, 'es')
+        : a.value - b.value)
+    .map(({ entry }) => entry);
 }
