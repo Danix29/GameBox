@@ -21,6 +21,7 @@
     isDetailed: boolean;
     onskip: () => void;
   } = $props();
+  let isOpen = $state(false);
   const { game, specs } = $derived(result);
   const playNow = $derived(playNowHash(game));
   const facts = $derived(
@@ -33,7 +34,7 @@
   const warning = $derived(result.warnings[0]);
 </script>
 
-<details>
+<details bind:open={isOpen}>
   <summary>
     <span class="cover"><Cover {game} /></span>
     <span class="min-w-0">
@@ -46,7 +47,7 @@
     </span>
     <b class={['data', { 'text-muted': result.isOutOfRange }]}>{result.score}<span class="sr-only"> % de afinidad</span></b>
   </summary>
-  <div class="grid gap-3 pb-4">
+  {#if isOpen}<div class="grid gap-3 pb-4">
     <ResultNotes {result} {isDetailed} />
     <div class="flex flex-wrap gap-3">
       {#if playNow}
@@ -61,7 +62,7 @@
       {/if}
       <button type="button" class="btn btn-quiet" aria-label="Hoy no me apetece {game.title}" onclick={onskip}>Hoy no</button>
     </div>
-  </div>
+  </div>{/if}
 </details>
 
 <style>

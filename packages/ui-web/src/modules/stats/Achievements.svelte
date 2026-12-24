@@ -75,19 +75,21 @@
   <p class="hint mb-3" role="status">{won} de {shown.length} conseguidos</p>
   <ul class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
     {#each shown as achievement (achievement.id)}
+      {const unlockedAt = $derived(wonAt.get(achievement.id))}
+      {const step = $derived(progress.get(achievement.id))}
       <li class="panel flex gap-3.5">
-        <Medal icon={achievement.icon} tier={achievement.tier} isLocked={!wonAt.has(achievement.id)} />
+        <Medal icon={achievement.icon} tier={achievement.tier} isLocked={unlockedAt === undefined} />
         <div class="grid min-w-0 flex-1 content-start gap-1">
           <h3 class="break-words">{achievement.title}</h3>
           <p class="text-sm break-words">{achievement.description}</p>
           <p class="hint">{[TIER_LABELS[achievement.tier], about(achievement)].filter(Boolean).join(', ')}</p>
-          {#if wonAt.has(achievement.id)}
-            <p class="hint font-semibold">Conseguido el {formatDate(wonAt.get(achievement.id) ?? 0, 'full')}</p>
+          {#if unlockedAt !== undefined}
+            <p class="hint font-semibold">Conseguido el {formatDate(unlockedAt, 'full')}</p>
           {:else}
             <div class="flex items-center gap-2">
-              <progress max="100" value={progress.get(achievement.id)?.percent ?? 0} aria-label="Progreso de {achievement.title}"></progress>
+              <progress max="100" value={step?.percent ?? 0} aria-label="Progreso de {achievement.title}"></progress>
               <span class="hint tabular-nums">
-                {progress.get(achievement.id)?.current ?? 0} de {progress.get(achievement.id)?.target ?? 0}
+                {step?.current ?? 0} de {step?.target ?? 0}
               </span>
             </div>
           {/if}

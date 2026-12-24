@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Fold from '../../lib/components/Fold.svelte';
   import type { RecommenderFilters } from '@gamebox/core';
   import { untrack } from 'svelte';
   import { Action } from '../../lib/action.svelte.ts';
@@ -44,10 +45,9 @@
         if (parentalFilter || canTurnParentalOff) change({ parentalFilter });
       }}
     />
-    <details>
-      <summary class="btn btn-quiet w-fit">Más filtros</summary>
+    <Fold label="Más filtros" summaryClass="btn btn-quiet w-fit">
       <div class="mt-3"><AdvancedFilters filters={draft} onfilter={change} /></div>
-    </details>
+    </Fold>
     <p role="status">
       {changes.length > 0 ? `Propones: ${changes.join(', ')}.` : 'Cambia algún filtro para proponerlo.'}
     </p>

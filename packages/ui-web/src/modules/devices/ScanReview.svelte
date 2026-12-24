@@ -1,12 +1,13 @@
 <script lang="ts">
   import {
-    compareNames,
+    compareKeys,
     computeLibraryScanDiff,
     type DetectedLocalGame,
     type PlatformId,
     type ScanDiffResult,
   } from '@gamebox/core';
   import { SvelteSet } from 'svelte/reactivity';
+  import Fold from '../../lib/components/Fold.svelte';
   import { Action } from '../../lib/action.svelte.ts';
   import SyncStatus from '../../lib/components/SyncStatus.svelte';
   import type { Destination } from '../../lib/importer.ts';
@@ -22,7 +23,7 @@
     library.items &&
       computeLibraryScanDiff(games, toScannedItems(library.items, library.catalog.games), { ownerId, scannedPlatforms }),
   );
-  const byTitle = (a: DetectedLocalGame, b: DetectedLocalGame) => compareNames(a.normalizedTitle, b.normalizedTitle);
+  const byTitle = (a: DetectedLocalGame, b: DetectedLocalGame) => compareKeys(a.normalizedTitle, b.normalizedTitle);
   const newGames = $derived(diff?.toAdd.toSorted(byTitle) ?? []);
 
   /** Games whose box is not as it started: marked when it is surely a game, empty when it may not be. */
@@ -126,15 +127,12 @@
     </p>
   {/if}
   {#if diff && diff.possiblyUninstalled.length > 0}
-    <details>
-      <summary class="cursor-pointer font-semibold">
-        Constan como instalados y no los vemos: {diff.possiblyUninstalled.length}
-      </summary>
+    <Fold label="Constan como instalados y no los vemos: {diff.possiblyUninstalled.length}" summaryClass="cursor-pointer font-semibold">
       <p class="hint mt-2">Siguen en tu biblioteca. Si los has desinstalado, cambia su estado allí.</p>
       <ul class="mt-2 list-disc pl-5">
         {#each diff.possiblyUninstalled as { id, title } (id)}<li>{title}</li>{/each}
       </ul>
-    </details>
+    </Fold>
   {/if}
   {#if action.error}<p class="text-danger" role="alert">{action.error}</p>{/if}
   <SyncStatus />

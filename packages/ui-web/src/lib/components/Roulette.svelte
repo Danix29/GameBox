@@ -134,7 +134,6 @@
     position: relative;
     aspect-ratio: 1;
     border-radius: 50%;
-    will-change: transform;
   }
 
   /* Each one spans the wheel from top to center, so turning it moves the number around. */

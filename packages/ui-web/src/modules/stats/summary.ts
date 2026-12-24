@@ -25,7 +25,15 @@ function textOf(session: PlaySession): string {
   return text;
 }
 
-const yearOf = ({ played_at }: PlaySession) => String(new Date(played_at).getFullYear());
+/** The filters, the charts and the headings ask for the date of every match, again and again. */
+const dates = new WeakMap<PlaySession, Date>();
+function dateOf(session: PlaySession): Date {
+  let date = dates.get(session);
+  if (!date) dates.set(session, (date = new Date(session.played_at)));
+  return date;
+}
+
+const yearOf = (session: PlaySession) => String(dateOf(session).getFullYear());
 /** With a match, the last one first. */
 export const listYears = (sessions: readonly PlaySession[]): string[] => [...new Set(sessions.map(yearOf))];
 
@@ -61,7 +69,7 @@ export function playsByMonth(
   }));
   for (const session of sessions) {
     if (!played(session, personId)) continue;
-    const at = new Date(session.played_at);
+    const at = dateOf(session);
     const age = (now.getFullYear() - at.getFullYear()) * 12 + now.getMonth() - at.getMonth();
     const place = result[months - 1 - age];
     if (place) place.plays += 1;
@@ -111,7 +119,7 @@ export function findHabits(sessions: readonly PlaySession[], personId: string, n
   let last: number | null = null;
   for (const session of sessions) {
     if (!played(session, personId)) continue;
-    const at = new Date(session.played_at);
+    const at = dateOf(session);
     const day = dayNumber(at);
     last ??= day;
     perDay[at.getDay()] = (perDay[at.getDay()] ?? 0) + 1;
@@ -133,7 +141,7 @@ export function findHabits(sessions: readonly PlaySession[], personId: string, n
 export function groupByMonth(sessions: readonly PlaySession[]): { key: string; month: Date; sessions: PlaySession[] }[] {
   const groups: { key: string; month: Date; sessions: PlaySession[] }[] = [];
   for (const session of sessions) {
-    const at = new Date(session.played_at);
+    const at = dateOf(session);
     const key = `${at.getFullYear()}-${at.getMonth()}`;
     const last = groups.at(-1);
     if (last?.key === key) last.sessions.push(session);

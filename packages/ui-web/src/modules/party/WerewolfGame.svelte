@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Fold from '../../lib/components/Fold.svelte';
   import { alive, canChoose, werewolfSecret, type Werewolf } from '@gamebox/core/party/werewolf';
   import type { PackCard } from '@gamebox/core/party/types';
   import type { Board } from '../../lib/board.svelte.ts';
@@ -123,14 +124,13 @@
       </div>
     {/if}
 
-    <details class="panel">
-      <summary class="cursor-pointer font-semibold">Quién es quién</summary>
+    <Fold label="Quién es quién" class="panel" summaryClass="cursor-pointer font-semibold">
       <ul class="mt-3 grid gap-1">
         {#each match.players as { id, name, role, isAlive } (id)}
           <li class={{ 'line-through opacity-60': !isAlive }}>{name}, {ROLES[role].name.toLowerCase()}</li>
         {/each}
       </ul>
-    </details>
+    </Fold>
   </section>
 {/if}
 

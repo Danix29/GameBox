@@ -1,5 +1,5 @@
 import type { RecommendationResult, RecommendationWarning, ScoreBreakdown, WarningCode } from '@gamebox/core';
-import { formatNumber } from '../../lib/formats.ts';
+import { formatNumber, joinChoices } from '../../lib/formats.ts';
 
 const PARTS: Record<keyof ScoreBreakdown, string> = {
   fit: 'Encaja con quienes jugáis',
@@ -15,7 +15,6 @@ const PARTS: Record<keyof ScoreBreakdown, string> = {
   copies: 'Copias que faltan',
 };
 const STRONG: ReadonlySet<WarningCode> = new Set(['out_of_range', 'flopped']);
-const either = new Intl.ListFormat('es', { type: 'disjunction' });
 
 export const isStrong = ({ code }: RecommendationWarning): boolean => STRONG.has(code);
 
@@ -23,7 +22,7 @@ export function explainWarning(
   { message, platformIds }: RecommendationWarning,
   platformName: (id: string) => string,
 ): string {
-  return platformIds.length === 0 ? message : `${message} (${either.format(platformIds.map(platformName))})`;
+  return platformIds.length === 0 ? message : `${message} (${joinChoices(platformIds.map(platformName))})`;
 }
 
 /** What moved the score, in the order of the formula. */

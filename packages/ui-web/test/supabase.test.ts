@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const SESSION = { access_token: 'my-token', user: { id: 'me' }, expires_at: 9e9, expires_in: 9e9, refresh_token: 'r' };
-const server = vi.fn((..._request: Parameters<typeof fetch>) => Promise.resolve(Response.json([])));
+const server = vi.fn<typeof fetch>(() => Promise.resolve(Response.json([])));
 let load: () => Promise<typeof import('../src/lib/supabase.ts')>;
 
 beforeEach(() => {

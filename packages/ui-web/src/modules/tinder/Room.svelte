@@ -13,6 +13,7 @@
   import SoundButton from '../../lib/components/SoundButton.svelte';
   import SwipeDeck from './SwipeDeck.svelte';
   import Tiebreak from './Tiebreak.svelte';
+  import { formatDate } from '../../lib/formats.ts';
   import { share } from '../../lib/share.ts';
   import { keepAwake } from '../../lib/wake-lock.ts';
   import { inviteLink, openView, viewHash } from './view.ts';
@@ -33,7 +34,7 @@
 
   const closesAt = $derived(
     view?.room.expires_at &&
-      new Date(view.room.expires_at).toLocaleString('es', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }),
+      formatDate(view.room.expires_at, 'deadline'),
   );
 
   $effect(() => room.open());

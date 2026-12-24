@@ -60,8 +60,9 @@
       const found = file.size > PACK_BYTES_MAX * 2 ? null : importPack(await file.text(), game);
       if (!found) throw new UserError('No se puede leer ese archivo. Tiene que ser JSON o CSV y pesar menos de 128 KB.');
       if (found.cards.length === 0) throw new UserError('En ese archivo no hay ninguna carta que sirva para este juego.');
-      const all = [...read.cards, ...found.cards];
-      draft.text = toText(all.filter((card, index) => all.findIndex(({ text }) => text.toLowerCase() === card.text.toLowerCase()) === index), game);
+      const cards: Record<string, (typeof read.cards)[number]> = {};
+      for (const card of [...read.cards, ...found.cards]) cards[`=${card.text.toLowerCase()}`] ??= card;
+      draft.text = toText(Object.values(cards), game);
       if (draft.title === '' && found.title) draft.title = found.title;
       if (found.tier && isTierAllowed(found.tier, company)) draft.tier = found.tier;
       notice = `Añadidas ${found.cards.length}.${found.skipped > 0 ? ` Se han quedado fuera ${found.skipped}: repetidas, vacías o sin lo que pide el juego.` : ''}`;

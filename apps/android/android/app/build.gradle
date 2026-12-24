@@ -21,6 +21,21 @@ android {
         targetSdk rootProject.ext.targetSdkVersion
         versionCode major * 10000 + minor * 100 + patch
         versionName appVersion
+        // The libraries of Android bring their texts in eighty languages.
+        resourceConfigurations += ['es', 'en']
+    }
+
+    // A list for Google Play, which GameBox does not use.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
+    packaging {
+        resources {
+            // Notes for compilers and debuggers. Nothing reads them on the phone.
+            excludes += ['META-INF/*.version', 'META-INF/*.kotlin_module', 'kotlin/**', 'DebugProbesKt.bin']
+        }
     }
 
     signingConfigs {

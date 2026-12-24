@@ -286,11 +286,11 @@
     cursor: grab;
     /* Every direction means something here, so the page does not scroll from the card. */
     touch-action: none;
-    will-change: transform;
   }
 
   .draggable.is-top:active {
     cursor: grabbing;
+    will-change: transform;
   }
 
   .stamp {
