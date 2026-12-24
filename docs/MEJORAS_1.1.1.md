@@ -1,6 +1,6 @@
 # Mejoras de la versión 1.1.1
 
-103 optimizaciones. La numeración sigue la de [MEJORAS_1.1.0.md](MEJORAS_1.1.0.md). Ninguna cambia lo que se ve: 22 pantallas comparadas píxel a píxel con la 1.1.0, en móvil y en escritorio, sin diferencias de estilo.
+102 optimizaciones. La numeración sigue la de [MEJORAS_1.1.0.md](MEJORAS_1.1.0.md). Ninguna cambia lo que se ve: 22 pantallas comparadas píxel a píxel con la 1.1.0, en móvil y en escritorio, sin diferencias de estilo.
 
 ## Medido
 
@@ -126,22 +126,21 @@ Tras recorrer todas las secciones: 7,3 MB en vez de 8,6 y 2933 elementos en vez 
 299. Las cabeceras se añaden sin copiar la respuesta.
 300. Una respuesta demasiado grande se rechaza antes de leerla.
 301. La memoria para leerla se reserva justa.
-302. Las fotos se convierten con la función nativa.
-303. IGDB envía solo los campos que se usan.
-304. YouTube también.
-305. Buscar en mayúsculas o minúsculas aprovecha la misma respuesta en IGDB.
-306. Lo mismo en Spotify.
-307. Lo mismo en YouTube.
-308. Lo mismo en BoardGameGeek.
-309. Steam se recuerda un minuto.
-310. Las traducciones se recuerdan una hora.
-311. BoardGameGeek guarda el resultado final, ya interpretado.
-312. Cada ficha de BoardGameGeek se recuerda por separado.
-313. Los juegos que BoardGameGeek no tiene se recuerdan, para no volver a preguntar.
+302. IGDB envía solo los campos que se usan.
+303. YouTube también.
+304. Buscar en mayúsculas o minúsculas aprovecha la misma respuesta en IGDB.
+305. Lo mismo en Spotify.
+306. Lo mismo en YouTube.
+307. Lo mismo en BoardGameGeek.
+308. Steam se recuerda un minuto.
+309. Las traducciones se recuerdan una hora.
+310. BoardGameGeek guarda el resultado final, ya interpretado.
+311. Cada ficha de BoardGameGeek se recuerda por separado.
+312. Los juegos que BoardGameGeek no tiene se recuerdan, para no volver a preguntar.
 
 ## App de Android
 
-314. Solo lleva los textos de las bibliotecas en español e inglés.
-315. Sin notas para compiladores y depuradores.
-316. Sin la lista de dependencias para Google Play.
-317. Sin el código del modo sin conexión de la web, que la app no usa.
+313. Solo lleva los textos de las bibliotecas en español e inglés.
+314. Sin notas para compiladores y depuradores.
+315. Sin la lista de dependencias para Google Play.
+316. Sin el código del modo sin conexión de la web, que la app no usa.
