@@ -5,7 +5,7 @@ import { defineConfig, loadEnv } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { CORS_COVER_ORIGINS, OPAQUE_COVER_ORIGIN } from './build/cover-hosts.ts';
 import { cspPlugin } from './build/csp.ts';
-import { chunkFolder, NATIVE_FOLDER } from './build/native-chunks.ts';
+import { chunkFolder, NATIVE_FOLDER, SHARED_CODE } from './build/native-chunks.ts';
 
 const { version } = JSON.parse(
   readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
@@ -29,7 +29,10 @@ export default defineConfig(({ mode }) => {
       // Small fonts would become data: addresses, which the content policy blocks.
       assetsInlineLimit: 0,
       rolldownOptions: {
-        output: { chunkFileNames: (chunk) => `${chunkFolder(chunk.moduleIds)}/[name]-[hash].js` },
+        output: {
+          chunkFileNames: (chunk) => `${chunkFolder(chunk.moduleIds)}/${chunk.name}-[hash].js`,
+          codeSplitting: { groups: [SHARED_CODE] },
+        },
       },
     },
     plugins: [
@@ -40,6 +43,7 @@ export default defineConfig(({ mode }) => {
         // The desktop app has its files at hand and does not need a worker.
         disable: isDesktop,
         registerType: 'autoUpdate',
+        includeManifestIcons: false,
         // main.ts registers it, and only on the web.
         injectRegister: null,
         manifest: {
@@ -71,8 +75,15 @@ export default defineConfig(({ mode }) => {
           // Web Push: the generated worker knows nothing about it.
           importScripts: ['push-sw.js'],
           globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-          globIgnores: ['**/*vietnamese*', `${NATIVE_FOLDER}/**`],
+          // Letters of other languages, and the big icon that only the system asks for, once.
+          globIgnores: ['**/*vietnamese*', '**/*latin-ext*', '**/icon-512.png', `${NATIVE_FOLDER}/**`],
           runtimeCaching: [
+            {
+              // A name in Polish or Turkish still works offline after the first time.
+              urlPattern: ({ sameOrigin, request }) => sameOrigin && request.destination === 'font',
+              handler: 'CacheFirst',
+              options: { cacheName: 'fonts', expiration: { maxEntries: 8 } },
+            },
             {
               urlPattern: startsWith(CORS_COVER_ORIGINS),
               handler: 'CacheFirst',
