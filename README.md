@@ -1,3 +1,5 @@
+<p align="center">🇪🇸 <b>Español</b> · <a href="README.en.md">🇬🇧 English</a></p>
+
 <div align="center">
 
 <img src="packages/ui-web/public/icon.svg" alt="GameBox logo" width="88" height="88" />
@@ -8,6 +10,8 @@
 
 Reúne toda tu estantería física y digital en un solo sitio, funciona sin conexión, respeta tu privacidad con RLS real y te explica exactamente **a qué jugar hoy y por qué**.
 
+[![Probar Demo Web (PWA)](https://img.shields.io/badge/Probar_Demo_Web_(PWA)-6424E0?style=for-the-badge)](https://danix29.github.io/GameBox/) [![Última release](https://img.shields.io/github/v/release/Danix29/GameBox?style=for-the-badge&color=FFC22E&labelColor=1B1F4B)](https://github.com/Danix29/GameBox/releases/latest)
+
 [![CI](https://github.com/Danix29/GameBox/actions/workflows/ci.yml/badge.svg)](https://github.com/Danix29/GameBox/actions/workflows/ci.yml)
 ![Svelte 5](https://img.shields.io/badge/Svelte_5-Runes-FF3E00?logo=svelte&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?logo=typescript&logoColor=white)
@@ -17,6 +21,7 @@ Reúne toda tu estantería física y digital en un solo sitio, funciona sin cone
 ![Local-first](https://img.shields.io/badge/Local--first-Dexie.js-6424E0)
 ![Bundle](https://img.shields.io/badge/JS_inicial-~33_KB_gzip-187C43)
 ![Coste](https://img.shields.io/badge/Coste-0_EUR-FFC22E?labelColor=1B1F4B)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 
 [Por qué nace](#-por-qué-nace-gamebox) · [Demo visual](#-galería-de-la-demo) · [Funcionalidades](#-funcionalidades-actuales) · [Arquitectura](#%EF%B8%8F-arquitectura-del-monorepo) · [Instalación y uso](#-instalación-e-instrucciones-de-uso) · [Hoja de ruta](#%EF%B8%8F-hoja-de-ruta) · [Créditos](#-datos-de-juegos-de-mesa-y-créditos)
 
@@ -254,7 +259,7 @@ Añade la URL del Worker en `packages/ui-web/.env.local` como `VITE_PROXY_URL` y
 <summary><b>🌍 Publicar la PWA en GitHub Pages (gratis)</b></summary>
 <br />
 
-`deploy-pwa.yml` la publica en `https://USUARIO.github.io/REPOSITORIO/` con cada cambio en `main`.
+`deploy-pwa.yml` la publica en `https://danix29.github.io/GameBox/` con cada cambio en `main`.
 
 1. **Settings → Pages → Source: GitHub Actions**.
 2. Guarda los secretos `SUPABASE_URL` y `SUPABASE_ANON_KEY` con `gh secret set`. `PROXY_URL` (la dirección del Worker) es opcional.
