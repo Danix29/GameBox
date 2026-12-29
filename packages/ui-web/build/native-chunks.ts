@@ -4,6 +4,9 @@ export const NATIVE_FOLDER = 'assets/native';
 const NATIVE_MODULES = [
   /@(capacitor|tauri-apps)[/\\]/,
   /src[/\\]lib[/\\]native[/\\](?!runtime)/,
+  // The signature of the updates, with its cryptography.
+  /core[/\\]src[/\\]ota-/,
+  /@noble[/\\]/,
   /src[/\\]modules[/\\]devices[/\\](?!DevicesPage|WebDevices)/,
 ];
 

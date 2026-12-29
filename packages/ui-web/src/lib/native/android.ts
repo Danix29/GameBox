@@ -1,12 +1,13 @@
 import type { PluginListenerHandle } from '@capacitor/core';
 import type { CapacitorUpdaterPlugin } from '@capgo/capacitor-updater';
+import type { SignedManifest } from './updates.svelte.ts';
 
 interface AppScanner {
   scanInstalledGames(options: { includeUserApps: boolean }): Promise<unknown>;
 }
 interface AppUpdater {
   getInfo(): Promise<{ versionCode: number; versionName: string }>;
-  fetchManifest(): Promise<{ manifest: string }>;
+  fetchManifest(): Promise<SignedManifest>;
   installApk(options: { url: string; sha256: string }): Promise<void>;
   addListener(event: 'downloadProgress', listener: (event: { percent: number }) => void): Promise<PluginListenerHandle>;
 }
@@ -36,7 +37,7 @@ const plugins = () => (loading ??= load());
 export const scanInstalledGames = async (includeUserApps: boolean): Promise<unknown> =>
   (await plugins()).scanner.scanInstalledGames({ includeUserApps });
 
-export const readManifest = async (): Promise<string> => (await (await plugins()).updater.fetchManifest()).manifest;
+export const readManifest = async (): Promise<SignedManifest> => (await plugins()).updater.fetchManifest();
 
 export const nativeVersionCode = async (): Promise<number> => (await (await plugins()).updater.getInfo()).versionCode;
 

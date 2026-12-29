@@ -5,14 +5,25 @@ import * as desktop from './desktop.ts';
 import { nativeErrorCode, toNativeError } from './errors.ts';
 import { runtime } from './runtime.ts';
 
+/** The two files of a release that say what it brings, as they were published. */
+export interface SignedManifest {
+  manifest: string;
+  signature: string;
+}
+
 export const APP_VERSION: string = import.meta.env.VITE_APP_VERSION;
 
 type Decision = UpdateDecision | DesktopUpdateDecision;
 
-/** Anything that is not JSON fails the validation of the manifest later. */
-function parseManifest(text: string): unknown {
+/**
+ * Kotlin and Rust have already checked the signature. The page does it again, before reading
+ * anything. Null, like anything that is not JSON, fails the validation of the manifest later.
+ */
+async function openManifest({ manifest, signature }: SignedManifest): Promise<unknown> {
+  const { checkManifestSignature } = await import('@gamebox/core/ota-signature');
+  if (checkManifestSignature(manifest, signature) !== 'valid') return null;
   try {
-    return JSON.parse(text);
+    return JSON.parse(manifest);
   } catch {
     return null;
   }
@@ -20,12 +31,14 @@ function parseManifest(text: string): unknown {
 
 async function decide(): Promise<Decision> {
   try {
-    if (runtime === 'desktop') return evaluateDesktopUpdate(APP_VERSION, parseManifest(await desktop.readManifest()));
-    const [text, versionCode] = await Promise.all([android.readManifest(), android.nativeVersionCode()]);
-    return evaluateUpdateDecision(APP_VERSION, versionCode, parseManifest(text));
+    if (runtime === 'desktop') return evaluateDesktopUpdate(APP_VERSION, await openManifest(await desktop.readManifest()));
+    const [release, versionCode] = await Promise.all([android.readManifest(), android.nativeVersionCode()]);
+    return evaluateUpdateDecision(APP_VERSION, versionCode, await openManifest(release));
   } catch (error) {
+    const code = nativeErrorCode(error);
     // The repository has no release yet.
-    if (nativeErrorCode(error) === 'not_published') return { action: 'none' };
+    if (code === 'not_published') return { action: 'none' };
+    if (code === 'bad_signature') return { action: 'invalid' };
     throw toNativeError(error);
   }
 }
