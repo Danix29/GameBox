@@ -1,6 +1,7 @@
 name: Release
 
-# A tag publishes. By hand it only builds the files, unless "publish" is marked.
+# A tag leaves a draft that nobody sees. It is published from the computer that has the signing key,
+# with scripts/ota-release.mjs: GitHub never has it. By hand it only builds the files, unless "publish" is marked.
 on:
   push:
     tags: ['v*']
@@ -11,7 +12,7 @@ on:
         type: boolean
         default: true
       publish:
-        description: Publish in GitHub Releases, not only build
+        description: Leave a draft in GitHub Releases, not only build
         type: boolean
         default: false
 
@@ -62,6 +63,10 @@ jobs:
             android=true
           elif [ "$IS_TAG" = true ]; then
             echo '::warning::Released without an APK: there is no keystore. See docs/NATIVE_RELEASES.md.'
+          fi
+          if [ "$(jq '.publicKeys | length' packages/core/src/ota-public-keys.json)" = 0 ]; then
+            echo '::error::There is no key to sign the updates with, so the apps would refuse this release. See docs/NATIVE_RELEASES.md.'
+            exit 1
           fi
           publish=$([ "$IS_TAG" = true ] || [ "$WANTS_PUBLISH" = true ] && echo true || echo false)
           printf '%s\n' "version=$version" "android=$android" "publish=$publish" >> "$GITHUB_OUTPUT"
@@ -217,9 +222,16 @@ jobs:
         with:
           name: release
           path: release
-      # Devices look at the latest release. It becomes visible with all its files or not at all.
+      # Devices look at the latest release, and a draft is not one. Signing it is what publishes it.
       - if: needs.plan.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.plan.outputs.version }}
-        run: gh release create "v$VERSION" release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "GameBox $VERSION" --generate-notes --latest
+        run: |
+          # GitHub allows several drafts with the same tag, and then nobody knows which one gets signed.
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::There is already a release v$VERSION. Delete it first if it is an old draft."
+            exit 1
+          fi
+          gh release create "v$VERSION" release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "GameBox $VERSION" --generate-notes --draft
+          echo "::notice::Draft ready. Publish it with: node scripts/ota-release.mjs $VERSION <key file>"
