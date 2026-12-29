@@ -14,13 +14,16 @@ import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
+import io.github.danix29.gamebox.BuildConfig
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
-private const val MANIFEST_MAX_BYTES = 64L * 1024
 private const val APK_MAX_BYTES = 200L * 1024 * 1024
 private const val APK_TYPE = "application/vnd.android.package-archive"
+
+/** Shared by the two layers of updates: neither downloads what is not in a signed manifest. */
+internal val releaseGate = ReleaseGate(BuildConfig.OTA_PUBLIC_KEYS.toList())
 
 /** Second layer of updates: the APK. The first one, the interface, belongs to capacitor-updater. */
 @CapacitorPlugin(name = "AppUpdater")
@@ -44,10 +47,11 @@ class AppUpdaterPlugin : Plugin() {
         )
     }
 
-    /** GitHub does not let web pages read its files, so the app reads this one. It takes no address. */
+    /** GitHub does not let web pages read its files, so the app reads the manifest and its signature. It takes no address. */
     @PluginMethod
     fun fetchManifest(call: PluginCall) = run(call) {
-        call.resolve(JSObject().put("manifest", downloader.readText(ReleaseSource.MANIFEST_URL, MANIFEST_MAX_BYTES)))
+        val release = releaseGate.open(downloader)
+        call.resolve(JSObject().put("manifest", release.manifest).put("signature", release.signature))
     }
 
     @PluginMethod
@@ -56,6 +60,7 @@ class AppUpdaterPlugin : Plugin() {
         val sha256 = call.getString("sha256").orEmpty()
         if (!ReleaseSource.isApkUrl(url)) return call.reject("invalid_url", "invalid_url")
         if (!ReleaseSource.isSha256(sha256)) return call.reject("invalid_hash", "invalid_hash")
+        if (!releaseGate.allows(url, sha256)) return call.reject("bad_signature", "bad_signature")
         if (!isInstalling.compareAndSet(false, true)) return call.reject("busy", "busy")
         run(call) {
             try {

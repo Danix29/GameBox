@@ -11,6 +11,10 @@ def (major, minor, patch) = appVersion.tokenize('.')*.toInteger()
 // The release key only exists in the environment of the release workflow. See docs/NATIVE_RELEASES.md.
 def keystorePath = System.getenv('ANDROID_KEYSTORE_PATH')
 
+// The same file that the page and the desktop app take their keys from.
+def otaPublicKeys = new JsonSlurper().parse(rootProject.file('../../../packages/core/src/ota-public-keys.json')).publicKeys
+def otaVectors = rootProject.file('../../../fixtures/pqc-ota-vectors.json')
+
 android {
     namespace 'io.github.danix29.gamebox'
     compileSdk rootProject.ext.compileSdkVersion
@@ -23,6 +27,11 @@ android {
         versionName appVersion
         // The libraries of Android bring their texts in eighty languages.
         resourceConfigurations += ['es', 'en']
+        buildConfigField 'String[]', 'OTA_PUBLIC_KEYS', "{${otaPublicKeys.collect { "\"$it\"" }.join(', ')}}"
+    }
+
+    buildFeatures {
+        buildConfig true
     }
 
     // A list for Google Play, which GameBox does not use.
@@ -34,7 +43,10 @@ android {
     packaging {
         resources {
             // Notes for compilers and debuggers. Nothing reads them on the phone.
-            excludes += ['META-INF/*.version', 'META-INF/*.kotlin_module', 'DebugProbesKt.bin']
+            excludes += [
+                'META-INF/*.version', 'META-INF/*.kotlin_module', 'DebugProbesKt.bin',
+                'META-INF/versions/*/OSGI-INF/**', 'org/bouncycastle/**',
+            ]
         }
     }
 
@@ -51,7 +63,9 @@ android {
 
     buildTypes {
         release {
-            minifyEnabled false
+            // Only to leave out what nobody uses of BouncyCastle. See proguard-rules.pro.
+            minifyEnabled true
+            proguardFiles 'proguard-rules.pro'
             // Without a key the result is app-release-unsigned.apk, which no phone installs.
             signingConfig keystorePath ? signingConfigs.release : null
         }
@@ -81,9 +95,18 @@ dependencies {
     implementation "androidx.appcompat:appcompat:$rootProject.ext.androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$rootProject.ext.androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$rootProject.ext.coreSplashScreenVersion"
+    // Checks the signature of each release. R8 leaves out everything else in it.
+    implementation "org.bouncycastle:bcprov-jdk18on:$rootProject.ext.bouncyCastleVersion"
     implementation project(':capacitor-android')
     implementation project(':capacitor-cordova-android-plugins')
     testImplementation "junit:junit:$rootProject.ext.junitVersion"
+    // The one of Android is empty outside a phone.
+    testImplementation "org.json:json:$rootProject.ext.jsonVersion"
+}
+
+tasks.withType(Test).configureEach {
+    inputs.file otaVectors
+    systemProperty 'otaVectors', otaVectors.path
 }
 
 apply from: 'capacitor.build.gradle'

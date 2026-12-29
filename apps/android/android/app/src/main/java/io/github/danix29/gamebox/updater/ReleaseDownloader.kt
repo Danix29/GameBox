@@ -6,6 +6,8 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 
 /** [code] is what the page receives and translates. */
@@ -26,10 +28,10 @@ fun interface HttpClient {
 }
 
 class ReleaseDownloader(private val http: HttpClient) {
-    fun readText(url: String, maxBytes: Long): String {
-        val text = ByteArrayOutputStream()
-        download(url, maxBytes) { response -> copy(response, text, maxBytes) }
-        return text.toString(Charsets.UTF_8.name())
+    fun readBytes(url: String, maxBytes: Long): ByteArray {
+        val content = ByteArrayOutputStream()
+        download(url, maxBytes) { response -> copy(response, content, maxBytes) }
+        return content.toByteArray()
     }
 
     /**
@@ -50,9 +52,18 @@ class ReleaseDownloader(private val http: HttpClient) {
             }
             val actual = digest.digest().joinToString("") { "%02x".format(it) }
             if (actual != sha256) throw UpdateException("hash_mismatch")
-            if (!partial.renameTo(target)) throw UpdateException("storage_failed")
+            replace(partial, target)
         } finally {
             partial.delete()
+        }
+    }
+
+    /** File.renameTo() does not replace a file on Windows, where the tests also run. */
+    private fun replace(source: File, target: File) {
+        try {
+            Files.move(source.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        } catch (error: IOException) {
+            throw UpdateException("storage_failed", error)
         }
     }
 

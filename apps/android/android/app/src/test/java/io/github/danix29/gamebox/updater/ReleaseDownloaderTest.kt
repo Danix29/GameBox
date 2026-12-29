@@ -132,8 +132,9 @@ class ReleaseDownloaderTest {
     @Test
     fun `reads short texts and refuses long ones`() {
         val url = ReleaseSource.MANIFEST_URL
-        assertEquals("{\"é\":1}", server(url to Answer(200, "{\"é\":1}".toByteArray())).readText(url, 100))
-        assertFails("too_large") { server(url to Answer(200, content)).readText(url, 100) }
+        val text = "{\"é\":1}".toByteArray()
+        assertArrayEquals(text, server(url to Answer(200, text)).readBytes(url, 100))
+        assertFails("too_large") { server(url to Answer(200, content)).readBytes(url, 100) }
         assertFalse(target.exists())
     }
 }

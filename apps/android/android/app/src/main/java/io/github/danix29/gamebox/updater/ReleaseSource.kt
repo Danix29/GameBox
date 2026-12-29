@@ -9,6 +9,7 @@ import java.net.URISyntaxException
  */
 object ReleaseSource {
     const val MANIFEST_URL = "https://github.com/Danix29/GameBox/releases/latest/download/ota-manifest.json"
+    const val SIGNATURE_URL = "https://github.com/Danix29/GameBox/releases/latest/download/ota-manifest.sig"
 
     // Digits are spelled out because on Android \d also matches other alphabets.
     private val APK_URL = Regex(
