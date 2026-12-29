@@ -6,7 +6,7 @@ Lista para el agente auditor (Antigravity). Un fallo **BLOQUEANTE** impide el `P
 
 - [ ] `git ls-files` no contiene `.env*` salvo `.env.example`.
 - [ ] El historial está limpio: `git log --all -p | grep -nE "eyJ[A-Za-z0-9_-]{20,}|sb_secret_|service_role.*eyJ|gho_|ghp_|-----BEGIN"` no devuelve secretos.
-- [ ] `.gitignore` bloquea `.env*`, `*.jks`, `*.keystore`, `*.pem`, `dist/`, `node_modules/`, `.wrangler/`, `.svelte-kit/`, `*.sqlite*` y `.supabase/`.
+- [ ] `.gitignore` bloquea `.env*`, `*.jks`, `*.keystore`, `*.pem`, `*.key`, `dist/`, `node_modules/`, `.wrangler/`, `.svelte-kit/`, `*.sqlite*` y `.supabase/`.
 - [ ] El valor de `SUPABASE_SERVICE_ROLE_KEY` no aparece en el repo, `.env.example`, workflows ni GitHub Secrets (`gh secret list`). Su nombre solo sale en documentación, comentarios y `supabase/functions/push-dispatch` (y sus tests), que lo lee del entorno de Supabase.
 - [ ] `VAPID_PRIVATE_KEY` y `PUSH_DISPATCH_SECRET` no tienen valor en el repo ni aparecen en `packages/ui-web/dist`.
 - [ ] `push-dispatch` responde `401` sin sesión válida ni secreto, también con la `anon key`, y quien la llama no elige destinatarios ni texto.
@@ -24,6 +24,8 @@ Lista para el agente auditor (Antigravity). Un fallo **BLOQUEANTE** impide el `P
 - [ ] `git ls-files | grep -iE "\.(jks|keystore|apk|aab|exe|msi)$|/target/"` no devuelve nada, y tampoco lo hay en el historial.
 - [ ] El APK solo pide los cuatro permisos de `CONTRACT.md` (`apps/android/check-permissions.sh`).
 - [ ] El `FileProvider` solo comparte `cache/updates/` y la carpeta `Pictures/` privada de la app, donde deja la foto la cámara. Se vacía al arrancar.
+- [ ] Ninguna clave privada de firma de actualizaciones está en el repo, en GitHub Secrets ni en los workflows, y las de `fixtures/pqc-ota-vectors.json` no están en `ota-public-keys.json`.
+- [ ] Sin una firma ML-DSA-65 válida de `ota-manifest.json`, ni Kotlin ni Rust entregan el manifiesto, y Kotlin no descarga ni instala nada que no esté en él.
 - [ ] El APK se instala solo desde una release de `Danix29/GameBox`, con su SHA-256, el mismo paquete, la misma firma y más nuevo.
 - [ ] La app de escritorio solo expone los comandos de `capabilities/main.json`; ninguno lee un archivo elegido por JavaScript.
 - [ ] Los escáneres de Rust no escriben fuera de la carpeta de configuración de GameBox.
@@ -89,7 +91,8 @@ Aviso esperado del linter: "SECURITY DEFINER function executable by authenticate
 
 ## Gate 3: Architecture & Code Quality (ALTO)
 
-- [ ] `packages/core` solo depende de `zod` y no usa DOM.
+- [ ] `packages/core` solo depende de `zod` y no usa DOM. Única excepción: `ota-signature.ts` y `ota-signing.ts` usan `@noble/post-quantum` y `@noble/hashes`, y no se exportan desde el índice.
+- [ ] La firma de las actualizaciones da lo mismo en TypeScript, Rust y Kotlin: los tres pasan `fixtures/pqc-ota-vectors.json` completo.
 - [ ] Svelte 5 Runes en todos los componentes (`runes: true` en el compilador).
 - [ ] Cero `any`, `@ts-ignore` y stores de Svelte 4.
 - [ ] Los módulos de `src/modules/` no se importan entre sí.
@@ -133,6 +136,7 @@ Aviso esperado del linter: "SECURITY DEFINER function executable by authenticate
 - [ ] La web compilada con `--base=/GameBox/` se instala y abre sin conexión, y el manifiesto, `sw.js`, los avisos y los enlaces se quedan en esa carpeta.
 - [ ] En `oled`, el lienzo de Pictionary y el selector de dedos también son `rgb(0, 0, 0)`.
 - [ ] La web no pide ni guarda sin conexión nada de `assets/native/`, y en ella no se ofrece escanear.
+- [ ] La comprobación de firmas está en un único archivo de `assets/native/`, que se carga con `import()`; `check:bundle` falla si llega al JS inicial, a la web o a `sw.js`.
 - [ ] El service worker funciona en la web y no existe dentro de las apps.
 - [ ] Sin conexión, el centro de actualizaciones lo dice y no rompe nada.
 - [ ] Las animaciones y transiciones solo tocan `transform` y `opacity`.
@@ -148,8 +152,20 @@ Aviso esperado del linter: "SECURITY DEFINER function executable by authenticate
 - [ ] `pnpm install --frozen-lockfile` en un clon limpio.
 - [ ] `pnpm typecheck`, `pnpm test`, `pnpm lint`, `pnpm build` y `pnpm check:bundle` pasan.
 - [ ] `verify`, `android-verify` y `desktop-verify` (Linux y Windows) en verde en el PR.
-- [ ] `release.yml` para si la etiqueta no coincide con `version`, y si se pide un APK firmado sin clave.
+- [ ] `release.yml` para si la etiqueta no coincide con `version`, si se pide un APK firmado sin clave y si no hay claves públicas de actualizaciones. Deja un borrador: solo publica `scripts/ota-release.mjs`, desde el ordenador que tiene la clave.
+- [ ] `android-verify` compila también la versión de publicación, que es la que pasa por R8.
 - [ ] `supabase-keepalive.yml` válido, cada 4 días, con las claves leídas de GitHub Secrets.
+
+## Nota técnica: por qué Web Push no es poscuántico
+
+`supabase/functions/push-dispatch/web-push.ts` mantiene **ECDH P-256** y **VAPID con ECDSA P-256** a propósito. No es un olvido ni algo que GameBox pueda cambiar:
+
+- **RFC 8291** fija ECDH sobre P-256 para cifrar cada mensaje, y **RFC 8292** fija ES256 para que el servidor se identifique. Ninguna de las dos permite negociar otro algoritmo.
+- El otro extremo no es nuestro. La clave `p256dh` la crea el navegador, y la firma la comprueban los servicios de Google, Mozilla, Apple y Microsoft. Con ML-KEM o ML-DSA rechazarían el envío o el navegador no podría descifrarlo.
+- **Riesgo que queda:** quien guarde hoy el tráfico cifrado podría leerlo con un ordenador cuántico en el futuro. Los avisos solo deben llevar textos cortos, y nunca secretos. Falsificar VAPID exigiría ese ordenador hoy.
+- **Cuándo revisarlo:** cuando el IETF publique un sucesor de RFC 8291 y los navegadores lo admitan.
+
+Las actualizaciones son distintas: GameBox controla los dos extremos, y una firma tiene que seguir siendo fiable mientras la aplicación siga instalada. Por eso ahí sí se usa ML-DSA-65.
 
 ## Resultado
 
