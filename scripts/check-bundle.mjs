@@ -1,5 +1,5 @@
 // Fails when the JavaScript needed for the first paint exceeds the budget in docs/CONTRACT.md.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
 const BUDGET_KB = 60;
@@ -52,6 +52,22 @@ if (leaks.length > 0) {
   process.exit(1);
 }
 
+// The post-quantum signature of the updates: big, and only the apps check it.
+const SIGNATURE = Object.keys(manifest).find((key) => key.endsWith('core/src/ota-signature.ts'));
+const signature = SIGNATURE && manifest[SIGNATURE];
+if (!signature?.isDynamicEntry || !isNative(signature) || files.has(signature.file)) {
+  console.error('The check of the signatures must load on demand, and only in the apps');
+  process.exit(1);
+}
+// By its content, in case the bundler moves it: the header that every signature file starts with.
+const carriers = readdirSync(new URL('assets/', DIST), { recursive: true })
+  .map((file) => `assets/${file.replaceAll('\\', '/')}`)
+  .filter((file) => file.endsWith('.js') && readFileSync(new URL(file, DIST), 'utf8').includes('gamebox-ota-v1'));
+if (carriers.length !== 1 || carriers[0] !== signature.file) {
+  console.error(`The check of the signatures is where it should not be: ${carriers.join(', ') || 'nowhere'}`);
+  process.exit(1);
+}
+
 let total = 0;
 for (const file of files) {
   const size = sizeOf(file);
@@ -92,4 +108,4 @@ if (notSplit.length > 0) {
   process.exit(1);
 }
 console.log('\nOn demand, each with import():');
-for (const key of [MENU, ...EXTRAS, ...lazy]) console.log(`${toKb(sizeOf(manifest[key].file))}  ${key.replace(/^.*src\//, '')}`);
+for (const key of [MENU, ...EXTRAS, SIGNATURE, ...lazy]) console.log(`${toKb(sizeOf(manifest[key].file))}  ${key.replace(/^.*src\//, '')}`);

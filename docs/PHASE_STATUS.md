@@ -1,8 +1,8 @@
 # PHASE STATUS
 
 - **Estado:** Fases 0 a 7 `COMPLETED` (2026-12-23). Migraciones 0001 a 0012 aplicadas en la base viva.
-- **Versión:** `1.1.1` (`versionCode` 10101).
-- **RELEASE_STATUS:** `v1.1.1` publicada el 2026-12-24 con sus cinco archivos (PR 19, `294bb70`).
+- **Versión:** `1.2.0` (`versionCode` 10200), sin publicar.
+- **RELEASE_STATUS:** `v1.1.1` publicada el 2026-12-24 con sus cinco archivos (PR 19, `1187947`). La 1.2.0 está preparada: lleva dentro las claves públicas `05ff02e2c4aa5f53` y `90d2052a8bd4e261`, la diaria y la de reserva.
 - **PWA_STATUS:** `DEPLOYED` en https://danix29.github.io/GameBox/ (2026-12-22).
 - **BGG_TOKEN_STATUS:** `BGG_TOKEN_LOADED` (2026-12-22). Probado con una sesión real: 92 copias importadas con sus datos de BGG.
 - **WEB_PUSH_STATUS:** `NOT_DEPLOYED`. Hasta entonces los avisos llegan dentro de la app.
@@ -14,10 +14,26 @@
 | 2 | Recomendador y activación de BGG | `COMPLETED` | 3 y 4 |
 | 3 | Salas Tinder | `COMPLETED` | 6 |
 | 4 | Historial, Elo y logros | `COMPLETED` | 7 |
-| 5 | Apps de Android y Windows | `COMPLETED` | 8 (`aa0b2a9`) |
-| 6 | Utilitarios, party games y quedadas | `COMPLETED`, con `PASS` de la auditoría | 9 (`ae92e7c`) |
-| Rediseño | «La caja G», morado y tres temas | Mergeado, pendiente de auditoría | 12 (`611794c`) |
-| 7 | Escáner por foto y música de cada juego | `COMPLETED`, con `PASS` de la auditoría | 13 (`6ac0318`) |
+| 5 | Apps de Android y Windows | `COMPLETED` | 8 (`8d66c3b`) |
+| 6 | Utilitarios, party games y quedadas | `COMPLETED`, con `PASS` de la auditoría | 9 (`39bbfe5`) |
+| Rediseño | «La caja G», morado y tres temas | Mergeado, pendiente de auditoría | 12 (`f71a44f`) |
+| 7 | Escáner por foto y música de cada juego | `COMPLETED`, con `PASS` de la auditoría | 13 (`62d371f`) |
+| 1.2.0 | Actualizaciones firmadas con ML-DSA-65 | En revisión, sin publicar | — |
+
+## 1.2.0: actualizaciones con firma poscuántica
+
+- `ota-manifest.sig` firma `ota-manifest.json` con **ML-DSA-65 (FIPS 204)** y el contexto `gamebox-ota-v1`. El manifiesto no cambia, para que las versiones anteriores puedan actualizarse.
+- Lo comprueban Kotlin y Rust, y otra vez la página. Kotlin solo descarga lo que está en el manifiesto firmado.
+- La clave privada nunca está en GitHub: `release.yml` deja un borrador y se firma y publica desde el ordenador de quien dirige el proyecto.
+- Los tres lenguajes pasan los mismos 38 casos (`fixtures/pqc-ota-vectors.json`) y dan la misma firma byte a byte.
+
+### Decisiones que conviene auditar
+
+- **Firma en un archivo aparte.** Un campo nuevo en el manifiesto lo rechazarían las versiones 1.1.1 y anteriores, que se quedarían sin actualizar para siempre.
+- **El salto a la 1.2.0 no va firmado para quien viene de antes.** Esas aplicaciones no conocen ninguna clave: se fían del SHA-256 y, en Android, de la firma del APK. La protección empieza con la 1.2.0 instalada.
+- **Solo ML-DSA-65, sin Ed25519 al lado.** Una sola primitiva que mantener en tres lenguajes. El APK lleva además su firma clásica de Android.
+- **R8 activado en Android.** Solo recorta BouncyCastle, que entero añadiría unos 7 MB; el resto se conserva sin tocar. El APK pasa de 4,8 a 5,4 MB.
+- **`minNativeVersion` sube a 1.2.0.** Las aplicaciones anteriores no entregan la firma a la página, así que piden el APK.
 
 ## Fase 7
 
@@ -351,7 +367,12 @@ Chromium a 375×667 y 1280×800, con la base real en PGlite y un Realtime simula
 
 ## Dependencias nuevas
 
-Ninguna.
+| Dependencia | Dónde | Para qué |
+|---|---|---|
+| `@noble/post-quantum`, `@noble/hashes` (MIT) | `packages/core`, fuera del índice | ML-DSA-65 y SHA-256 |
+| `ml-dsa`, `sha2`, `base64` (Apache-2.0 o MIT) | Escritorio | Lo mismo en Rust |
+| `bcprov-jdk18on` (licencia de Bouncy Castle, tipo MIT) | Android | Lo mismo en Kotlin |
+| `org.json` (dominio público) | Solo pruebas de Android | Leer los vectores |
 
 ## Archivos
 

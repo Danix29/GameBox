@@ -123,7 +123,7 @@ Picking a game for the group usually ends the same way: **twenty minutes staring
 - **Accounts, privacy & social:** PKCE auth, granular `friends / group / private` scopes, bilateral blocks, shared group shelves, claimable ghost profiles, JSON export (`schema_version: 6`), and cascading deletion.
 - **Unified catalog & importers:** 16 platforms (board games, PC, consoles, mobile, emulators), 12 copy states, cross-play matrix, BGG/Steam/IGDB/CSV/JSON/Playnite importers, and WebP covers (`<= 60 KB`).
 - **Explainable recommender & Tinder rooms:** deterministic `O(n)` scoring with `age_tier` parental filtering (never exposes `birth_year`), plus secret-vote Realtime Tinder rooms (live, multi-day, or offline pass-the-phone).
-- **Play logs, Elo, loans & native apps:** offline idempotent match logging, competitive Elo or casual family views, 29+ achievements, optional RFC 8291 Web Push, **Android (Capacitor 7 + Kotlin)** and **Desktop (Tauri v2 + Rust)** scanners with SHA-256 verified updates, shelf photo scanner, and per-game soundtracks.
+- **Play logs, Elo, loans & native apps:** offline idempotent match logging, competitive Elo or casual family views, 29+ achievements, optional RFC 8291 Web Push, **Android (Capacitor 7 + Kotlin)** and **Desktop (Tauri v2 + Rust)** scanners with post-quantum signed updates (**ML-DSA-65, FIPS 204**, one shared vector suite for TypeScript, Rust and Kotlin), shelf photo scanner, and per-game soundtracks.
 
 ---
 

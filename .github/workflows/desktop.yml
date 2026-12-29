@@ -4,6 +4,9 @@ on:
   pull_request:
     paths: &paths
       - apps/desktop-agent/**
+      # The keys it trusts and the signatures that the three languages have to agree on.
+      - packages/core/src/ota-public-keys.json
+      - fixtures/**
       # Its version is the one of the app.
       - package.json
       - .github/workflows/desktop.yml

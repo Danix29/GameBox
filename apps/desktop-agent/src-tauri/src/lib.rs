@@ -1,6 +1,7 @@
 //! The desktop app: the same interface as the web, plus a read-only look at the installed games.
 
 mod commands;
+mod ota_signature;
 mod picked_paths;
 pub mod scanners;
 mod updates;

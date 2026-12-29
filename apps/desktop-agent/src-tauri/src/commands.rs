@@ -8,7 +8,7 @@ use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, FilePath};
 
 use crate::picked_paths::PickedPaths;
 use crate::scanners::{ScanReport, Source, SourceReport, SourceState, epic, hydra, playnite, roms, steam};
-use crate::updates;
+use crate::updates::{self, SignedManifest};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -127,9 +127,9 @@ pub async fn pick_playnite_export(
     Ok(pick(app, &picked, "Elige el archivo exportado de Playnite", choose).await)
 }
 
-/// The text of `ota-manifest.json`. The page validates it before using anything from it.
+/// `ota-manifest.json`, only when it carries our signature. The page checks both again.
 #[tauri::command]
-pub async fn fetch_update_manifest() -> Result<String, String> {
+pub async fn fetch_update_manifest() -> Result<SignedManifest, String> {
     match async_runtime::spawn_blocking(updates::fetch_manifest).await {
         Ok(manifest) => manifest.map_err(|error| error.code().to_owned()),
         Err(error) => {

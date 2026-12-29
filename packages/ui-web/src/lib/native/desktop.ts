@@ -1,3 +1,5 @@
+import type { SignedManifest } from './updates.svelte.ts';
+
 /** Mirrors ScanConfig in apps/desktop-agent/src-tauri/src/commands.rs. */
 export interface DesktopScanConfig {
   steam: boolean;
@@ -15,7 +17,7 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
 }
 
 export const scanComputer = (config: DesktopScanConfig) => call<unknown>('scan_pc_sources', { config });
-export const readManifest = () => call<string>('fetch_update_manifest');
+export const readManifest = () => call<SignedManifest>('fetch_update_manifest');
 
 /** Each one opens a dialog of the system. Null when the person closes it. */
 export const pickRomFolder = () => call<string | null>('pick_rom_folder');

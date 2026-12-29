@@ -14,6 +14,7 @@ const native = vi.hoisted(() => ({
   methods: {} as Record<string, (...args: unknown[]) => Promise<unknown>>,
   calls: [] as string[],
   invoke: vi.fn<(command: string, args?: unknown) => Promise<unknown>>(),
+  verify: vi.fn<(manifest: string, signature: string) => string>(),
 }));
 
 vi.mock('../src/lib/native/runtime.ts', async (original) => ({
@@ -32,6 +33,11 @@ vi.mock('@capacitor/core', () => ({
     }),
 }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: native.invoke }));
+// The real one is tested in packages/core, with keys that no app trusts.
+vi.mock('@gamebox/core/ota-signature', async (original) => ({
+  ...(await original<typeof import('@gamebox/core/ota-signature')>()),
+  checkManifestSignature: native.verify,
+}));
 
 const HASH = 'a'.repeat(64);
 const download = (file: string, version = '99.0.0') =>
@@ -47,6 +53,7 @@ const manifest = (changes: object = {}) =>
     desktop: { url: download('GameBox-setup.exe'), sha256: HASH },
     ...changes,
   });
+const signed = (text = manifest()) => ({ manifest: text, signature: 'signature' });
 const coded = (code: string) => Object.assign(new Error(code), { code });
 const listen = (percent: number): Method => (_event, listener) => {
   (listener as (event: { percent: number }) => void)({ percent });
@@ -57,8 +64,9 @@ beforeEach(() => {
   native.runtime = 'android';
   native.calls.length = 0;
   native.invoke.mockReset();
+  native.verify.mockReset().mockReturnValue('valid');
   native.methods = {
-    'AppUpdater.fetchManifest': () => Promise.resolve({ manifest: manifest() }),
+    'AppUpdater.fetchManifest': () => Promise.resolve(signed()),
     'AppUpdater.getInfo': () => Promise.resolve({ versionCode: 500, versionName: '0.5.0' }),
   };
   updates.decision = null;
@@ -179,7 +187,7 @@ describe('updates', () => {
   });
 
   it('asks for the APK when the interface needs a newer app', async () => {
-    native.methods['AppUpdater.fetchManifest'] = () => Promise.resolve({ manifest: manifest({ minNativeVersionCode: 501 }) });
+    native.methods['AppUpdater.fetchManifest'] = () => Promise.resolve(signed(manifest({ minNativeVersionCode: 501 })));
     native.methods['AppUpdater.addListener'] = listen(10);
     native.methods['AppUpdater.installApk'] = (options) => {
       expect(options).toEqual({ url: download('GameBox.apk'), sha256: HASH });
@@ -199,12 +207,34 @@ describe('updates', () => {
 
   it('downloads nothing from a strange manifest', async () => {
     for (const text of ['<html>', 'null', manifest({ web: { url: 'https://evil.example/a.zip', sha256: HASH } })]) {
-      native.methods['AppUpdater.fetchManifest'] = () => Promise.resolve({ manifest: text });
+      native.methods['AppUpdater.fetchManifest'] = () => Promise.resolve(signed(text));
       await updates.check();
       expect(updates.decision, text).toEqual({ action: 'invalid' });
       await updates.install();
     }
     expect(native.calls.some((name) => /download|installApk/.test(name))).toBe(false);
+  });
+
+  it.each(['malformed', 'unknown_schema', 'unknown_key', 'bad_signature'])('trusts nobody else: %s', async (verdict) => {
+    native.verify.mockReturnValue(verdict);
+    await updates.check();
+    expect(native.verify.mock.calls).toEqual([[manifest(), 'signature']]);
+    expect(updates.decision).toEqual({ action: 'invalid' });
+    native.runtime = 'desktop';
+    native.invoke.mockResolvedValue(signed());
+    await updates.check();
+    expect(updates.decision).toEqual({ action: 'invalid' });
+  });
+
+  it('believes Kotlin and Rust when they refuse the signature', async () => {
+    native.methods['AppUpdater.fetchManifest'] = () => Promise.reject(coded('bad_signature'));
+    await updates.check();
+    expect(updates.decision).toEqual({ action: 'invalid' });
+    native.runtime = 'desktop';
+    native.invoke.mockRejectedValue('bad_signature');
+    await updates.check();
+    expect(updates.decision).toEqual({ action: 'invalid' });
+    expect(native.verify).not.toHaveBeenCalled();
   });
 
   it('is up to date while nothing has been published', async () => {
@@ -217,7 +247,7 @@ describe('updates', () => {
 
   it('only points to the installer on a computer', async () => {
     native.runtime = 'desktop';
-    native.invoke.mockResolvedValue(manifest());
+    native.invoke.mockResolvedValue(signed());
     await updates.check();
     expect(updates.decision).toMatchObject({ action: 'installer', url: download('GameBox-setup.exe') });
     await updates.install();

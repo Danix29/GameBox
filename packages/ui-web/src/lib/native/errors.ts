@@ -9,6 +9,7 @@ const MESSAGES: Readonly<Record<string, string>> = {
   too_large: 'El archivo es más grande de lo que debería y no lo hemos descargado.',
   invalid_url: 'La actualización apunta a un sitio que no es el nuestro y no la hemos descargado.',
   invalid_hash: 'La actualización viene sin su comprobación de seguridad y no la hemos descargado.',
+  bad_signature: 'La actualización no lleva nuestra firma y no la hemos descargado.',
   wrong_package: 'El archivo no es una versión más nueva de GameBox, así que lo hemos borrado.',
   storage_failed: 'No hay sitio para la actualización. Libera espacio y vuelve a intentarlo.',
   permission_needed: 'Permite que GameBox instale aplicaciones en la pantalla que se ha abierto y vuelve a pulsar Actualizar.',

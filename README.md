@@ -124,7 +124,7 @@ Elegir a qué jugar en grupo suele terminar igual: **veinte minutos mirando caja
 - **Motor recomendador explicable y desempate (Fase 2):** evaluación pura y determinista (`O(n)` + ordenación final), metadatos por tramos de edad (`age_tier`, jamás expone `birth_year`), filtro parental automático con menores, detección de copias compatibles en `online_each_copy`, medias comunitarias (`sample_count >= 2`), ruleta y descarte por turnos.
 - **Salas Tinder (Fase 3):** votar juegos deslizando cartas, **en vivo**, **durante varios días** o **pasando un solo móvil** sin conexión. Se eligen las bibliotecas que entran, el voto es secreto hasta el final, hay vetos limitados y los filtros se cambian por mayoría. Si no hay *match*: los tres más votados, relajar filtros o ruleta. Sonido opcional, apagado de serie.
 - **Partidas, préstamos y logros (Fase 4):** apunta partidas **sin conexión** (se envían solas, sin duplicarse) y valora cómo fue cada una. El historial alimenta al recomendador y a Tinder. Vista **familiar** (horas, juegos favoritos, compañía) o **competitiva** (Elo por juego, rachas y tabla), préstamos entre amistades y grupos, 29 logros más los que crees tú, y avisos en directo. Web Push está preparado y opcional.
-- **Apps para Android y Windows (Fase 5):** encuentran los juegos instalados (en PC: **Steam**, **Epic**, **Hydra**, **Playnite** y carpetas de **ROMs**), te enseñan la diferencia con tu biblioteca y guardan solo lo que marques. Se actualizan desde GitHub Releases comprobando el SHA-256.
+- **Apps para Android y Windows (Fase 5):** encuentran los juegos instalados (en PC: **Steam**, **Epic**, **Hydra**, **Playnite** y carpetas de **ROMs**), te enseñan la diferencia con tu biblioteca y guardan solo lo que marques. Se actualizan desde GitHub Releases comprobando una firma poscuántica (**ML-DSA-65, FIPS 204**) y el SHA-256.
 - **Utilitarios de mesa (Fase 6):** dados de 4 a 100 caras, marcador con plantillas, vidas y recursos, reloj de turnos, reparto de equipos, notas de deducción y selector de quién empieza (un dedo cada uno). Dados, marcador, vidas y reloj se comparten en directo con un código.
 - **Party games (Fase 6):** **Impostor**, **Tabú**, **Pictionary**, **Mímica**, **Quién soy**, **Espía**, **Hombres Lobo** y **Codenames**. En un solo móvil sin conexión, o cada persona con el suyo. Packs de palabras por edades y editor propio con importación y exportación. También aparecen en el recomendador y en Tinder.
 - **Escáner por foto (Fase 7):** una foto a la estantería y GameBox reconoce las cajas, busca cada juego y te deja confirmar antes de guardar. La foto no se conserva.
@@ -172,7 +172,7 @@ Elegir a qué jugar en grupo suele terminar igual: **veinte minutos mirando caja
 | **Partidas y Elo** | Una partida `private` solo la ve quien la apuntó y no deja rastro en Elo ni medias. El Elo lo calcula el servidor y nadie puede editarlo. |
 | **Avisos y Web Push** | Canal privado por persona, sin contenido. Las claves de cada dispositivo no se pueden leer desde la API y el push va cifrado (RFC 8291). La clave de servicio solo existe en el entorno de la Edge Function. |
 | **Proxy (Cloudflare Workers)** | Cero `SUPABASE_SERVICE_ROLE_KEY`. JWT verificado contra `/auth/v1/user`, CORS estricto (`403`), `redirect: 'manual'`, lectura acotada y parser XML protegido contra DTD/XXE. |
-| **Apps nativas** | Cuatro permisos en Android y ninguna lectura libre de archivos en escritorio. Actualizaciones solo desde las releases de este repositorio, con SHA-256 y la misma firma. |
+| **Apps nativas** | Cuatro permisos en Android y ninguna lectura libre de archivos en escritorio. Actualizaciones solo desde las releases de este repositorio, con un manifiesto firmado con **ML-DSA-65 (FIPS 204)**, SHA-256 y la misma firma de Android. TypeScript, Rust y Kotlin comprueban los mismos vectores. |
 | **Cliente PWA** | CSP inyectada en build con `script-src 'self'`, cero `{@html}`/`innerHTML`/`eval`, validación Zod *jitless* de todo dato externo. |
 
 </details>
@@ -197,7 +197,7 @@ flowchart LR
 
 | Ruta | Contenido |
 | :--- | :--- |
-| `packages/core` | Dominio 100 % puro (solo depende de `zod`): esquemas, visibilidad, cross-play, vista de biblioteca, recomendador, salas Tinder, Elo, estadísticas, logros, party games, gastos, torneos e importador CSV/JSON. |
+| `packages/core` | Dominio 100 % puro (solo depende de `zod`; la firma de las actualizaciones, aparte, de `@noble/post-quantum`): esquemas, visibilidad, cross-play, vista de biblioteca, recomendador, salas Tinder, Elo, estadísticas, logros, party games, gastos, torneos e importador CSV/JSON. |
 | `packages/ui-web` | PWA en Svelte 5 Runes, Vite, Tailwind CSS v4, Dexie.js y Workbox (caché separada para portadas con CORS y opacas de BGG). |
 | `apps/android` | La PWA como app de Android, con el escáner y el actualizador en Kotlin. |
 | `apps/desktop-agent` | La PWA como app de escritorio, con los escáneres en Rust. |

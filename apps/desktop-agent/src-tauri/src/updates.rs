@@ -2,10 +2,14 @@
 
 use std::time::Duration;
 
+use serde::Serialize;
 use ureq::Agent;
 use url::Url;
 
+use crate::ota_signature::{self, Verdict};
+
 const MANIFEST_URL: &str = "https://github.com/Danix29/GameBox/releases/latest/download/ota-manifest.json";
+const SIGNATURE_URL: &str = "https://github.com/Danix29/GameBox/releases/latest/download/ota-manifest.sig";
 /// GitHub answers a download with a redirect to one of its own file servers.
 const HOSTS: [&str; 3] = [
     "github.com",
@@ -23,6 +27,7 @@ pub enum UpdateError {
     DownloadFailed,
     InvalidUrl,
     TooLarge,
+    BadSignature,
 }
 
 impl UpdateError {
@@ -34,8 +39,16 @@ impl UpdateError {
             Self::DownloadFailed => "download_failed",
             Self::InvalidUrl => "invalid_url",
             Self::TooLarge => "too_large",
+            Self::BadSignature => "bad_signature",
         }
     }
+}
+
+/// Both files as they were published.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct SignedManifest {
+    manifest: String,
+    signature: String,
 }
 
 enum Answer {
@@ -43,7 +56,7 @@ enum Answer {
     Redirect(String),
 }
 
-pub fn fetch_manifest() -> Result<String, UpdateError> {
+pub fn fetch_manifest() -> Result<SignedManifest, UpdateError> {
     let agent: Agent = Agent::config_builder()
         .https_only(true)
         .http_status_as_error(false)
@@ -53,7 +66,30 @@ pub fn fetch_manifest() -> Result<String, UpdateError> {
         .timeout_global(Some(TIMEOUT))
         .build()
         .into();
-    follow(MANIFEST_URL, |url| request(&agent, url))
+    read_signed(
+        |url| follow(url, |address| request(&agent, address)),
+        ota_signature::check,
+    )
+}
+
+/// Nothing leaves here without a good signature.
+fn read_signed(
+    read: impl Fn(&str) -> Result<String, UpdateError>,
+    check: impl Fn(&str, &str) -> Verdict,
+) -> Result<SignedManifest, UpdateError> {
+    let manifest = read(MANIFEST_URL)?;
+    let signature = read(SIGNATURE_URL).map_err(|error| match error {
+        // There is a release, but nobody signed it.
+        UpdateError::NotPublished => UpdateError::BadSignature,
+        other => other,
+    })?;
+    match check(&manifest, &signature) {
+        Verdict::Valid => Ok(SignedManifest { manifest, signature }),
+        verdict => {
+            log::warn!("The release is not signed by us: {verdict:?}");
+            Err(UpdateError::BadSignature)
+        }
+    }
 }
 
 fn follow(start: &str, get: impl Fn(&str) -> Result<Answer, UpdateError>) -> Result<String, UpdateError> {
@@ -90,12 +126,14 @@ fn request(agent: &Agent, url: &str) -> Result<Answer, UpdateError> {
             .body_mut()
             .with_config()
             .limit(MAX_BYTES)
-            .read_to_string()
-            .map(Answer::Text)
+            .read_to_vec()
             .map_err(|error| match error {
                 ureq::Error::BodyExceedsLimit(_) => UpdateError::TooLarge,
                 _ => UpdateError::Offline,
-            }),
+            })
+            // The signature covers the exact bytes, so nothing here may repair them.
+            .and_then(|bytes| String::from_utf8(bytes).map_err(|_| UpdateError::DownloadFailed))
+            .map(Answer::Text),
         301 | 302 | 303 | 307 | 308 => response
             .headers()
             .get("location")
@@ -117,6 +155,7 @@ mod tests {
     fn stays_inside_github() {
         for url in [
             MANIFEST_URL,
+            SIGNATURE_URL,
             "https://release-assets.githubusercontent.com/x?sig=a%2Fb",
         ] {
             assert!(can_follow(url), "{url}");
@@ -172,14 +211,73 @@ mod tests {
         );
     }
 
+    fn published(url: &str) -> Result<String, UpdateError> {
+        Ok(if url == SIGNATURE_URL {
+            "signature"
+        } else {
+            "manifest"
+        }
+        .to_owned())
+    }
+
+    #[test]
+    fn hands_over_a_manifest_only_with_a_good_signature() {
+        let signed = read_signed(published, |manifest, signature| {
+            assert_eq!((manifest, signature), ("manifest", "signature"));
+            Verdict::Valid
+        });
+        let expected = SignedManifest {
+            manifest: "manifest".into(),
+            signature: "signature".into(),
+        };
+        assert_eq!(signed, Ok(expected));
+        for verdict in [
+            Verdict::Malformed,
+            Verdict::UnknownSchema,
+            Verdict::UnknownKey,
+            Verdict::BadSignature,
+        ] {
+            assert_eq!(
+                read_signed(published, |_, _| verdict),
+                Err(UpdateError::BadSignature)
+            );
+        }
+    }
+
+    #[test]
+    fn a_release_without_signature_is_not_the_same_as_no_release() {
+        let without = |missing: &'static str| {
+            read_signed(
+                move |url| {
+                    if url == missing {
+                        Err(UpdateError::NotPublished)
+                    } else {
+                        published(url)
+                    }
+                },
+                |_, _| Verdict::Valid,
+            )
+        };
+        assert_eq!(without(SIGNATURE_URL), Err(UpdateError::BadSignature));
+        assert_eq!(without(MANIFEST_URL), Err(UpdateError::NotPublished));
+        let offline = read_signed(|_| Err(UpdateError::Offline), |_, _| Verdict::Valid);
+        assert_eq!(offline, Err(UpdateError::Offline));
+    }
+
     #[test]
     fn every_error_has_its_own_code() {
         use UpdateError::*;
-        let codes: std::collections::HashSet<_> =
-            [Offline, NotPublished, DownloadFailed, InvalidUrl, TooLarge]
-                .iter()
-                .map(UpdateError::code)
-                .collect();
-        assert_eq!(codes.len(), 5);
+        let codes: std::collections::HashSet<_> = [
+            Offline,
+            NotPublished,
+            DownloadFailed,
+            InvalidUrl,
+            TooLarge,
+            BadSignature,
+        ]
+        .iter()
+        .map(UpdateError::code)
+        .collect();
+        assert_eq!(codes.len(), 6);
     }
 }
