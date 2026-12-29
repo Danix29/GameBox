@@ -2,7 +2,7 @@
 
 - **Estado:** Fases 0 a 7 `COMPLETED` (2026-12-23). Migraciones 0001 a 0012 aplicadas en la base viva.
 - **Versión:** `1.2.0` (`versionCode` 10200), sin publicar.
-- **RELEASE_STATUS:** `v1.1.1` publicada el 2026-12-24 con sus cinco archivos (PR 19, `1187947`). La 1.2.0 espera a que exista la clave que firma las actualizaciones (`NATIVE_RELEASES.md`).
+- **RELEASE_STATUS:** `v1.1.1` publicada el 2026-12-24 con sus cinco archivos (PR 19, `1187947`). La 1.2.0 está preparada: lleva dentro las claves públicas `05ff02e2c4aa5f53` y `90d2052a8bd4e261`, la diaria y la de reserva.
 - **PWA_STATUS:** `DEPLOYED` en https://danix29.github.io/GameBox/ (2026-12-22).
 - **BGG_TOKEN_STATUS:** `BGG_TOKEN_LOADED` (2026-12-22). Probado con una sesión real: 92 copias importadas con sus datos de BGG.
 - **WEB_PUSH_STATUS:** `NOT_DEPLOYED`. Hasta entonces los avisos llegan dentro de la app.
