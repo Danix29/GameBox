@@ -59,7 +59,7 @@ git tag v1.2.0; git push origin v1.2.0
 node scripts/ota-release.mjs 1.2.0 "$HOME\gamebox-ota.key"
 ```
 
-Ese comando descarga el borrador, comprueba que cada archivo coincide con el manifiesto, te enseña las huellas, pide la contraseña, firma, sube la firma y publica. Necesita `gh` con tu sesión iniciada. Para firmar en un ordenador sin red, descarga la carpeta del borrador y usa `node scripts/ota-sign.mjs <versión> <carpeta> <clave>`.
+Ese comando descarga el borrador, comprueba que cada archivo coincide con el manifiesto, te enseña las huellas, pide la contraseña, firma, sube la firma y publica. Necesita `gh` con tu sesión iniciada. Durante unos minutos, GitHub puede seguir dando la versión anterior a quien la pidió hace poco; se arregla solo. Para firmar en un ordenador sin red, descarga la carpeta del borrador y usa `node scripts/ota-sign.mjs <versión> <carpeta> <clave>`.
 
 La firma dice «esto lo he publicado yo», no «esto está bien compilado»: los archivos los sigue compilando GitHub. Antes de firmar, mira que el borrador salga de la etiqueta que acabas de crear.
 
