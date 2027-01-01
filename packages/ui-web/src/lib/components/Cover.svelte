@@ -32,7 +32,7 @@
 {/snippet}
 
 <!-- The drawn lid stays behind the picture, so there is always a cover, also offline. -->
-<div class="cover">
+<div class="cover game-cover">
   <span class="title" aria-hidden="true">{game.title}</span>
   <span class="initial" aria-hidden="true">{initial}</span>
   {#if url && isManual}
@@ -57,8 +57,9 @@
     color: var(--on-soft);
   }
 
+  /* Where the title is already written below, a skin may ask only for its initial. */
   .title {
-    display: -webkit-box;
+    display: var(--lid-title, -webkit-box);
     padding: 0.625rem;
     overflow: hidden;
     -webkit-box-orient: vertical;
@@ -71,8 +72,8 @@
   }
 
   .initial {
-    display: none;
-    font-size: 1.5rem;
+    display: var(--lid-initial, none);
+    font-size: var(--lid-size, 1.5rem);
     font-weight: 600;
   }
 
@@ -83,6 +84,7 @@
 
     .initial {
       display: block;
+      font-size: 1.5rem;
     }
   }
 

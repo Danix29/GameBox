@@ -83,7 +83,7 @@
 
 <svelte:window onhashchange={() => (wantedGameId = wantedGame(location.hash))} ononline={() => groupsError && void showGroups()} />
 
-<div class="flex flex-wrap items-center justify-between gap-3">
+<div class="page-head flex flex-wrap items-center justify-between gap-3">
   <h1>Biblioteca</h1>
   <div class="actions flex flex-wrap gap-2">
     <a class="btn btn-quiet" href="#/dispositivos" aria-label="Escanear dispositivo">

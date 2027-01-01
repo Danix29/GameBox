@@ -116,6 +116,8 @@ Aviso esperado del linter: "SECURITY DEFINER function executable by authenticate
 ## Gate 4: Performance & UX (ALTO)
 
 - [ ] `pnpm check:bundle` pasa: JS inicial <= 60 KB gzip, sin Dexie, Zod, supabase-js ni vistas de catálogo.
+- [ ] Ningún tema está en la carga inicial, ni sus letras e imágenes en la precarga, y el elegido sigue ahí sin conexión.
+- [ ] Los once temas cumplen AA en claro y en oscuro (`skins.test.ts`).
 - [ ] La biblioteca abre y se edita sin conexión, con sus portadas.
 - [ ] El recomendador responde en menos de 5 ms de media con 2.000 juegos y 6 personas (`pnpm --filter @gamebox/core test:speed`).
 - [ ] El recomendador y el desempate funcionan sin conexión, y su código no está en el JS inicial.

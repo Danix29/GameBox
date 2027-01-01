@@ -1,0 +1,112 @@
+/* Vitrina: the boxes of a shop window, lit one by one. */
+@import './fonts/sora.css';
+
+[data-skin='showcase'] {
+  --lid-size: 34cqi;
+  --radius: 6px;
+  --radius-btn: 1.5rem;
+}
+
+[data-skin='showcase'][data-theme='light'] {
+  --ground: #f3f1f8;
+  --surface: #ffffff;
+  --ink: #15101f;
+  --muted: #5b5468;
+  --line: #d8d3e4;
+  --edge: #857c98;
+  --danger: #ad1f45;
+  --good: #0d6845;
+  --accent: #15101f;
+  --on-accent: #ffffff;
+  --accent-text: #6424e0;
+  --soft: #e3dcf5;
+  --on-soft: #3a1590;
+  --bar: #f3f1f8;
+}
+
+[data-skin='showcase'][data-theme='oled'] {
+  --ground: #000000;
+  --surface: #15121d;
+  --ink: #ffffff;
+  --muted: #c4bdd4;
+  --line: #2b2638;
+  --edge: #776f8a;
+  --danger: #ff8fab;
+  --good: #5fe0ab;
+  --accent: #ffffff;
+  --on-accent: #000000;
+  --accent-text: #c3a4ff;
+  --soft: #241c3a;
+  --on-soft: #e0d3ff;
+  --bar: #000000;
+}
+
+html[data-skin='showcase'] {
+  body {
+    font-family: 'Sora Variable', sans-serif;
+    font-size: 0.9375rem;
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.05em;
+  }
+
+  h1 {
+    font-size: 2.25rem;
+  }
+
+  .game-grid {
+    gap: 1.25rem 0.625rem;
+    font-size: 0.8125rem;
+  }
+
+  .game-card .game-cover {
+    --cover-ratio: 1;
+    --radius: 4px;
+  }
+
+  .game-card .game-title {
+    font-weight: 500;
+    letter-spacing: -0.02em;
+  }
+
+  .game-card .hint {
+    font-size: 0.75rem;
+  }
+
+  .game-card {
+    --lid-title: none;
+    --lid-initial: block;
+  }
+
+  .game-rows {
+    border-color: var(--line);
+  }
+
+  .app-sheet h2 {
+    font-size: 2rem;
+  }
+
+  /* The glass under the box gives it back. */
+  .sheet-cover {
+    margin-inline: auto;
+    padding-bottom: 2.5rem;
+  }
+
+  .sheet-cover .game-cover {
+    --cover-ratio: 1;
+    -webkit-box-reflect: below 2px linear-gradient(transparent 72%, rgb(0 0 0 / 0.3));
+  }
+
+  .sheet-facts > div {
+    border-color: var(--line);
+  }
+
+  @media (max-width: 639px) {
+    .sheet-cover {
+      width: 13rem;
+    }
+  }
+}

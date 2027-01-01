@@ -133,7 +133,7 @@
         <button type="button" class="btn btn-quiet min-h-16 px-2" disabled={!card || skips === 0} onclick={() => mark('skip')}>
           Pasar{skips === null ? '' : ` (${skips})`}
         </button>
-        <button type="button" class="btn min-h-16 px-2 [--face:var(--green)]" disabled={!card} onclick={() => mark('hit')}>¡Acertada!</button>
+        <button type="button" class="btn min-h-16 px-2 [--face:var(--green)] [--label:#ffffff]" disabled={!card} onclick={() => mark('hit')}>¡Acertada!</button>
       </div>
       <button type="button" class="btn btn-quiet justify-self-center" onclick={() => board.play({ type: 'stop' })}>Terminar el turno</button>
     {:else}

@@ -107,5 +107,27 @@ if (notSplit.length > 0) {
   console.error(`These must load on demand: ${notSplit.join(', ')}`);
   process.exit(1);
 }
+// The skins: opening the app brings only the one this device wears.
+const LOOKS = /^src\/(skins\/[a-z]+\.css|modules\/catalog\/looks\/|modules\/account\/SkinPicker)/;
+const SKINS = 10;
+const skins = Object.keys(manifest).filter((key) => /^src\/skins\/[a-z]+\.css$/.test(key));
+const worn = Object.keys(manifest).filter((key) => LOOKS.test(key) && files.has(manifest[key].file));
+const initialCss = entries.flatMap((key) => manifest[key].css ?? []);
+const dressed = initialCss.filter((file) => readFileSync(new URL(file, DIST), 'utf8').includes('[data-skin='));
+if (skins.length !== SKINS || worn.length > 0 || dressed.length > 0) {
+  console.error(`The skins must load on demand: ${[...worn, ...dressed].join(', ') || `${skins.length} found`}`);
+  process.exit(1);
+}
+// Their letters and their wood weigh much more than the sheets: only who wears them keeps them.
+const sheets = readdirSync(new URL('../packages/ui-web/src/skins/fonts/', import.meta.url))
+  .map((file) => readFileSync(new URL(`../packages/ui-web/src/skins/fonts/${file}`, import.meta.url), 'utf8'))
+  .join('');
+const heavy = [...new Set([...sheets.matchAll(/\/files\/([\w-]+)\.woff2/g)].map(([, name]) => name)), '.webp'];
+const worker = readFileSync(new URL('sw.js', DIST), 'utf8');
+const kept = heavy.filter((name) => new RegExp(`url:"[^"]*${name.replace('.', '\\.')}[^"]*"`).test(worker));
+if (kept.length > 0) {
+  console.error(`The service worker must not keep these for everyone: ${kept.join(', ')}`);
+  process.exit(1);
+}
 console.log('\nOn demand, each with import():');
 for (const key of [MENU, ...EXTRAS, SIGNATURE, ...lazy]) console.log(`${toKb(sizeOf(manifest[key].file))}  ${key.replace(/^.*src\//, '')}`);

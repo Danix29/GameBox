@@ -101,6 +101,7 @@
   h1,
   h2,
   h3 {
+    font-family: var(--font-display, inherit);
     font-weight: 600;
     text-wrap: balance;
   }
@@ -160,14 +161,14 @@
 
   .btn {
     --face: var(--accent);
-    --label: #ffffff;
+    --label: var(--on-accent);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
     min-height: var(--control);
     padding-inline: 1.125rem;
-    border-radius: var(--radius);
+    border-radius: var(--radius-btn, var(--radius));
     background: var(--face);
     color: var(--label);
     font-weight: 700;
@@ -196,7 +197,7 @@
   /* On a block of the accent. */
   .btn-invert {
     --face: var(--on-accent);
-    --label: #4a17b8;
+    --label: var(--accent);
   }
 
   .btn-outline {
@@ -206,6 +207,7 @@
 
   .btn-danger {
     --face: var(--red);
+    --label: #ffffff;
   }
 
   /* Only where there is a pointer: on a phone it would stay after the tap. */

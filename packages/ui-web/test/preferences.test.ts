@@ -6,21 +6,21 @@ import {
   parsePreferences,
   PREFERENCES_KEY,
   shownTheme,
-  THEME_COLORS,
   themeChoice,
 } from '../src/lib/preferences-storage.ts';
+import { paperOf, SKINS } from '../src/lib/skins.ts';
 
-const DEFAULTS = { theme: 'light', followsSystem: true, uiMode: 'simple', parentalFilter: false };
+const DEFAULTS = { theme: 'light', followsSystem: true, skin: 'editorial', uiMode: 'simple', parentalFilter: false };
 
 describe('parsePreferences', () => {
-  it.each([null, '', '{', 'null', '[]', '42', '{"theme":"neon","uiMode":1,"parentalFilter":"yes"}'])(
+  it.each([null, '', '{', 'null', '[]', '42', '{"theme":"neon","skin":"neon","uiMode":1,"parentalFilter":"yes"}', '{"skin":"toString"}', '{"skin":7}'])(
     'falls back to defaults for %j',
     (raw) => {
       expect(parsePreferences(raw)).toEqual(DEFAULTS);
     },
   );
   it('keeps valid values', () => {
-    const saved = { theme: 'oled', followsSystem: false, uiMode: 'advanced', parentalFilter: true };
+    const saved = { theme: 'oled', followsSystem: false, skin: 'shelf', uiMode: 'advanced', parentalFilter: true };
     expect(parsePreferences(JSON.stringify(saved))).toEqual(saved);
   });
   it('respects a theme chosen before the automatic one existed', () => {
@@ -59,13 +59,14 @@ describe('theme-init.js', () => {
 
   function run(stored: string | null, isSystemDark = false) {
     const dataset: Record<string, string> = {};
+    const style = { backgroundColor: '' };
     const meta = { content: '' };
     runInNewContext(script, {
       localStorage: { getItem: (key: string) => (key === PREFERENCES_KEY ? stored : null) },
       matchMedia: () => ({ matches: isSystemDark }),
-      document: { documentElement: { dataset }, querySelector: () => meta },
+      document: { documentElement: { dataset, style }, querySelector: () => meta },
     });
-    return { theme: dataset['theme'], color: meta.content };
+    return { theme: dataset['theme'], skin: dataset['skin'], color: meta.content, behind: style.backgroundColor };
   }
 
   /** The first paint and the app must agree, whatever is stored. */
@@ -82,10 +83,16 @@ describe('theme-init.js', () => {
     '{"theme":"oled","followsSystem":true}',
     '{"theme":"light","followsSystem":true}',
     '{"theme":"light","followsSystem":"yes"}',
+    '{"skin":"__proto__"}',
+    '{"skin":"constructor","theme":"light"}',
+    '{"skin":["shelf"],"theme":"light"}',
+    ...SKINS.flatMap((skin) => ['light', 'oled'].map((theme) => JSON.stringify({ skin, theme }))),
   ])('paints %j like the app', (raw) => {
     for (const isSystemDark of [true, false]) {
-      const theme = shownTheme(parsePreferences(raw), isSystemDark);
-      expect(run(raw, isSystemDark)).toEqual({ theme, color: THEME_COLORS[theme] });
+      const { skin, ...values } = parsePreferences(raw);
+      const theme = shownTheme(values, isSystemDark);
+      const { color } = paperOf(skin, theme);
+      expect(run(raw, isSystemDark)).toEqual({ theme, skin, color, behind: color });
     }
   });
 });

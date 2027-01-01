@@ -40,7 +40,7 @@
           ? 'Le toca votar 1 carta.'
           : `Le toca votar ${game.remaining.length} cartas.`} Que nadie más mire.
       </p>
-      <button type="button" class="btn text-xl [--face:#120a24]" onclick={takePhone}>
+      <button type="button" class="btn text-xl [--face:#120a24] [--label:#ffffff]" onclick={takePhone}>
         Soy {player.name}, empezar
       </button>
     </section>

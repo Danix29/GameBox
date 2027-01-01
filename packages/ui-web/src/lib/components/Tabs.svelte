@@ -51,7 +51,7 @@
   }
 </script>
 
-<div bind:this={list} role="tablist" aria-label={label} class="tabs">
+<div bind:this={list} role="tablist" aria-label={label} class="tabs app-tabs">
   {#each tabs as { id, label: name } (id)}
     <button
       type="button"

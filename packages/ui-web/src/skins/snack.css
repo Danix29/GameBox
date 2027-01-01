@@ -1,0 +1,230 @@
+/* Merienda: soft and chunky, and it begins by asking who is playing. */
+@import './fonts/fredoka.css';
+
+[data-skin='snack'] {
+  --lid-size: 34cqi;
+  --radius: 20px;
+  --radius-btn: 1.5rem;
+  --mark-top: 7px;
+  --mark-height: calc(100% - 14px);
+  --mark-inset: 2px;
+  --mark-radius: 18px;
+  --mark-left: 0;
+  --mark-width: 100%;
+  --bar-pad: 0.5rem;
+}
+
+[data-skin='snack'][data-theme='light'] {
+  --ground: #ffdbe7;
+  --surface: #ffffff;
+  --ink: #4a1231;
+  --muted: #7a3c5a;
+  --line: #f3b3ca;
+  --edge: #b0607f;
+  --danger: #a81440;
+  --good: #0a6140;
+  --accent: #b81f5e;
+  --on-accent: #ffffff;
+  --accent-text: #a81a54;
+  --soft: #ffc4d8;
+  --on-soft: #4a1231;
+  --bar: #ffffff;
+  --bar-ink: #7a3c5a;
+  --bar-on: #4a1231;
+  --bar-mark: #ff8fb6;
+  --bar-hover: #4a1231;
+  --under: #f0a3bf;
+  --puff-1: #bdeedd;
+  --puff-2: #d9ceff;
+  --puff-3: #c3e4ff;
+  --puff-4: #fff0b0;
+  --shine: rgb(255 255 255 / 0.65);
+}
+
+[data-skin='snack'][data-theme='oled'] {
+  --ground: #000000;
+  --surface: #2a1420;
+  --ink: #fff0f6;
+  --muted: #dbb0c3;
+  --line: #4c2639;
+  --edge: #9c6480;
+  --danger: #ff9ab4;
+  --good: #7fe0b0;
+  --accent: #ff8fb6;
+  --on-accent: #4a1231;
+  --accent-text: #ffa6c5;
+  --soft: #3d1b2c;
+  --on-soft: #ffdbe7;
+  --bar: #2a1420;
+  --bar-ink: #dbb0c3;
+  --bar-on: #4a1231;
+  --bar-mark: #ff8fb6;
+  --under: #190a12;
+  --puff-1: #15382e;
+  --puff-2: #2b2250;
+  --puff-3: #14324a;
+  --puff-4: #3d3210;
+  --shine: rgb(255 255 255 / 0.1);
+}
+
+html[data-skin='snack'] {
+  body {
+    font-family: 'Fredoka Variable', sans-serif;
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.01em;
+  }
+
+  h1 {
+    font-size: 2.375rem;
+  }
+
+  .app-nav {
+    border: 0;
+    box-shadow: 0 5px 0 var(--under);
+  }
+
+  .app-sections {
+    border: 0;
+  }
+
+  .btn:not(.btn-quiet, .btn-outline) {
+    box-shadow:
+      inset 0 2px 0 rgb(255 255 255 / 0.35),
+      0 4px 0 color-mix(in srgb, var(--face), black 26%);
+    font-weight: 600;
+  }
+
+  .game-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.125rem 0.875rem;
+    font-size: 1.0625rem;
+  }
+
+  .game-grid.is-wide > li:first-child {
+    grid-column: auto;
+    grid-row: auto;
+    font-size: inherit;
+    letter-spacing: 0;
+  }
+
+  .game-card {
+    --lid-title: none;
+    --lid-initial: block;
+    padding: 0.625rem 0.625rem 0.875rem;
+    border-radius: 28px;
+    background: var(--puff-1);
+    box-shadow:
+      inset 0 3px 0 var(--shine),
+      inset 0 -6px 0 rgb(0 0 0 / 0.13);
+    color: var(--ink);
+  }
+
+  li:nth-child(4n + 2) > .game-card {
+    background: var(--puff-2);
+  }
+
+  li:nth-child(4n + 3) > .game-card {
+    background: var(--puff-3);
+  }
+
+  li:nth-child(4n) > .game-card {
+    background: var(--puff-4);
+  }
+
+  .game-card .game-cover {
+    --cover-ratio: 1;
+  }
+
+  .game-card > span {
+    padding-inline: 0.375rem;
+  }
+
+  .game-card .hint {
+    color: inherit;
+  }
+
+  .game-rows {
+    padding-inline: 1rem;
+    border: 0;
+    border-radius: 28px;
+    background: var(--surface);
+  }
+
+  .app-sheet {
+    border: 0;
+    border-radius: 34px 34px 0 0;
+  }
+
+  .sheet-cover {
+    width: 13rem;
+    margin-inline: auto;
+    padding: 0.625rem;
+    border-radius: 36px;
+    background: var(--surface);
+    box-shadow: 0 6px 0 var(--under);
+  }
+
+  .sheet-cover .game-cover {
+    --cover-ratio: 1;
+    --radius: 28px;
+  }
+
+  .sheet-facts {
+    gap: 0.5rem;
+  }
+
+  .sheet-facts > div {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 0.75rem 0.5rem;
+    border: 0;
+    border-radius: 24px;
+    background: var(--puff-1);
+    box-shadow: inset 0 3px 0 var(--shine);
+    text-align: center;
+  }
+
+  .sheet-facts > div:nth-child(4n + 2) {
+    background: var(--puff-2);
+  }
+
+  .sheet-facts > div:nth-child(4n + 3) {
+    background: var(--puff-3);
+  }
+
+  .sheet-facts > div:nth-child(4n) {
+    background: var(--puff-4);
+  }
+
+  .sheet-facts dt {
+    color: inherit;
+  }
+
+  @media (max-width: 767px) {
+    .app-nav {
+      inset: auto 0.75rem calc(0.875rem + env(safe-area-inset-bottom));
+      padding: 0 0.375rem;
+      border-radius: 32px;
+    }
+  }
+
+  @media (min-width: 640px) {
+    .game-grid {
+      grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    }
+
+    .app-sheet {
+      border-radius: 34px;
+    }
+
+    .sheet-cover {
+      width: 100%;
+    }
+  }
+}

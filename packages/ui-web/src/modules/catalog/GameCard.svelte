@@ -17,11 +17,12 @@
   const isAdvanced = $derived(preferences.uiMode === 'advanced');
 </script>
 
-<button type="button" class="card" onclick={onopen}>
+<!-- Some skins print the biggest table on the corner, as on a playing card. -->
+<button type="button" class="card game-card" data-seats={specs.max_players} onclick={onopen}>
   <Cover {game} />
-  <span class="title">{game.title}</span>
+  <span class="title game-title">{game.title}</span>
   {#if !isPlayableNow(item) && !isAdvanced}<span class="font-semibold text-accent-text">{STATUSES[item.status]}</span>{/if}
-  {#if players}<span class="hint">{players}</span>{/if}
+  {#if players}<span class="hint game-seats">{players}</span>{/if}
   {#if held > 0}
     <span class="hint">{held === 1 ? 'Con 1 expansión' : `Con ${held} expansiones`}</span>
   {/if}

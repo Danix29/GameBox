@@ -7,6 +7,7 @@ import { CORS_COVER_ORIGINS, OPAQUE_COVER_ORIGIN } from './build/cover-hosts.ts'
 import { cspPlugin } from './build/csp.ts';
 import { preloadFontPlugin } from './build/preload-font.ts';
 import { slimAuthPlugin } from './build/slim-auth.ts';
+import { SKIN_FONTS } from './build/skin-fonts.ts';
 import { chunkFolder, NATIVE_FOLDER, SHARED_CODE } from './build/native-chunks.ts';
 
 const { version } = JSON.parse(
@@ -82,13 +83,16 @@ export default defineConfig(({ mode }) => {
           importScripts: ['push-sw.js'],
           globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
           // Letters of other languages, and the big icon that only the system asks for, once.
-          globIgnores: ['**/*latin-ext*', '**/icon-512.png', `${NATIVE_FOLDER}/**`],
+          // And those that only one skin wears: whoever chooses it keeps them.
+          globIgnores: ['**/*latin-ext*', ...SKIN_FONTS, '**/icon-512.png', `${NATIVE_FOLDER}/**`],
           runtimeCaching: [
             {
-              // A name in Polish or Turkish still works offline after the first time.
-              urlPattern: ({ sameOrigin, request }) => sameOrigin && request.destination === 'font',
+              // A name in Polish or Turkish still works offline after the first time, and so does the
+              // skin of this device, with its letters and its wood.
+              urlPattern: ({ sameOrigin, request, url }) =>
+                sameOrigin && (request.destination === 'font' || url.pathname.endsWith('.webp')),
               handler: 'CacheFirst',
-              options: { cacheName: 'fonts', expiration: { maxEntries: 8 } },
+              options: { cacheName: 'fonts', expiration: { maxEntries: 32 } },
             },
             {
               urlPattern: startsWith(CORS_COVER_ORIGINS),
