@@ -5,6 +5,7 @@ import { basename, join } from 'node:path';
 import { checkManifestSignature } from '../packages/core/src/ota-signature.ts';
 import { SEED_BYTES, signManifest } from '../packages/core/src/ota-signing.ts';
 import { releaseManifestSchema } from '../packages/core/src/updates.ts';
+import { createPasswordStore } from './saved-password.mjs';
 
 export const PUBLIC_KEYS = new URL('../packages/core/src/ota-public-keys.json', import.meta.url);
 export const readPublicKeys = () => JSON.parse(readFileSync(PUBLIC_KEYS, 'utf8')).publicKeys;
@@ -81,7 +82,7 @@ export function writeSignature(folder, { text, manifest }, seeds, publicKeys = r
 /** Reads without showing what is typed. */
 export function askSecret(question) {
   const { stdin, stdout } = process;
-  if (!stdin.isTTY) throw new Error('Ejecútalo en un terminal: la contraseña se escribe a mano.');
+  if (!stdin.isTTY) throw new Error('Ejecútalo en un terminal: hay que contestar a mano.');
   return new Promise((resolve, reject) => {
     let secret = '';
     const finish = (settle) => {
@@ -102,15 +103,42 @@ export function askSecret(question) {
   });
 }
 
-/** Shows what is about to be signed, asks for the password of each key and signs. */
+/** Opens a key with the password it remembers. Without one that works, it asks, and remembers the answer if it is good. */
+export async function unlockKey(keyFile, { ask = askSecret, store = createPasswordStore(), log = console.log } = {}) {
+  const text = readFileSync(keyFile, 'utf8');
+  try {
+    const password = store.read(keyFile);
+    if (password !== null) return { seed: openSeed(text, password), wasSaved: true };
+  } catch {
+    log('La contraseña guardada ya no sirve. Escríbela otra vez.');
+  }
+
+  const password = await ask(`Contraseña de ${basename(keyFile)}: `);
+  const seed = openSeed(text, password);
+  try {
+    const file = store.save(keyFile, password);
+    if (file) log(`Contraseña guardada, cifrada con tu cuenta de Windows. Para olvidarla, borra ${file}`);
+  } catch (error) {
+    log(`No se ha podido guardar la contraseña, así que la próxima vez la pedirá otra vez: ${error.message}`);
+  }
+  return { seed, wasSaved: false };
+}
+
+/** Publishing cannot be undone, so somebody always answers: with a password or with Enter. */
+export async function confirmSigning(keys, ask = askSecret) {
+  if (keys.every(({ wasSaved }) => wasSaved)) await ask('Pulsa Intro para firmar, o Ctrl+C para cancelar. ');
+}
+
+/** Shows what is about to be signed, unlocks each key and signs. */
 export async function signFolder(folder, version, keyFiles) {
   if (keyFiles.length === 0) throw new Error('Falta el archivo de la clave.');
   const release = inspectRelease(folder, version);
   console.log(`GameBox ${version}, preparada el ${release.manifest.publishedAt}`);
   for (const { name, sha256 } of release.files) console.log(`  ${sha256}  ${name}`);
-  const seeds = [];
-  for (const file of keyFiles) seeds.push(openSeed(readFileSync(file, 'utf8'), await askSecret(`Contraseña de ${basename(file)}: `)));
-  return writeSignature(folder, release, seeds);
+  const keys = [];
+  for (const file of keyFiles) keys.push(await unlockKey(file));
+  await confirmSigning(keys);
+  return writeSignature(folder, release, keys.map(({ seed }) => seed));
 }
 
 /** Errors are for the person who runs the script: one line, without the stack. */

@@ -59,7 +59,13 @@ git tag v1.2.0; git push origin v1.2.0
 node scripts/ota-release.mjs 1.2.0 "$HOME\gamebox-ota.key"
 ```
 
-Ese comando descarga el borrador, comprueba que cada archivo coincide con el manifiesto, te enseña las huellas, pide la contraseña, firma, sube la firma y publica. Necesita `gh` con tu sesión iniciada. Durante unos minutos, GitHub puede seguir dando la versión anterior a quien la pidió hace poco; se arregla solo. Para firmar en un ordenador sin red, descarga la carpeta del borrador y usa `node scripts/ota-sign.mjs <versión> <carpeta> <clave>`.
+Ese comando descarga el borrador, comprueba que cada archivo coincide con el manifiesto, te enseña las huellas, firma, sube la firma y publica. La primera vez pide la contraseña de la clave; las siguientes, solo Intro para confirmar. Necesita `gh` con tu sesión iniciada. Durante unos minutos, GitHub puede seguir dando la versión anterior a quien la pidió hace poco; se arregla solo. Para firmar en un ordenador sin red, descarga la carpeta del borrador y usa `node scripts/ota-sign.mjs <versión> <carpeta> <clave>`.
+
+La contraseña se guarda en `gamebox-ota.key.password`, junto a la clave, cifrada por Windows (**DPAPI**) para tu cuenta en este ordenador. En otro ordenador u otra cuenta no sirve, y se vuelve a pedir. Conviene saber:
+
+- **Cualquier programa que se ejecute con tu cuenta puede descifrarla.** Antes, un programa malicioso necesitaba además que escribieras la contraseña. GitHub sigue sin tener la clave.
+- Sigue haciendo falta tenerla apuntada: la copia de la clave que guardas fuera no se abre sin ella.
+- Para que vuelva a pedirla siempre, borra ese archivo antes de firmar. Fuera de Windows no se guarda nunca.
 
 La firma dice «esto lo he publicado yo», no «esto está bien compilado»: los archivos los sigue compilando GitHub. Antes de firmar, mira que el borrador salga de la etiqueta que acabas de crear.
 

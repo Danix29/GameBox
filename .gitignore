@@ -8,6 +8,7 @@
 *.keystore
 *.pem
 *.key
+*.key.password
 *.p12
 
 # Build and dependencies
