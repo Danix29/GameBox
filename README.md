@@ -294,7 +294,8 @@ Cada persona lo activa después en **Perfil → Notificaciones Push**. En iPhone
 1. **Crea tu cuenta y preferencias** en **Perfil**: elige tu nombre, usuario, año de nacimiento *(privado, nunca sale de la base)*, nivel de experiencia (`1–5`), tema (`Claro`, `Oscuro` o `Automático`) y densidad (`Simple` o `Avanzado`).
 2. **Importa tus juegos** desde **Biblioteca → Añadir juegos**:
    - Manualmente (con compresión automática de portada a WebP `<= 60 KB`).
-   - Desde **BoardGameGeek** (colección + detalles en lotes de 20).
+   - Buscando un **juego de mesa** por su nombre en BoardGameGeek, con el año de cada edición.
+   - Desde tu colección de **BoardGameGeek** (con detalles en lotes de 20).
    - Desde **Steam** o búsqueda en **IGDB**.
    - Desde un archivo **CSV / JSON / Playnite** (si incluye columna `BGG ID`, completa portada, edad, dificultad, ánimos y juego base).
 3. **Crea tu grupo y añade amigos** en **Grupos**: comparte el código de invitación, añade *perfiles fantasma* para familiares sin cuenta o sube juegos comunes a la **Estantería de grupo**.

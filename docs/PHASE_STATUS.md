@@ -35,6 +35,15 @@
 - **R8 activado en Android.** Solo recorta BouncyCastle, que entero añadiría unos 7 MB; el resto se conserva sin tocar. El APK pasa de 4,8 a 5,4 MB.
 - **`minNativeVersion` sube a 1.2.0.** Las aplicaciones anteriores no entregan la firma a la página, así que piden el APK.
 
+## Después de la 1.2.0, sin publicar
+
+**Buscar juego de mesa** (Biblioteca > Añadir juegos). Hasta ahora solo se podía buscar por nombre un videojuego: IGDB no tiene juegos de mesa, y «Catan Big Box» no salía. Ahora se busca en BGG con la ruta que ya usaba el escáner.
+- Cada resultado dice su año y si es una expansión, para distinguir las ediciones que se llaman igual.
+- Los nombres salen primero y las portadas después, con una sola petición: BGG pide unos cinco segundos entre una y otra.
+- Si BGG no da los detalles, el juego entra con su nombre y la app lo avisa.
+- Al buscar, el teclado del móvil se cierra: antes tapaba los resultados, también en los videojuegos y en el escáner.
+- Comprobado en un S23 Ultra con un APK firmado de esta rama: buscar, añadir, ver la ficha y quitar, con los datos de antes intactos. También el escáner de juegos instalados, que faltaba por ver en la 1.2.0.
+
 ## Fase 7
 
 **Escáner de estanterías** (Biblioteca > Añadir juegos > Escanear con foto)
