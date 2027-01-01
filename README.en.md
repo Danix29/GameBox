@@ -49,7 +49,7 @@ Picking a game for the group usually ends the same way: **twenty minutes staring
 | **True local-first** | Your library, filters, recommender, and tiebreak roulette open and run **offline** via IndexedDB (Dexie.js) with delta *last-write-wins* sync. |
 | **Explainable recommender (< 5 ms)** | No black boxes: every game receives a `0–100` score with exact reasons and warnings in under 5 ms for 2,000 games and 6 players. |
 | **Privacy by design** | Postgres + strict RLS across 33 tables, column-level `GRANT SELECT` filtering, `friends / group / private` scopes, zero client-side `service_role`, JSON export, and cascading account deletion. |
-| **120 Hz & OLED `#000000`** | **~33 KB gzipped** initial JS bundle (`<= 60 KB` budget), `transform`/`opacity`-only animations, `prefers-reduced-motion`, and zero white flash before first paint. |
+| **120 Hz & OLED `#000000`** | **~37 KB gzipped** initial JS bundle (`<= 60 KB` budget), `transform`/`opacity`-only animations, `prefers-reduced-motion`, and zero white flash before first paint. |
 
 ---
 
