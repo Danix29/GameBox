@@ -51,7 +51,7 @@ Elegir a qué jugar en grupo suele terminar igual: **veinte minutos mirando caja
 | **Local-first real** | La biblioteca, los filtros, el recomendador y la ruleta abren y funcionan **sin conexión** gracias a IndexedDB (Dexie.js) y cola de sincronización *last-write-wins*. |
 | **Recomendador explicable (< 5 ms)** | Ninguna caja negra: cada juego recibe una nota `0–100` con los motivos y avisos exactos en castellano, en menos de 5 ms para 2.000 juegos y 6 personas. |
 | **Privacidad por diseño** | Postgres + RLS estricto, privilegios por columna, perfiles `friends / group / private`, cero `service_role` en el cliente y exportación/borrado real de cuenta. |
-| **Rendimiento 120 Hz y OLED `#000000`** | Bundle inicial de **~33 KB gzip** (presupuesto `<= 60 KB`), animaciones solo con `transform`/`opacity`, `prefers-reduced-motion` y tema OLED aplicado antes del primer paint. |
+| **Rendimiento 120 Hz y OLED `#000000`** | Bundle inicial de **~37 KB gzip** (presupuesto `<= 60 KB`), animaciones solo con `transform`/`opacity`, `prefers-reduced-motion` y tema OLED aplicado antes del primer paint. |
 
 ---
 

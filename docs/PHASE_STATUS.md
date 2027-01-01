@@ -1,8 +1,8 @@
 # PHASE STATUS
 
 - **Estado:** Fases 0 a 7 `COMPLETED` (2026-12-23). Migraciones 0001 a 0012 aplicadas en la base viva.
-- **Versión:** `1.2.0` (`versionCode` 10200).
-- **RELEASE_STATUS:** `v1.2.0` publicada el 2026-12-30 con sus seis archivos (PR 21, `15d512c`), la primera firmada con ML-DSA-65. Comprobada en un S23 Ultra: rechaza la 1.1.1, que no lleva firma, y acepta la 1.2.0. Lleva dentro las claves públicas `05ff02e2c4aa5f53` y `90d2052a8bd4e261`. Falta ver una actualización completa desde la 1.2.0 a una versión posterior.
+- **Versión:** `1.3.0` (`versionCode` 10300). `minNativeVersion` sigue en 1.2.0: no hay cambios en Kotlin ni en Rust, así que Android solo descarga la interfaz.
+- **RELEASE_STATUS:** `v1.3.0` preparada el 2027-01-01, pendiente de firmar y publicar. Última publicada: `v1.2.0`, el 2026-12-30 con sus seis archivos (PR 21, `15d512c`), la primera firmada con ML-DSA-65. Comprobada en un S23 Ultra: rechaza la 1.1.1, que no lleva firma, y acepta la 1.2.0. Lleva dentro las claves públicas `05ff02e2c4aa5f53` y `90d2052a8bd4e261`. Falta ver una actualización completa desde la 1.2.0 a una versión posterior.
 - **PWA_STATUS:** `DEPLOYED` en https://danix29.github.io/GameBox/ (2026-12-22).
 - **BGG_TOKEN_STATUS:** `BGG_TOKEN_LOADED` (2026-12-22). Probado con una sesión real: 92 copias importadas con sus datos de BGG.
 - **WEB_PUSH_STATUS:** `NOT_DEPLOYED`. Hasta entonces los avisos llegan dentro de la app.
@@ -19,6 +19,7 @@
 | Rediseño | «La caja G», morado y tres temas | Mergeado, pendiente de auditoría | 12 (`f71a44f`) |
 | 7 | Escáner por foto y música de cada juego | `COMPLETED`, con `PASS` de la auditoría | 13 (`62d371f`) |
 | 1.2.0 | Actualizaciones firmadas con ML-DSA-65 | Publicada, pendiente de auditoría | 21 (`15d512c`) |
+| 1.3.0 | Diez temas nuevos y buscador de juegos de mesa | Preparada, sin publicar | 24 (`cdfee78`) y 25 (`eda8ee3`) |
 
 ## 1.2.0: actualizaciones con firma poscuántica
 
@@ -35,7 +36,7 @@
 - **R8 activado en Android.** Solo recorta BouncyCastle, que entero añadiría unos 7 MB; el resto se conserva sin tocar. El APK pasa de 4,8 a 5,4 MB.
 - **`minNativeVersion` sube a 1.2.0.** Las aplicaciones anteriores no entregan la firma a la página, así que piden el APK.
 
-## Después de la 1.2.0, sin publicar
+## 1.3.0: diez temas y buscador de juegos de mesa
 
 **Buscar juego de mesa** (Biblioteca > Añadir juegos). Hasta ahora solo se podía buscar por nombre un videojuego: IGDB no tiene juegos de mesa, y «Catan Big Box» no salía. Ahora se busca en BGG con la ruta que ya usaba el escáner.
 - Cada resultado dice su año y si es una expansión, para distinguir las ediciones que se llaman igual.
