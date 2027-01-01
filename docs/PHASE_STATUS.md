@@ -2,7 +2,7 @@
 
 - **Estado:** Fases 0 a 7 `COMPLETED` (2026-12-23). Migraciones 0001 a 0012 aplicadas en la base viva.
 - **Versión:** `1.3.0` (`versionCode` 10300). `minNativeVersion` sigue en 1.2.0: no hay cambios en Kotlin ni en Rust, así que Android solo descarga la interfaz.
-- **RELEASE_STATUS:** `v1.3.0` preparada el 2027-01-01, pendiente de firmar y publicar. Última publicada: `v1.2.0`, el 2026-12-30 con sus seis archivos (PR 21, `15d512c`), la primera firmada con ML-DSA-65. Comprobada en un S23 Ultra: rechaza la 1.1.1, que no lleva firma, y acepta la 1.2.0. Lleva dentro las claves públicas `05ff02e2c4aa5f53` y `90d2052a8bd4e261`. Falta ver una actualización completa desde la 1.2.0 a una versión posterior.
+- **RELEASE_STATUS:** `v1.3.0` publicada el 2027-01-01 con sus seis archivos (PR 26, `a5259fc`), firmada con la clave `05ff02e2c4aa5f53`. Comprobada en un S23 Ultra: **primera actualización completa con firma ML-DSA-65**, de la 1.2.0 a la 1.3.0, desde la propia aplicación y sin APK. Conserva la sesión y la biblioteca y sigue en la 1.3.0 después de cerrarla del todo. Las aplicaciones llevan dentro las claves públicas `05ff02e2c4aa5f53` y `90d2052a8bd4e261`. Falta ver la actualización en Windows.
 - **PWA_STATUS:** `DEPLOYED` en https://danix29.github.io/GameBox/ (2026-12-22).
 - **BGG_TOKEN_STATUS:** `BGG_TOKEN_LOADED` (2026-12-22). Probado con una sesión real: 92 copias importadas con sus datos de BGG.
 - **WEB_PUSH_STATUS:** `NOT_DEPLOYED`. Hasta entonces los avisos llegan dentro de la app.
@@ -19,7 +19,7 @@
 | Rediseño | «La caja G», morado y tres temas | Mergeado, pendiente de auditoría | 12 (`f71a44f`) |
 | 7 | Escáner por foto y música de cada juego | `COMPLETED`, con `PASS` de la auditoría | 13 (`62d371f`) |
 | 1.2.0 | Actualizaciones firmadas con ML-DSA-65 | Publicada, pendiente de auditoría | 21 (`15d512c`) |
-| 1.3.0 | Diez temas nuevos y buscador de juegos de mesa | Preparada, sin publicar | 24 (`cdfee78`) y 25 (`eda8ee3`) |
+| 1.3.0 | Diez temas nuevos y buscador de juegos de mesa | Publicada, pendiente de auditoría | 24 (`cdfee78`), 25 (`eda8ee3`) y 26 (`a5259fc`) |
 
 ## 1.2.0: actualizaciones con firma poscuántica
 
@@ -51,7 +51,7 @@
 - **Estantería** es un mueble con sus cajas: madera de roble de día y de nogal de noche, lomos con el borde de su propia portada, esquinas gastadas, pilas, cajas apoyadas y de frente, y placas de latón. El tamaño de cada caja sale de su duración, su dificultad y sus jugadores. Al abrir un juego, su caja gira y se puede arrastrar.
 - La madera y el desgaste los genera un programa: no hay fotografías de terceros.
 - `skins.test.ts` comprueba el contraste AA de cada tema y `check:bundle` que ninguno entre en la carga inicial.
-- Comprobado en el Chrome de un S23 Ultra con la versión compilada: los once temas, el cambio de tema con el dedo, el modo oscuro, el desplazamiento y el arrastre de la caja. Falta verlo dentro del APK.
+- Comprobado en el Chrome de un S23 Ultra con la versión compilada: los once temas, el cambio de tema con el dedo, el modo oscuro, el desplazamiento y el arrastre de la caja. Ya con la 1.3.0, también dentro de la aplicación: los once temas, abrir una caja, el tema después de cerrarla del todo y el buscador de juegos de mesa.
 
 ## Fase 7
 
