@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { checkManifestSignature } from '../../packages/core/src/ota-signature.ts';
 import { publicKeyOf, toBase64 } from '../../packages/core/src/ota-signing.ts';
-import { askSecret, inspectRelease, openSeed, sealSeed, writeSignature } from '../ota-tools.mjs';
+import { askSecret, confirmSigning, inspectRelease, openSeed, sealSeed, writeSignature } from '../ota-tools.mjs';
 
 const VERSION = '1.2.0';
 const PASSWORD = 'solo para probar ñ';
@@ -99,6 +99,19 @@ describe('signing a release', () => {
   ])('refuses %s', (_, damage, message) => {
     damage();
     expect(() => inspectRelease(folder, VERSION)).toThrow(message);
+  });
+});
+
+describe('confirming a signature', () => {
+  it('waits for Enter when no password was typed', async () => {
+    const ask = vi.fn(async () => '');
+    await confirmSigning([{ wasSaved: true }, { wasSaved: true }], ask);
+    expect(ask).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('Intro'));
+  });
+  it('takes a typed password as the confirmation', async () => {
+    const ask = vi.fn();
+    await confirmSigning([{ wasSaved: true }, { wasSaved: false }], ask);
+    expect(ask).not.toHaveBeenCalled();
   });
 });
 
