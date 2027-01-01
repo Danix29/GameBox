@@ -11,6 +11,7 @@
   import { Action } from '../../lib/action.svelte.ts';
   import BggCredit from '../../lib/components/BggCredit.svelte';
   import { UserError } from '../../lib/errors.ts';
+  import { hideKeyboard } from '../../lib/keyboard.ts';
   import { librarySync } from '../../lib/library-sync.svelte.ts';
   import { getBggCollection, getSteamLibrary, searchIgdb } from '../../lib/proxy.ts';
   import { session } from '../../lib/session.svelte.ts';
@@ -148,6 +149,7 @@
 
   function search(event: SubmitEvent) {
     event.preventDefault();
+    hideKeyboard();
     results = null;
     added = new Set();
     remember('add-platform', searchPlatform);

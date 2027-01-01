@@ -1,6 +1,7 @@
 <script lang="ts">
   import BggCredit from '../../lib/components/BggCredit.svelte';
   import Cover from '../../lib/components/Cover.svelte';
+  import { hideKeyboard } from '../../lib/keyboard.ts';
   import { oneOf } from '../../lib/lookup.ts';
   import { BoardSearch, describeEdition, type BoardResult } from './board-search.svelte.ts';
 
@@ -18,6 +19,7 @@
 
   function search(event: SubmitEvent) {
     event.preventDefault();
+    hideKeyboard();
     added = [];
     void run(async () => {
       await board.find(text);

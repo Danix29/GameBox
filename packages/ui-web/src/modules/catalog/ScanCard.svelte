@@ -4,6 +4,7 @@
   import type { ScanConfidence, ShelfScanResolvedItem } from '@gamebox/core/shelf-scan';
   import { Action } from '../../lib/action.svelte.ts';
   import Cover from '../../lib/components/Cover.svelte';
+  import { hideKeyboard } from '../../lib/keyboard.ts';
   import { library } from '../../lib/library.svelte.ts';
   import type { ShelfScan } from './shelf-scan.svelte.ts';
 
@@ -34,6 +35,7 @@
   }
   function search(event: SubmitEvent) {
     event.preventDefault();
+    hideKeyboard();
     void searching.run(async () => {
       found = await scan.search(item.detection.kind, text.trim());
     });
