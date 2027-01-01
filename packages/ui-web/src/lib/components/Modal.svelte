@@ -61,7 +61,7 @@
   onclick={(event) => startedOutside && isOutside(event) && askToClose()}
   out:leave|global
   aria-labelledby="{id}-title"
-  class="modal"
+  class="modal app-sheet"
 >
   <!-- Always within reach, also at the end of a long sheet. -->
   <div class="closer">

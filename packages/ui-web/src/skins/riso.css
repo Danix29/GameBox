@@ -1,0 +1,147 @@
+/* Risografía: two inks, blue and pink, never quite in register. */
+@import './fonts/bowlby.css';
+@import './fonts/archivo-wide.css';
+
+[data-skin='riso'] {
+  --lid-size: 34cqi;
+  --radius: 0px;
+  --font-display: 'Bowlby One', sans-serif;
+  --plate: #1f2fd6;
+  --second: #ff5c7a;
+  --mark-top: 0;
+  --mark-height: 100%;
+  --mark-inset: 0%;
+  --mark-left: 0;
+  --mark-width: 100%;
+}
+
+[data-skin='riso'][data-theme='light'] {
+  --ground: #ffffff;
+  --surface: #ffe9ed;
+  --ink: #1f2fd6;
+  --muted: #3a47b8;
+  --line: #a5acee;
+  --edge: #1f2fd6;
+  --danger: #b0103a;
+  --good: #0a5f58;
+  --accent: #1f2fd6;
+  --on-accent: #ffffff;
+  --accent-text: #1f2fd6;
+  --soft: #ffc4ce;
+  --on-soft: #0b1470;
+  --bar: #1f2fd6;
+  --bar-line: #1f2fd6;
+  --bar-ink: #ffffff;
+  --bar-on: #0b1470;
+  --bar-mark: #ff7f97;
+  --bar-hover: #ffc4ce;
+}
+
+[data-skin='riso'][data-theme='oled'] {
+  --ground: #000000;
+  --surface: #11143a;
+  --ink: #d9dcff;
+  --muted: #aab1ff;
+  --line: #333a8f;
+  --edge: #7d87ff;
+  --danger: #ff9db0;
+  --good: #7fe0c8;
+  --accent: #ff7f97;
+  --on-accent: #0b1470;
+  --accent-text: #ff8fa4;
+  --soft: #232a86;
+  --on-soft: #ffffff;
+  --bar: #000000;
+  --bar-line: #333a8f;
+  --bar-ink: #aab1ff;
+  --bar-on: #0b1470;
+  --bar-mark: #ff7f97;
+}
+
+html[data-skin='riso'] {
+  body {
+    font-family: 'Archivo Variable', sans-serif;
+    font-weight: 500;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-weight: 400;
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
+
+  /* The sheet went through the machine twice, and it moved. */
+  h1,
+  .app-sheet h2 {
+    font-size: 2.625rem;
+    line-height: 0.95;
+    text-shadow: 3px 3px 0 color-mix(in srgb, var(--second), transparent 35%);
+  }
+
+  .app-sheet h2 {
+    font-size: 2.25rem;
+  }
+
+  .game-cover {
+    isolation: isolate;
+    background: var(--plate);
+    color: #ffffff;
+  }
+
+  .game-cover img {
+    filter: grayscale(1) contrast(1.3) brightness(1.12);
+    mix-blend-mode: screen;
+  }
+
+  /* Ink over ink: the lid drawn below would be seen through. */
+  .game-cover:has(img) > span {
+    visibility: hidden;
+  }
+
+  .game-cover::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--second);
+    mix-blend-mode: multiply;
+  }
+
+  .is-wide > li:first-child .game-title {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: 1.375rem;
+    line-height: 1.02;
+  }
+
+  .game-card .game-title {
+    font-weight: 700;
+  }
+
+  .btn:not(.btn-quiet, .btn-outline) {
+    box-shadow: 4px 4px 0 color-mix(in srgb, var(--second), transparent 30%);
+  }
+
+  .app-sheet {
+    border-top: 4px solid var(--edge);
+  }
+
+  .sheet-facts {
+    padding-block: 0.625rem;
+    border-block: 4px solid var(--edge);
+  }
+
+  .sheet-facts > div {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    border: 0;
+  }
+
+  .sheet-facts dd {
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-weight: 400;
+  }
+}

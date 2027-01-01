@@ -6,12 +6,15 @@ import {
   type ThemeMode,
   type UiMode,
 } from '@gamebox/core/constants';
+import { DEFAULT_SKIN, isSkin, type Skin } from './skins.ts';
 
 export interface PreferenceValues {
   /** The one kept in the account. */
   theme: ThemeMode;
   /** Only of this device: the account may be open on a phone at night and on a computer by day. */
   followsSystem: boolean;
+  /** Only of this device too. */
+  skin: Skin;
   uiMode: UiMode;
   parentalFilter: boolean;
 }
@@ -20,10 +23,9 @@ export interface PreferenceValues {
 export type ThemeChoice = 'light' | 'dark' | 'auto';
 export type ShownTheme = 'light' | 'oled';
 
-/** `public/theme-init.js` repeats this key, these colors and these rules: it runs before the bundle. */
+/** `public/theme-init.js` repeats this key and these rules: it runs before the bundle. */
 export const PREFERENCES_KEY = 'gamebox:preferences';
 export const DARK_QUERY = '(prefers-color-scheme: dark)';
-export const THEME_COLORS: Record<ShownTheme, string> = { light: '#ffffff', oled: '#000000' };
 
 type ThemeValues = Pick<PreferenceValues, 'theme' | 'followsSystem'>;
 
@@ -55,6 +57,7 @@ export function parsePreferences(raw: string | null): PreferenceValues {
   return {
     theme: isThemeMode(theme) ? theme : DEFAULT_THEME,
     followsSystem: saved['followsSystem'] === true || !isThemeMode(theme),
+    skin: isSkin(saved['skin']) ? saved['skin'] : DEFAULT_SKIN,
     uiMode: isUiMode(saved['uiMode']) ? saved['uiMode'] : DEFAULT_UI_MODE,
     parentalFilter: saved['parentalFilter'] === true,
   };

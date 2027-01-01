@@ -16,7 +16,7 @@
   );
 </script>
 
-<button type="button" class="row" onclick={onopen}>
+<button type="button" class="row game-row" onclick={onopen}>
   <span class="thumb"><Cover {game} /></span>
   <span class="min-w-0">
     <span class="block text-lg leading-tight font-semibold break-words">{game.title}</span>

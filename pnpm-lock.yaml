@@ -249,10 +249,40 @@ importers:
       '@capacitor/core':
         specifier: ^7.6.11
         version: 7.6.11
+      '@fontsource-variable/archivo':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource-variable/baloo-2':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource-variable/big-shoulders':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource-variable/cinzel':
+        specifier: ^6.0.1
+        version: 6.0.1
       '@fontsource-variable/familjen-grotesk':
         specifier: ^5.3.1
         version: 5.3.1
+      '@fontsource-variable/fredoka':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource-variable/onest':
+        specifier: ^5.3.2
+        version: 5.3.2
       '@fontsource-variable/red-hat-mono':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource-variable/sora':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/bowlby-one':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/chakra-petch':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/young-serif':
         specifier: ^5.3.1
         version: 5.3.1
       '@gamebox/core':
@@ -289,6 +319,9 @@ importers:
       '@capgo/capacitor-updater':
         specifier: ^7.54.14
         version: 7.54.14(@capacitor/core@7.6.11)
+      '@fontsource/jersey-10':
+        specifier: ^6.0.1
+        version: 6.0.1
       '@sveltejs/vite-plugin-svelte':
         specifier: ^7.3.3
         version: 7.3.3(svelte@5.63.0(@typescript-eslint/types@8.76.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4))
@@ -1115,11 +1148,44 @@ packages:
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
+  '@fontsource-variable/archivo@5.3.1':
+    resolution: {integrity: sha512-kslyKExv7f1/M2puYDcNKh7cqWIBkkjKguP4cX2luuXuAW4Ogzz9DFvm6g8p92sozdTBUaxum0KNyrLvZt+DYg==}
+
+  '@fontsource-variable/baloo-2@5.3.1':
+    resolution: {integrity: sha512-Hb/tOhwssg0B8uYDTqnqHDcLrOukyTsCDQJMwroGfKg55OnelriNvXiokHxwuru9HELliwkSUPwLshjLY+EosQ==}
+
+  '@fontsource-variable/big-shoulders@5.3.1':
+    resolution: {integrity: sha512-BL2M4ddf1qzFOe97YzuY7w7tM20wOrlAn7ibI0FFl9YVMf0r4RbZsCbdi1hyCKGtEq9e+IYLFAQ7n7S4ECWaMw==}
+
+  '@fontsource-variable/cinzel@6.0.1':
+    resolution: {integrity: sha512-2fHrJlXczAEwHj/CY5rRDLb8WPPhxPb2IzqRNsAn+JlAu00ADoKWGNe5WmxMB1EQHbijVpdetPDyOR/V/4YWmw==}
+
   '@fontsource-variable/familjen-grotesk@5.3.1':
     resolution: {integrity: sha512-BePmNYuVVU2kAVccQLLwEFksm/yCPQr8AElWWJ8Jt/O7sU+tTLNFRBpru4wd5JzGTLvh3jULAQ6dCsY08+t+eA==}
 
+  '@fontsource-variable/fredoka@5.3.1':
+    resolution: {integrity: sha512-3LRAz0YVjTw/B4oa9T3J0uN/cuEbrGYXEeWHRvAkqLuhYwgAnLRJA7aeTBC0K2VezY+wXSfYRbhgVLVvJtbr9w==}
+
+  '@fontsource-variable/onest@5.3.2':
+    resolution: {integrity: sha512-rxvxSvCVTwzIX8tg6GCrvhlumgTmLF1ehIVlUXrw+uiX4neFgS5g8eT3zalksoXjlUzY3igg9Rr72h3hKbwc4w==}
+
   '@fontsource-variable/red-hat-mono@5.3.1':
     resolution: {integrity: sha512-4JAvC9VG4dMC7gF35KzG6KMNIcKCEPNnQp2eKYcH/j/sXcODB09nsgr1c01wqLUbL1Muz4hPSEmVskjLsS47KQ==}
+
+  '@fontsource-variable/sora@5.3.1':
+    resolution: {integrity: sha512-51uJPQjPEb8Laes5+iVksx/Zv4sLPbhkF+/d6W8AlD+bsdsEQIROdCd6o9Blt3RVxwtiUup3BdoJjjVips5LGA==}
+
+  '@fontsource/bowlby-one@5.3.1':
+    resolution: {integrity: sha512-stgMxqGNG38OGn4rE/aAgUt5KKkoJroPLg+ZVTx8De7m0y7mUQZJhlxi0YVi520LJ7AT3Wc63VdC6seB3YfVlQ==}
+
+  '@fontsource/chakra-petch@5.3.1':
+    resolution: {integrity: sha512-iaiiswPq+z+jp4eNJBheTqhEnU3ykOHTqHBVYqk/g1qOJBfWAFdzTR7d1iFGmL38ZEFdNIPw7PbYkADYdwb7UA==}
+
+  '@fontsource/jersey-10@6.0.1':
+    resolution: {integrity: sha512-wOEqcyNmFGeqoTxPw0B+rmSFqJa2Xw/FRNJjMP8a57of4Fq5JYOBuQXc1DuHe6p2x1SD6AjzjhTxqrWSSOvB1Q==}
+
+  '@fontsource/young-serif@5.3.1':
+    resolution: {integrity: sha512-Iw7FslB3GCn4MhW0+TeJR+MlI00xdo7lBE4lv9zhya+n7FHlSXNGyQ1R/fSflA2SgJt1q7tJbxqlL3R/lkrxwA==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -4814,9 +4880,31 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
+  '@fontsource-variable/archivo@5.3.1': {}
+
+  '@fontsource-variable/baloo-2@5.3.1': {}
+
+  '@fontsource-variable/big-shoulders@5.3.1': {}
+
+  '@fontsource-variable/cinzel@6.0.1': {}
+
   '@fontsource-variable/familjen-grotesk@5.3.1': {}
 
+  '@fontsource-variable/fredoka@5.3.1': {}
+
+  '@fontsource-variable/onest@5.3.2': {}
+
   '@fontsource-variable/red-hat-mono@5.3.1': {}
+
+  '@fontsource-variable/sora@5.3.1': {}
+
+  '@fontsource/bowlby-one@5.3.1': {}
+
+  '@fontsource/chakra-petch@5.3.1': {}
+
+  '@fontsource/jersey-10@6.0.1': {}
+
+  '@fontsource/young-serif@5.3.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

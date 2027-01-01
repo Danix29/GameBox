@@ -94,6 +94,8 @@
   );
   const specs = $derived(game && resolveOwnedSpecs(game, expansions));
   const isAdvanced = $derived(preferences.uiMode === 'advanced');
+  /** On the bookcase games are boxes, and one takes them in the hand. */
+  const isStanding = $derived(preferences.skin === 'shelf');
   const isBorrowable = $derived(item.owner_user_id !== session.profile?.id);
 
   const parentItem = $derived(
@@ -244,8 +246,14 @@
 {:else if game}
   <Modal title={game.title} {isDirty} {onclose}>
     <div class="grid grid-cols-1 gap-6">
-      <div class="grid grid-cols-1 items-start gap-5 sm:grid-cols-[11rem_1fr]">
-        <div class="w-36 sm:w-full"><Cover {game} /></div>
+      <div class={['sheet-top grid grid-cols-1 items-start gap-5', { 'sm:grid-cols-[11rem_1fr]': !isStanding }]}>
+        {#if isStanding && specs}
+          {#await import('./looks/BoxStand.svelte') then { default: BoxStand }}
+            <BoxStand entry={{ item, game, expansions, specs }} />
+          {:catch}<div class="w-36"><Cover {game} /></div>{/await}
+        {:else}
+          <div class="sheet-cover w-36 sm:w-full"><Cover {game} /></div>
+        {/if}
         <div class="grid grid-cols-1 gap-3">
           {#if parent}
             <p class="text-muted">
@@ -259,7 +267,7 @@
           {:else}
             <p class="text-muted">{KINDS[game.kind]}</p>
           {/if}
-          <dl class="facts">
+          <dl class="facts sheet-facts">
             {#each facts as [label, value] (label)}
               <div><dt>{label}</dt><dd>{value}</dd></div>
             {/each}

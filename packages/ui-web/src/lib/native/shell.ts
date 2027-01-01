@@ -1,7 +1,7 @@
 import { mount } from 'svelte';
-import { THEME_COLORS } from '../preferences-storage.ts';
 import { matchRoute } from '../routes.ts';
 import { removeServiceWorkers } from '../service-worker.ts';
+import { isSkin, paperOf } from '../skins.ts';
 import { confirmHealthyStart, setSystemBars } from './android.ts';
 import { listenToBackButton } from './back.ts';
 import type { Runtime } from './runtime.ts';
@@ -12,14 +12,15 @@ import UpdateNotice from './UpdateNotice.svelte';
 function followTheme(): void {
   const root = document.documentElement;
   const paint = () => {
-    const theme = root.dataset['theme'];
-    if (theme !== 'light' && theme !== 'oled') return;
-    setSystemBars(THEME_COLORS[theme], theme !== 'light').catch((error: unknown) => {
+    const { theme, skin } = root.dataset;
+    if ((theme !== 'light' && theme !== 'oled') || !isSkin(skin)) return;
+    const { color, isDark } = paperOf(skin, theme);
+    setSystemBars(color, isDark).catch((error: unknown) => {
       console.warn('The system bars keep their color', error);
     });
   };
   paint();
-  new MutationObserver(paint).observe(root, { attributeFilter: ['data-theme'] });
+  new MutationObserver(paint).observe(root, { attributeFilter: ['data-theme', 'data-skin'] });
 }
 
 async function offerUpdate(): Promise<void> {

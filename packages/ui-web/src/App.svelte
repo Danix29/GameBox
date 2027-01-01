@@ -62,7 +62,7 @@
 }}>Saltar al contenido</a>
 
 <div class="shell">
-  <header>
+  <header class="app-head">
     <a href="#/biblioteca" class="brand"><Logo size={30} />GameBox</a>
     <div class="flex items-center gap-1">
       {#if !isOnline}<span class="tag" role="status">Sin conexión</span>{/if}
@@ -82,12 +82,12 @@
     </div>
   </header>
 
-  <nav aria-label="Secciones" {@attach fitLabels}>
-    <div class="sections" style:--at={Math.max(0, place)}>
+  <nav aria-label="Secciones" class="app-nav" {@attach fitLabels}>
+    <div class="sections app-sections" style:--at={Math.max(0, place)}>
       {#each SECTIONS as section, index (section.path)}
         <a
           href="#{section.path}"
-          class="section"
+          class="section app-section"
           data-fit-box
           aria-keyshortcuts="Alt+{index + 1}"
           onpointerenter={() => warmUp(section)}
@@ -99,7 +99,7 @@
           <span class="hidden md:inline">{section.label}</span>
         </a>
       {/each}
-      <span class={['mark', { 'is-away': place < 0 }]}></span>
+      <span class={['mark app-mark', { 'is-away': place < 0 }]}></span>
     </div>
     <a
       href="#{ACCOUNT.path}"
@@ -111,7 +111,7 @@
     </a>
   </nav>
 
-  <main id="contenido" tabindex="-1" class="min-w-0 px-5 pt-2 outline-none md:p-0">
+  <main id="contenido" tabindex="-1" class="app-main min-w-0 px-5 pt-2 outline-none md:p-0">
     {#if route.requiresAccount && session.status === 'loading'}
       <p class="text-muted" role="status">Abriendo tu cuenta…</p>
     {:else if route.requiresAccount && session.status === 'error'}
@@ -201,9 +201,14 @@
     display: none;
   }
 
-  .account[aria-current],
-  .account-row[aria-current] {
+  .account[aria-current] {
     color: var(--accent-text);
+  }
+
+  .account-row[aria-current] {
+    color: var(--bar-hover, var(--accent-text));
+    text-decoration: underline;
+    text-underline-offset: 4px;
   }
 
   main {
@@ -216,12 +221,14 @@
     inset: auto 0 0;
     z-index: 10;
     padding: 0 0.375rem env(safe-area-inset-bottom);
-    background: var(--ground);
-    border-top: 1px solid var(--line);
+    background: var(--bar, var(--ground));
+    border-top: 1px solid var(--bar-line, var(--line));
   }
 
   .sections {
     position: relative;
+    /* A skin may make the mark as big as the section, and it goes behind its name. */
+    isolation: isolate;
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
@@ -232,13 +239,13 @@
     align-content: center;
     gap: 0.1875rem;
     min-height: 3.875rem;
-    color: var(--muted);
+    color: var(--bar-ink, var(--muted));
     font-size: calc(0.6875rem * var(--fit, 1));
     font-weight: 600;
   }
 
   .section[aria-current] {
-    color: var(--accent-text);
+    color: var(--bar-on, var(--accent-text));
   }
 
   .section:focus-visible {
@@ -247,10 +254,11 @@
 
   .mark {
     position: absolute;
-    top: -1px;
+    z-index: -1;
+    top: var(--mark-top, -1px);
     left: 0;
     width: calc(100% / 6);
-    height: 3px;
+    height: var(--mark-height, 3px);
     transform: translateX(calc(var(--at) * 100%));
     transition: transform 180ms var(--ease-out);
     pointer-events: none;
@@ -259,8 +267,9 @@
   .mark::before {
     content: '';
     position: absolute;
-    inset: 0 22%;
-    background: var(--accent-text);
+    inset: 0 var(--mark-inset, 22%);
+    border-radius: var(--mark-radius, 0);
+    background: var(--bar-mark, var(--bar-tick, var(--accent-text)));
   }
 
   .is-away {
@@ -306,13 +315,14 @@
       /* Stretched to the height of the page it would have nowhere to stick. */
       align-self: start;
       inset-inline: auto;
-      padding: 0;
+      padding: var(--bar-pad, 0);
       border: 0;
+      border-radius: var(--radius);
     }
 
     .sections {
       grid-template-columns: 1fr;
-      border-left: 1px solid var(--line);
+      border-left: 1px solid var(--bar-line, var(--line));
     }
 
     .section {
@@ -325,18 +335,14 @@
       font-size: 1.0625rem;
     }
 
-    .section:hover {
-      color: var(--ink);
-    }
-
-    .section[aria-current] {
-      color: var(--accent-text);
+    .section:hover:not([aria-current]) {
+      color: var(--bar-hover, var(--ink));
     }
 
     .mark {
       top: 0;
-      left: -2px;
-      width: 3px;
+      left: var(--mark-left, -2px);
+      width: var(--mark-width, 3px);
       height: 3rem;
       transform: translateY(calc(var(--at) * 100%));
     }
@@ -352,6 +358,7 @@
       min-height: 3rem;
       margin-top: 1rem;
       padding-inline: 1rem;
+      color: var(--bar-hover, var(--ink));
       font-weight: 600;
     }
   }

@@ -1,0 +1,119 @@
+/* Cartelera: one game on the wall, with letters that are read from the other side of the street. */
+@import './fonts/big-shoulders.css';
+@import './fonts/archivo-wide.css';
+
+[data-skin='billboard'] {
+  --lid-size: 34cqi;
+  --radius: 3px;
+  --font-display: 'Big Shoulders Variable', sans-serif;
+  --bar-pad: 0.5rem;
+}
+
+[data-skin='billboard'][data-theme='light'] {
+  color-scheme: dark;
+  --ground: #04213a;
+  --surface: #0a3050;
+  --ink: #ffffff;
+  --muted: #a9cbd8;
+  --line: #1f4a68;
+  --edge: #5f8ba3;
+  --danger: #ffaaa3;
+  --good: #7fe3b0;
+  --accent: #ffc247;
+  --on-accent: #04213a;
+  --accent-text: #ffc247;
+  --soft: #0c4a5c;
+  --on-soft: #e6fbff;
+  --bar: #031828;
+  --bar-line: #031828;
+  --bar-ink: #9dc3cf;
+  --bar-on: #ffc247;
+}
+
+[data-skin='billboard'][data-theme='oled'] {
+  --ground: #000000;
+  --surface: #0b1822;
+  --ink: #ffffff;
+  --muted: #9fbac6;
+  --line: #213747;
+  --edge: #5c7d8f;
+  --danger: #ff9a92;
+  --good: #6fdca4;
+  --accent: #ffc247;
+  --on-accent: #1d1400;
+  --accent-text: #ffc247;
+  --soft: #0f3340;
+  --on-soft: #dff8ff;
+  --bar: #000000;
+  --bar-ink: #9fbac6;
+  --bar-on: #ffc247;
+}
+
+html[data-skin='billboard'] {
+  body {
+    font-family: 'Archivo Variable', sans-serif;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-weight: 900;
+    letter-spacing: -0.005em;
+    line-height: 0.92;
+    text-transform: uppercase;
+  }
+
+  h1 {
+    font-size: 3.75rem;
+  }
+
+  h2 {
+    font-size: 2rem;
+  }
+
+  h3 {
+    font-size: 1.5rem;
+  }
+
+  .game-card .game-title {
+    font-family: var(--font-display);
+    font-size: 1.25em;
+    font-weight: 800;
+    letter-spacing: 0;
+    line-height: 0.95;
+    text-transform: uppercase;
+  }
+
+  .game-card {
+    --lid-title: none;
+    --lid-initial: block;
+  }
+
+  .game-rows {
+    border-color: var(--line);
+  }
+
+  .app-sheet h2 {
+    font-size: clamp(2.5rem, 13vw, 4.5rem);
+    line-height: 0.86;
+  }
+
+  .app-sheet h3 {
+    font-size: 1.625rem;
+  }
+
+  .sheet-facts > div {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    border-top: 3px solid var(--accent);
+  }
+
+  .sheet-facts dd {
+    font-family: var(--font-display);
+    font-size: 2rem;
+    font-weight: 900;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+}

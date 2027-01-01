@@ -1,0 +1,213 @@
+/* Cartucho: a handheld console. The case is purple, and everything happens on its screen. */
+@import './fonts/console.css';
+
+[data-skin='cartridge'] {
+  --lid-size: 34cqi;
+  --radius: 4px;
+  --radius-btn: 8px;
+  --font-display: 'Jersey 10', monospace;
+  --mark-top: 0;
+  --mark-height: 100%;
+  --mark-inset: 0%;
+  --mark-left: 0;
+  --mark-width: 100%;
+}
+
+[data-skin='cartridge'][data-theme='light'] {
+  color-scheme: dark;
+  --ground: #5d3fd3;
+  --surface: #4329ab;
+  --ink: #ffffff;
+  --muted: #e3dcff;
+  --line: #7d63e6;
+  --edge: #b9a9f7;
+  --danger: #ffd0da;
+  --good: #c8f792;
+  --accent: #ffd23f;
+  --on-accent: #1b1230;
+  --accent-text: #ffd23f;
+  --soft: #35208c;
+  --on-soft: #ffffff;
+  --bar: #0a1826;
+  --bar-line: #1b1230;
+  --bar-ink: #9cc0d6;
+  --bar-on: #10253a;
+  --bar-mark: #b7f36b;
+  --bar-hover: #ffffff;
+  --plastic: #b9b3cf;
+  --plastic-ink: #1b1230;
+  --bezel: #1b1230;
+}
+
+[data-skin='cartridge'][data-theme='oled'] {
+  --ground: #000000;
+  --surface: #12202e;
+  --ink: #e9f7d0;
+  --muted: #a5c4d4;
+  --line: #24405a;
+  --edge: #5b8098;
+  --danger: #ff9fb6;
+  --good: #b7f36b;
+  --accent: #b7f36b;
+  --on-accent: #10253a;
+  --accent-text: #b7f36b;
+  --soft: #1e3a52;
+  --on-soft: #e0f3ff;
+  --bar: #000000;
+  --bar-ink: #a5c4d4;
+  --bar-on: #10253a;
+  --bar-mark: #b7f36b;
+  --plastic: #353043;
+  --plastic-ink: #efeafd;
+  --bezel: #24405a;
+}
+
+[data-skin='cartridge'][data-theme='light'] .app-main {
+  --ground: #10253a;
+  --surface: #1b3650;
+  --ink: #e9f7d0;
+  --muted: #b9d6e6;
+  --line: #2b4c68;
+  --edge: #6f97b0;
+  --danger: #ffb0c1;
+  --good: #b7f36b;
+  --accent: #ffd23f;
+  --on-accent: #1b1230;
+  --accent-text: #b7f36b;
+  --soft: #24405a;
+  --on-soft: #e0f3ff;
+}
+
+html[data-skin='cartridge'] {
+  body {
+    font-family: 'Chakra Petch', sans-serif;
+  }
+
+  h1,
+  h2,
+  h3 {
+    color: var(--accent-text);
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+
+  h1 {
+    font-size: 3.25rem;
+    line-height: 0.85;
+  }
+
+  h2 {
+    font-size: 1.75rem;
+  }
+
+  h3 {
+    font-size: 1.5rem;
+  }
+
+  /* The screen, with its bezel. */
+  .app-main {
+    margin-inline: 0.5rem;
+    padding-inline: 0.75rem;
+    padding-top: 1rem;
+    border: 8px solid var(--bezel);
+    border-radius: 16px 16px 40px;
+    background: var(--ground);
+    color: var(--ink);
+  }
+
+  .app-head {
+    font-family: var(--font-display);
+  }
+
+  .app-head a {
+    font-size: 1.75rem;
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+
+  .game-grid {
+    gap: 0.75rem 0.625rem;
+  }
+
+  .game-card {
+    --lid-title: none;
+    --lid-initial: block;
+    padding: 0.875rem 0.5rem 0.625rem;
+    background: var(--plastic);
+    clip-path: polygon(0 0, 86% 0, 86% 0.5rem, 100% 0.5rem, 100% 100%, 0 100%);
+    color: var(--plastic-ink);
+    text-align: center;
+  }
+
+  .is-wide > li:first-child .game-card {
+    background: #ffd23f;
+    color: #1b1230;
+  }
+
+  .game-card .game-cover {
+    --cover-ratio: 1;
+    --radius: 3px;
+  }
+
+  .game-card .game-title {
+    font-weight: 700;
+    letter-spacing: 0;
+    line-height: 1.05;
+  }
+
+  .game-card :is(.hint, .text-accent-text) {
+    color: inherit;
+    font-size: 0.75rem;
+  }
+
+  .game-rows {
+    border-color: var(--line);
+  }
+
+  .app-sheet h2 {
+    font-size: 2.5rem;
+    line-height: 0.9;
+  }
+
+  .sheet-facts {
+    gap: 0.5rem;
+  }
+
+  .sheet-facts > div {
+    padding: 0.5rem 0.625rem;
+    border: 0;
+    border-left: 6px solid #ff4f79;
+    background: var(--surface);
+  }
+
+  .sheet-facts > div:nth-child(4n + 2) {
+    border-color: #ffd23f;
+  }
+
+  .sheet-facts > div:nth-child(4n + 3) {
+    border-color: #b7f36b;
+  }
+
+  .sheet-facts > div:nth-child(4n) {
+    border-color: #6fd3ff;
+  }
+
+  .sheet-facts dd {
+    font-weight: 700;
+  }
+
+  @media (max-width: 767px) {
+    /* It ends where the menu begins, so that the case is seen below it. */
+    .app-main {
+      margin-bottom: calc(5.5rem + env(safe-area-inset-bottom) + var(--dock, 0px));
+      padding-bottom: 2rem;
+    }
+  }
+
+  @media (min-width: 768px) {
+    .app-main {
+      margin: 0;
+      padding: 1.5rem;
+    }
+  }
+}

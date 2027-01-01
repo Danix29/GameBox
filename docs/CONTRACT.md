@@ -120,13 +120,15 @@ flowchart LR
 ## UX
 
 - Castellano (`es`) por defecto.
-- Diseño editorial, sobrio y legible, para 12-50 años: portadas grandes, bloques planos y esquinas de 2 px.
-- Un solo acento, morado. Rojo, azul, verde, amarillo, morado y naranja son solo de jugadores y equipos.
-- Familjen Grotesk para el texto y Red Hat Mono para las cifras que se leen en columna (`.data`).
-- Todo texto cumple AA sobre `#ffffff` y sobre `#000000`.
-- Tema `Claro`, `Oscuro` (`#000000` puro) o `Automático`, que sigue al dispositivo. Se aplica antes del primer paint.
+- Once temas, para 12-50 años. De serie, `Editorial`: sobrio, con portadas grandes, bloques planos, esquinas de 2 px y un solo acento, morado.
+- Los otros diez son `Estantería`, `Mano de cartas`, `Cartelera`, `Archipiélago`, `Piezas`, `Cristal`, `Vitrina`, `Risografía`, `Cartucho` y `Merienda`. Cada uno es una hoja de `src/skins/` que solo cambia variables y detalles; la biblioteca puede tener además una vista propia en `modules/catalog/looks/`.
+- El tema es de cada dispositivo y no sube a la cuenta. Nada suyo está en la carga inicial. Sus letras e imágenes tampoco se precargan: se piden al elegirlo y quedan guardadas para usarlas sin conexión.
+- Rojo, azul, verde, amarillo, morado y naranja son solo de jugadores y equipos.
+- Familjen Grotesk para el texto y Red Hat Mono para las cifras que se leen en columna (`.data`), salvo que el tema traiga su letra. Todas OFL y servidas por la propia web.
+- Todo texto cumple AA sobre los fondos de su tema, en claro y en oscuro. Lo comprueba `skins.test.ts`.
+- Cada tema se ve en `Claro`, `Oscuro` (`#000000` puro) o `Automático`, que sigue al dispositivo. Se aplica antes del primer paint.
 - `Automático` es de cada dispositivo y no sube a la cuenta. El valor `dark` de cuentas antiguas se ve como `oled`.
-- Lo que depende del tema mira `preferences.shownTheme`, nunca el guardado.
+- Lo que depende de claro u oscuro mira `preferences.shownTheme`, nunca el guardado; lo que depende de si el fondo es oscuro, `preferences.isDark`.
 - Densidad `simple` o `advanced`.
 - Filtro parental activable.
 

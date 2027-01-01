@@ -3,10 +3,11 @@ import {
   parsePreferences,
   PREFERENCES_KEY,
   shownTheme,
-  THEME_COLORS,
   themeChoice,
   type PreferenceValues,
 } from './preferences-storage.ts';
+import { loadSkin } from './skin-files.ts';
+import { DEFAULT_SKIN, paperOf, type Skin } from './skins.ts';
 import { isReduced } from './spring.ts';
 
 function readStorage(): string | null {
@@ -38,6 +39,13 @@ class Preferences {
   get shownTheme() {
     return this.#shown;
   }
+  get skin() {
+    return this.#values.skin;
+  }
+  /** Whether what is behind is dark. Some skins are so also in their light version. */
+  get isDark() {
+    return paperOf(this.skin, this.#shown).isDark;
+  }
   get uiMode() {
     return this.#values.uiMode;
   }
@@ -57,6 +65,23 @@ class Preferences {
     }
   }
 
+  /** Changes its clothes only when they have arrived: until then it stays as it is. */
+  async wear(skin: Skin): Promise<void> {
+    await loadSkin(skin);
+    this.update({ skin });
+  }
+
+  /** At startup. Without its files the app opens undressed, and the choice waits for another day. */
+  async dress(): Promise<void> {
+    try {
+      await loadSkin(this.skin);
+    } catch (error) {
+      console.warn('The skin could not be opened', error);
+      this.#values = { ...this.#values, skin: DEFAULT_SKIN };
+      this.#showTheme();
+    }
+  }
+
   /** The phone may turn dark at sunset with the app open. */
   watchSystem(): void {
     matchMedia(DARK_QUERY).addEventListener('change', () => this.#showTheme());
@@ -64,12 +89,16 @@ class Preferences {
 
   #showTheme(): void {
     const root = document.documentElement;
+    const { skin } = this.#values;
     const theme = shownTheme(this.#values, isSystemDark());
-    if (root.dataset['theme'] === theme) return;
+    if (root.dataset['theme'] === theme && root.dataset['skin'] === skin) return;
     paint(() => {
+      const { color } = paperOf(skin, theme);
       root.dataset['theme'] = theme;
+      root.dataset['skin'] = skin;
+      root.style.backgroundColor = color;
       this.#shown = theme;
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLORS[theme]);
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
     });
   }
 }

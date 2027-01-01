@@ -291,7 +291,7 @@ Cada persona lo activa después en **Perfil → Notificaciones Push**. En iPhone
 <summary><b>🎮 Cómo usar GameBox paso a paso</b></summary>
 <br />
 
-1. **Crea tu cuenta y preferencias** en **Perfil**: elige tu nombre, usuario, año de nacimiento *(privado, nunca sale de la base)*, nivel de experiencia (`1–5`), tema (`Claro`, `Oscuro` o `Automático`) y densidad (`Simple` o `Avanzado`).
+1. **Crea tu cuenta y preferencias** en **Perfil**: elige tu nombre, usuario, año de nacimiento *(privado, nunca sale de la base)*, nivel de experiencia (`1–5`), uno de los once temas, `Claro`, `Oscuro` o `Automático`, y densidad (`Simple` o `Avanzado`).
 2. **Importa tus juegos** desde **Biblioteca → Añadir juegos**:
    - Manualmente (con compresión automática de portada a WebP `<= 60 KB`).
    - Buscando un **juego de mesa** por su nombre en BoardGameGeek, con el año de cada edición.

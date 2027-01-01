@@ -1,0 +1,262 @@
+/* Archipiélago: each game is a tile, and the tiles make the map. */
+@import './fonts/baloo.css';
+
+[data-skin='islands'] {
+  --lid-size: 34cqi;
+  --radius: 18px;
+  --radius-btn: 16px;
+  --font-display: 'Baloo 2 Variable', sans-serif;
+  --tile: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+
+[data-skin='islands'][data-theme='light'] {
+  color-scheme: dark;
+  --ground: #0f63a8;
+  --surface: #0b4f8a;
+  --ink: #ffffff;
+  --muted: #d6ecff;
+  --line: #3d86c2;
+  --edge: #8fc6f2;
+  --danger: #ffd9d1;
+  --good: #b6f5cf;
+  --accent: #ffe6a8;
+  --on-accent: #06294a;
+  --accent-text: #ffe6a8;
+  --soft: #083d6c;
+  --on-soft: #e4f3ff;
+  --bar: #ffe6a8;
+  --bar-line: #ffe6a8;
+  --bar-ink: #4a5040;
+  --bar-on: #0a4f95;
+  --bar-hover: #06294a;
+  --sand: #ffe6a8;
+  --sand-ink: #06294a;
+  --under: #083d6c;
+}
+
+[data-skin='islands'][data-theme='oled'] {
+  --ground: #000000;
+  --surface: #0a1c2c;
+  --ink: #f1f8ff;
+  --muted: #a8c2d8;
+  --line: #1d3a52;
+  --edge: #57809f;
+  --danger: #ffab99;
+  --good: #7fe0a8;
+  --accent: #ffe6a8;
+  --on-accent: #06294a;
+  --accent-text: #ffe6a8;
+  --soft: #0f3350;
+  --on-soft: #dcefff;
+  --bar: #0d2235;
+  --bar-line: #0d2235;
+  --bar-ink: #a8c2d8;
+  --bar-on: #ffe6a8;
+  --sand: #2b2410;
+  --sand-ink: #ffe6a8;
+  --under: #06121d;
+}
+
+/* What is opened is a map on the table, over the sea. */
+[data-skin='islands'][data-theme='light'] .app-sheet {
+  color-scheme: light;
+  --ground: #ffffff;
+  --surface: #eef6fd;
+  --ink: #06294a;
+  --muted: #3f5f7c;
+  --line: #c6dced;
+  --edge: #5f87a8;
+  --danger: #b3261e;
+  --good: #0d6e4a;
+  --accent: #0a55a0;
+  --on-accent: #ffffff;
+  --accent-text: #0a55a0;
+  --soft: #ffe6a8;
+  --on-soft: #06294a;
+}
+
+html[data-skin='islands'] {
+  body {
+    font-family: 'Baloo 2 Variable', sans-serif;
+    font-weight: 500;
+    line-height: 1.3;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+
+  .app-sheet {
+    border-radius: 26px 26px 0 0;
+  }
+
+  .app-nav {
+    box-shadow: 0 5px 0 var(--under);
+  }
+
+  /* Rows of three and of two, each one fitting in the gaps of the one before. */
+  .game-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0 0.25rem;
+    margin-inline: -0.875rem;
+    padding-bottom: 12%;
+    font-size: 0.75rem;
+  }
+
+  .game-grid > li,
+  .game-grid.is-wide > li:first-child {
+    grid-column: span 2;
+    grid-row: auto;
+    /* A quarter of the tile, less the same gap as at the sides. */
+    margin-bottom: -24%;
+    font-size: inherit;
+    letter-spacing: 0;
+    pointer-events: none;
+  }
+
+  .game-grid > li:nth-child(5n + 4) {
+    grid-column: 2 / span 2;
+  }
+
+  .game-card {
+    --lid-title: none;
+    --lid-initial: block;
+    position: relative;
+    display: block;
+    aspect-ratio: 122 / 140;
+    height: auto;
+    background: var(--sand);
+    clip-path: var(--tile);
+    color: var(--sand-ink);
+    content-visibility: visible;
+    pointer-events: auto;
+    text-align: center;
+  }
+
+  .game-card .game-cover {
+    --cover-ratio: auto;
+    --radius: 0;
+    position: absolute;
+    inset: 4% 4% 0;
+    clip-path: polygon(50% 0, 100% 27%, 100% 54%, 0 54%, 0 27%);
+  }
+
+  .game-card .game-cover img {
+    height: 56%;
+  }
+
+  .game-card .game-cover > span {
+    padding-bottom: 42%;
+  }
+
+  .game-card .game-title {
+    position: absolute;
+    inset: 58% 4% auto;
+    display: grid;
+    place-items: center;
+    height: 2.1em;
+    margin: 0;
+    font-weight: 700;
+    line-height: 1.05;
+  }
+
+  /* The title has room for two lines, and the corner below for one figure. */
+  .game-card::after {
+    content: attr(data-seats);
+    position: absolute;
+    inset: auto 0 5%;
+    font-size: 1rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  /* Said, but there is no room to draw it. */
+  .game-card > :is(.hint, .text-accent-text) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* What is not at home yet is seen from afar. */
+  .game-card:has(> .text-accent-text) .game-cover {
+    opacity: 0.5;
+  }
+
+  .game-rows {
+    border-color: var(--line);
+  }
+
+  .sheet-cover {
+    width: 12.5rem;
+    margin-inline: auto;
+    aspect-ratio: 122 / 140;
+    padding: 0.4375rem;
+    background: var(--soft);
+    clip-path: var(--tile);
+  }
+
+  .sheet-cover .game-cover {
+    --cover-ratio: auto;
+    --radius: 0;
+    height: 100%;
+    clip-path: var(--tile);
+  }
+
+  .sheet-facts > div {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 0.625rem 0.5rem;
+    border: 0;
+    border-radius: 22px;
+    background: var(--surface);
+    text-align: center;
+  }
+
+  .sheet-facts dd {
+    font-size: 1.25rem;
+    font-weight: 800;
+  }
+
+  @media (max-width: 767px) {
+    .app-nav {
+      inset: auto 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
+      padding: 0 0.375rem;
+      border: 0;
+      border-radius: 22px;
+    }
+
+    .app-mark::before {
+      border-radius: 0 0 3px 3px;
+    }
+  }
+
+  @media (min-width: 640px) {
+    .game-grid {
+      grid-template-columns: repeat(10, minmax(0, 1fr));
+      font-size: 0.875rem;
+    }
+
+    .game-grid > li:nth-child(5n + 4) {
+      grid-column: span 2;
+    }
+
+    .game-grid > li:nth-child(9n + 6) {
+      grid-column: 2 / span 2;
+    }
+
+    .app-sheet {
+      border-radius: 26px;
+    }
+
+    .sheet-cover {
+      width: 100%;
+    }
+  }
+}

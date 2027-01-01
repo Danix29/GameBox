@@ -1,0 +1,67 @@
+/* Estantería: a real bookcase. Oak by day, walnut by night. */
+@import './fonts/archivo-wide.css';
+@import './fonts/cinzel.css';
+@import './fonts/big-shoulders.css';
+
+[data-skin='shelf'] {
+  --radius: 3px;
+  --bar-pad: 0.5rem;
+  --wear-side: url('./wood/wear-side.webp');
+  --wear-front: url('./wood/wear-front.webp');
+  --linen: url('./wood/linen.webp');
+}
+
+[data-skin='shelf'][data-theme='light'] {
+  --ground: #dcdad6;
+  --surface: #ebe9e6;
+  --ink: #1d1a17;
+  --muted: #55504a;
+  --line: #bdb9b2;
+  --edge: #7b756c;
+  --danger: #a11c33;
+  --good: #1d5f3c;
+  --accent: #3a2a1e;
+  --on-accent: #ffffff;
+  --accent-text: #5c3413;
+  --soft: #cdc8bf;
+  --on-soft: #2c2119;
+  --bar: #2a1d14;
+  --bar-ink: #cbbcae;
+  --bar-on: #ffffff;
+  --bar-tick: #c99a62;
+  --bar-line: #120b06;
+  --bar-hover: #ffffff;
+  --wood-back: url('./wood/oak-back.webp');
+  --wood-board: url('./wood/oak-board.webp');
+  --wood-top: #b08d60;
+  --dusk: 0.2;
+  --wall: #7d6140;
+}
+
+[data-skin='shelf'][data-theme='oled'] {
+  --ground: #000000;
+  --surface: #17130f;
+  --ink: #f4efe9;
+  --muted: #b3a99e;
+  --line: #3a3129;
+  --edge: #80756a;
+  --danger: #ff9aa8;
+  --good: #7fd6a4;
+  --accent: #d8b06a;
+  --on-accent: #1d1204;
+  --accent-text: #e0bd80;
+  --soft: #33261a;
+  --on-soft: #f0d9b6;
+  --bar: #000000;
+  --bar-ink: #b3a99e;
+  --bar-on: #e0bd80;
+  --bar-tick: #d8b06a;
+  --bar-hover: #ffffff;
+  --wood-back: url('./wood/walnut-back.webp');
+  --wood-board: url('./wood/walnut-board.webp');
+  --wood-top: #4a2f1d;
+  --dusk: 0.46;
+  --wall: #24160d;
+  /* A warm lamp under each board. */
+  --lamp: rgb(255 176 92 / 0.2);
+}

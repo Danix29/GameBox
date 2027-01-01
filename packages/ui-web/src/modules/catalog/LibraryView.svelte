@@ -27,6 +27,7 @@
   import Switch from '../../lib/components/Switch.svelte';
   import GameCard from './GameCard.svelte';
   import GameRow from './GameRow.svelte';
+  import { FEATURES } from './looks/features.ts';
   import { countLabel, formatMinutes, KINDS, MOTIVATION_LABELS, options, playersLabel, STATUSES, SUBSCRIPTIONS } from '../../lib/labels.ts';
   import { library } from '../../lib/library.svelte.ts';
   import { downloadLibrary } from '../../lib/library-export.ts';
@@ -210,6 +211,12 @@
 {/snippet}
 
 {#if items.some((item) => item.deleted_at === null)}
+  {const feature = $derived(FEATURES[preferences.skin])}
+  {#if feature && filters.text === ''}
+    {#await feature() then { default: Feature }}
+      <Feature entries={playable} {filters} onfilter={filter} onopen={({ item }) => (openItemId = item.id)} />
+    {:catch}<!-- The library is complete without it. -->{/await}
+  {/if}
   <search class="grid gap-1">
     <label>
       <span class="sr-only">Buscar</span>
@@ -352,13 +359,19 @@
     </div>
   {:else}
     {#if look === 'list'}
-      <ul class="rows">
+      <ul class="rows game-rows">
         {#each entries.slice(0, limit) as entry (entry.item.id)}
           <li><GameRow {entry} onopen={() => (openItemId = entry.item.id)} /></li>
         {/each}
       </ul>
+    {:else if preferences.skin === 'shelf'}
+      {#await import('./looks/Bookcase.svelte') then { default: Bookcase }}
+        <Bookcase entries={entries.slice(0, limit)} {sort} onopen={({ item }) => (openItemId = item.id)} />
+      {:catch}
+        <p role="alert">No se ha podido abrir la estantería. Comprueba la conexión o míralos como lista.</p>
+      {/await}
     {:else}
-      <ul class={['grid-games', { 'is-wide': entries.length >= BIG_FROM }]}>
+      <ul class={['grid-games game-grid', { 'is-wide': entries.length >= BIG_FROM }]}>
         {#each entries.slice(0, limit) as entry (entry.item.id)}
           <li><GameCard {entry} onopen={() => (openItemId = entry.item.id)} /></li>
         {/each}

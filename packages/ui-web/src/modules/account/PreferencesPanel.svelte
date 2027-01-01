@@ -11,6 +11,7 @@
   import { effects } from '../../lib/effects.svelte.ts';
   import { formatNumber } from '../../lib/formats.ts';
   import { toasts } from '../../lib/toasts.svelte.ts';
+  import SkinPicker from './SkinPicker.svelte';
 
   const THEMES = [
     {
@@ -50,16 +51,18 @@
 <section class="panel grid gap-5" aria-labelledby="preferences-title">
   <h2 id="preferences-title">Preferencias</h2>
 
+  <SkinPicker />
+
   <div class="grid gap-2">
-    <h3>Tema</h3>
+    <h3>Claro u oscuro</h3>
     <SlideSelector
-      label="Tema"
+      label="Claro u oscuro"
       options={THEMES}
       value={preferences.themeChoice}
       disabled={action.busy}
       onchange={(choice) => change(choicePatch(choice))}
     />
-    <p class="hint">En automático, GameBox sigue el tema de este dispositivo.</p>
+    <p class="hint">En automático, GameBox hace lo mismo que este dispositivo.</p>
   </div>
 
   <div class="grid gap-2">

@@ -4,7 +4,7 @@ import BggCredit from '../src/lib/components/BggCredit.svelte';
 import { preferences } from '../src/lib/preferences.svelte.ts';
 import { readFileSync } from 'node:fs';
 
-const root = { dataset: {} };
+const root = { dataset: {}, style: {} };
 const system = { matches: false, addEventListener: (_: string, listener: () => void) => (onSystemChange = listener) };
 let onSystemChange = () => {};
 Object.assign(globalThis, {
