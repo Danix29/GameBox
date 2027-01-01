@@ -50,6 +50,7 @@
 - **Estantería** es un mueble con sus cajas: madera de roble de día y de nogal de noche, lomos con el borde de su propia portada, esquinas gastadas, pilas, cajas apoyadas y de frente, y placas de latón. El tamaño de cada caja sale de su duración, su dificultad y sus jugadores. Al abrir un juego, su caja gira y se puede arrastrar.
 - La madera y el desgaste los genera un programa: no hay fotografías de terceros.
 - `skins.test.ts` comprueba el contraste AA de cada tema y `check:bundle` que ninguno entre en la carga inicial.
+- Comprobado en el Chrome de un S23 Ultra con la versión compilada: los once temas, el cambio de tema con el dedo, el modo oscuro, el desplazamiento y el arrastre de la caja. Falta verlo dentro del APK.
 
 ## Fase 7
 

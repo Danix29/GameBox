@@ -7,7 +7,7 @@
   --radius-btn: 1.5rem;
   --mark-top: 6px;
   --mark-height: calc(100% - 12px);
-  --mark-inset: 2px;
+  --mark-inset: -3px;
   --mark-radius: 18px;
   --mark-left: 0;
   --mark-width: 100%;

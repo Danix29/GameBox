@@ -267,8 +267,11 @@
       inset 0 -0.5px 0 rgb(0 0 0 / 0.4),
       0 1px 2px rgb(0 0 0 / 0.65);
     color: #1d1303;
-    font: 600 10.5px/1.2 'Archivo Variable', sans-serif;
+    font-family: 'Archivo Variable', sans-serif;
+    font-size: 10.5px;
     font-stretch: 92%;
+    font-weight: 600;
+    line-height: 1.2;
     text-align: center;
     text-shadow: 0 0.5px 0 rgb(255 255 255 / 0.4);
     white-space: nowrap;

@@ -129,5 +129,12 @@ if (kept.length > 0) {
   console.error(`The service worker must not keep these for everyone: ${kept.join(', ')}`);
   process.exit(1);
 }
+// The minifier joins `font` and a `font-stretch` in percentage, and browsers then drop the whole rule.
+const broken = readdirSync(new URL('assets/', DIST))
+  .filter((file) => file.endsWith('.css') && /[;{]font:[^;}]*\d%/.test(readFileSync(new URL(`assets/${file}`, DIST), 'utf8')));
+if (broken.length > 0) {
+  console.error(`A \`font\` with a percentage is not valid: ${broken.join(', ')}`);
+  process.exit(1);
+}
 console.log('\nOn demand, each with import():');
 for (const key of [MENU, ...EXTRAS, SIGNATURE, ...lazy]) console.log(`${toKb(sizeOf(manifest[key].file))}  ${key.replace(/^.*src\//, '')}`);

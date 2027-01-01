@@ -182,8 +182,12 @@
     justify-items: center;
     gap: 2px;
     margin-bottom: 9px;
-    font: 700 10px/1 'Archivo Variable', sans-serif;
+    /* Not `font`: the minifier would put the width inside, where no browser takes it. */
+    font-family: 'Archivo Variable', sans-serif;
+    font-size: 10px;
     font-stretch: 85%;
+    font-weight: 700;
+    line-height: 1;
   }
 
   /* Five ways of printing a title, as different publishers would. */
