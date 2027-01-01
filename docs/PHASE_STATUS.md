@@ -2,7 +2,7 @@
 
 - **Estado:** Fases 0 a 7 `COMPLETED` (2026-12-23). Migraciones 0001 a 0012 aplicadas en la base viva.
 - **Versión:** `1.3.0` (`versionCode` 10300). `minNativeVersion` sigue en 1.2.0: no hay cambios en Kotlin ni en Rust, así que Android solo descarga la interfaz.
-- **RELEASE_STATUS:** `v1.3.0` publicada el 2027-01-01 con sus seis archivos (PR 26, `a5259fc`), firmada con la clave `05ff02e2c4aa5f53`. Comprobada en un S23 Ultra: **primera actualización completa con firma ML-DSA-65**, de la 1.2.0 a la 1.3.0, desde la propia aplicación y sin APK. Conserva la sesión y la biblioteca y sigue en la 1.3.0 después de cerrarla del todo. Las aplicaciones llevan dentro las claves públicas `05ff02e2c4aa5f53` y `90d2052a8bd4e261`. Falta ver la actualización en Windows.
+- **RELEASE_STATUS:** `v1.3.0` publicada el 2027-01-01 con sus seis archivos (PR 26, `a5259fc`), firmada con la clave `05ff02e2c4aa5f53`. Comprobada en un S23 Ultra: **primera actualización completa con firma ML-DSA-65**, de la 1.2.0 a la 1.3.0, desde la propia aplicación y sin APK. Conserva la sesión y la biblioteca y sigue en la 1.3.0 después de cerrarla del todo. Las aplicaciones llevan dentro las claves públicas `05ff02e2c4aa5f53` y `90d2052a8bd4e261`. En Windows 11, la 1.2.0 acepta la firma, avisa y abre la descarga; el instalador de la 1.3.0 desinstala la anterior y conserva los datos del dispositivo (probado sin iniciar sesión).
 - **PWA_STATUS:** `DEPLOYED` en https://danix29.github.io/GameBox/ (2026-12-22).
 - **BGG_TOKEN_STATUS:** `BGG_TOKEN_LOADED` (2026-12-22). Probado con una sesión real: 92 copias importadas con sus datos de BGG.
 - **WEB_PUSH_STATUS:** `NOT_DEPLOYED`. Hasta entonces los avisos llegan dentro de la app.
