@@ -38,9 +38,10 @@
   const SOURCES = [
     { id: 'manual', label: 'Escribirlo yo' },
     { id: 'photo', label: 'Escanear con foto' },
+    { id: 'board', label: 'Buscar juego de mesa' },
     { id: 'search', label: 'Buscar videojuego' },
     { id: 'steam', label: 'Steam' },
-    { id: 'bgg', label: 'BoardGameGeek' },
+    { id: 'bgg', label: 'Mi colección de BoardGameGeek' },
     { id: 'file', label: 'Archivo CSV o Playnite' },
   ] as const;
   const FILE_ERRORS: Record<ImportError['reason'], string> = {
@@ -52,7 +53,7 @@
   };
 
   type Source = (typeof SOURCES)[number]['id'];
-  const sourceSchema = z.enum(['manual', 'photo', 'search', 'steam', 'bgg', 'file'] satisfies Source[]);
+  const sourceSchema = z.enum(['manual', 'photo', 'board', 'search', 'steam', 'bgg', 'file'] satisfies Source[]);
   const TEMPLATE = '\ufeffNombre;Tipo;Plataforma;Estado;Jugadores mín;Jugadores máx;Duración;Idioma;Notas\r\n' +
     'Catan;Juego de mesa;Mesa (físico);Lo tengo en físico;3;4;75;Español;Falta un dado\r\n';
 
@@ -228,6 +229,14 @@
         <p class="text-muted" role="status">Preparando la cámara…</p>
       {:then { default: ShelfScanner }}
         <ShelfScanner {destination} />
+      {:catch}
+        <p role="alert">No se ha podido abrir. Comprueba la conexión y vuelve a intentarlo.</p>
+      {/await}
+    {:else if source === 'board'}
+      {#await import('./BoardGameSearch.svelte')}
+        <p class="text-muted" role="status">Preparando la búsqueda…</p>
+      {:then { default: BoardGameSearch }}
+        <BoardGameSearch busy={action.busy} {run} onadd={importAccount} />
       {:catch}
         <p role="alert">No se ha podido abrir. Comprueba la conexión y vuelve a intentarlo.</p>
       {/await}
